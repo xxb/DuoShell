@@ -103,6 +103,12 @@ class GamepadCommonTest {
         )
         assertNull(encodeGamepadActionBytes(GamepadTerminalAction.ToggleQuickMenu))
 
+        val emu = dev.duoshell.terminal.TerminalEmulator()
+        emu.processText("\u001B[?1h\u001B[>1u")
+        val esc = GamepadTerminalAction.SendSpecialKey(SpecialKey.ESCAPE)
+        assertContentEquals("\u001B[27u".encodeToByteArray(), encodeGamepadActionBytes(esc, emu))
+        assertContentEquals("\u001B[A".encodeToByteArray(), encodeGamepadActionBytes(up, emu))
+
         val guard = GamepadDangerActionGuard(armWindowMs = 1500L, streakWindowMs = 1200L)
         assertTrue(guard.evaluate(GuardedGamepadAction.CTRL_C, 100L) is GuardedGamepadDecision.Armed)
         assertEquals(GuardedGamepadDecision.Allow, guard.evaluate(GuardedGamepadAction.CTRL_C, 500L))

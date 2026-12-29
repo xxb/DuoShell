@@ -5,6 +5,7 @@
 package dev.duoshell.app.input
 
 import dev.duoshell.terminal.SpecialKey
+import dev.duoshell.terminal.TerminalEmulator
 
 /**
  * Platform-neutral physical gamepad button identifier shared by Android (`KeyEvent.KEYCODE_*`)
@@ -380,6 +381,17 @@ private val APP_CURSOR_SPECIAL_KEY_SEQUENCES: Map<SpecialKey, String> = mapOf(
 )
 
 /**
+ * Encodes a terminal-sending [GamepadTerminalAction] (`SendSpecialKey` or `SendSequence`) through
+ * the live [emulator]'s [TerminalEmulator.encodeSpecialKey], honoring all negotiated terminal
+ * modes (including Kitty keyboard disambiguation `ESC[>1u` and DECCKM `applicationCursorKeys`).
+ */
+fun encodeGamepadActionBytes(action: GamepadTerminalAction, emulator: TerminalEmulator): ByteArray? = when (action) {
+    is GamepadTerminalAction.SendSequence -> action.sequence.encodeToByteArray()
+    is GamepadTerminalAction.SendSpecialKey -> emulator.encodeSpecialKey(action.key)
+    else -> null
+}
+
+/**
  * Encodes a terminal-sending [GamepadTerminalAction] (`SendSpecialKey` or `SendSequence`) into
  * VT100/xterm bytes respecting DECCKM (`applicationCursorKeys`), returning `null` for non-byte
  * actions (`ScrollTerminal`, `SetHardwareCtrl`, `ToggleQuickMenu`, etc.).
@@ -409,13 +421,6 @@ fun shouldGamepadActionSwitchImeToEnglish(action: GamepadTerminalAction): Boolea
     is GamepadTerminalAction.SendSpecialKey -> action.key == SpecialKey.ESCAPE
     else -> false
 }
-
-/**
- * Returns true when [decision] permits executing a guarded gamepad action (Swift-friendly helper
- * avoiding Objective-C flattened nested subtype names).
- */
-fun isGuardedGamepadDecisionAllowed(decision: GuardedGamepadDecision): Boolean =
-    decision is GuardedGamepadDecision.Allow
 
 /**
  * Resolves a [GamepadTerminalAction.ScrollTerminal] into signed scrollback lines (`+` up into

@@ -127,5 +127,15 @@ final class IosSettingsBridgeTests: XCTestCase {
         let firstPacket = String(data: factory.handle.sentPayloads[0], encoding: .utf8) ?? ""
         XCTAssertTrue(firstPacket.hasPrefix("\u{1B}[<64;"))
         XCTAssertTrue(firstPacket.hasSuffix("M"))
+
+        // Kitty keyboard disambiguation (ESC[>1u) + DECCKM (ESC[?1h) via live IosSessionGamepadSink
+        factory.handle.sentPayloads.removeAll()
+        controller.emulator.processText("\u{1B}[?1h\u{1B}[>1u")
+        let settingsRepo = IosSettingsBridgeKt.createIosAppSettingsRepository(store: InMemorySettingsKeyValueStore())
+        let sink = IosSessionGamepadSink(sessionController: controller, settingsRepo: settingsRepo, onQuickMenu: {})
+        let bridge = GamepadControllerBridge(sink: sink)
+        bridge.handleButton(.buttonB, pressed: true)
+        bridge.handleButton(.dpadUp, pressed: true)
+        XCTAssertEqual(factory.handle.sentPayloads, [Data("\u{1B}[27u".utf8), Data("\u{1B}[A".utf8)])
     }
 }

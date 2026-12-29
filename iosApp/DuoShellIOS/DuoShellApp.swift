@@ -32,16 +32,22 @@ final class DuoShellSharedServices {
 }
 
 /// Window-scoped runtime owning an independent Kotlin `IosDuoShellSessionController`, live
-/// `IosHostFeedbackAdapter` (synchronized with shared `AppSettingsRepository`), and
-/// `GamepadControllerBridge`, with deterministic teardown on `deinit`.
+/// `IosHostFeedbackAdapter` (synchronized with shared `AppSettingsRepository`), sheet state,
+/// and `GamepadControllerBridge`, with zero view-capture retain cycles and deterministic teardown.
 final class DuoShellIosHostRuntime: ObservableObject {
+    @Published var showHostManager: Bool = false
+    @Published var showSettings: Bool = false
+
     let services: DuoShellSharedServices
     let feedbackBridge: IosHostFeedbackAdapter
     let sessionController: IosDuoShellSessionController
-    let gamepadBridge: GamepadControllerBridge
+    private(set) var gamepadBridge: GamepadControllerBridge!
 
     private var settingsSubscription: (any IosBridgeSubscription)?
-    private var onQuickMenuHandler: (() -> Void)?
+
+    var isModalPresented: Bool {
+        showHostManager || showSettings
+    }
 
     init(services: DuoShellSharedServices = .shared) {
         self.services = services
@@ -58,16 +64,18 @@ final class DuoShellIosHostRuntime: ObservableObject {
         self.feedbackBridge = feedback
         self.sessionController = controller
 
-        var quickMenuRef: (() -> Void)?
+        // Start disabled so inactive newly-opened Stage Manager windows never steal GCController
+        // ownership before scenePhase becomes .active.
         let sink = IosSessionGamepadSink(
             sessionController: controller,
             settingsRepo: services.settingsRepo,
-            onQuickMenu: { quickMenuRef?() }
+            onQuickMenu: { [weak self] in
+                guard let self else { return }
+                self.showSettings = false
+                self.showHostManager.toggle()
+            }
         )
-        self.gamepadBridge = GamepadControllerBridge(sink: sink)
-        quickMenuRef = { [weak self] in
-            self?.onQuickMenuHandler?()
-        }
+        self.gamepadBridge = GamepadControllerBridge(sink: sink, initiallyEnabled: false)
 
         self.settingsSubscription = IosSettingsBridgeKt.observeSettings(repo: services.settingsRepo) { [weak feedback] updated in
             feedback?.updatePreferences(
@@ -77,13 +85,25 @@ final class DuoShellIosHostRuntime: ObservableObject {
         }
     }
 
-    func setQuickMenuHandler(_ handler: @escaping () -> Void) {
-        onQuickMenuHandler = handler
+    func openHostManager() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.showSettings = false
+            self.showHostManager = true
+        }
+    }
+
+    func openSettings() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.showHostManager = false
+            self.showSettings = true
+        }
     }
 
     deinit {
         settingsSubscription?.cancel()
-        gamepadBridge.stopObservingControllers()
+        gamepadBridge?.stopObservingControllers()
         sessionController.dispose()
     }
 }
@@ -91,15 +111,9 @@ final class DuoShellIosHostRuntime: ObservableObject {
 private struct DuoShellWindowRootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var runtime = DuoShellIosHostRuntime()
-    @State private var showHostManager = false
-    @State private var showSettings = false
-
-    private var isModalPresented: Bool {
-        showHostManager || showSettings
-    }
 
     private var isGamepadActive: Bool {
-        scenePhase == .active && !isModalPresented
+        scenePhase == .active && !runtime.isModalPresented
     }
 
     var body: some View {
@@ -111,18 +125,12 @@ private struct DuoShellWindowRootView: View {
                 credentialStore: runtime.services.credentialStore,
                 feedbackBridge: runtime.feedbackBridge,
                 settingsStore: runtime.services.settingsStore,
-                isModalPresented: isModalPresented,
-                onOpenHostManager: {
-                    DispatchQueue.main.async {
-                        showSettings = false
-                        showHostManager = true
-                    }
+                isModalPresented: runtime.isModalPresented,
+                onOpenHostManager: { [weak runtime] in
+                    runtime?.openHostManager()
                 },
-                onOpenSettings: {
-                    DispatchQueue.main.async {
-                        showHostManager = false
-                        showSettings = true
-                    }
+                onOpenSettings: { [weak runtime] in
+                    runtime?.openSettings()
                 }
             )
             .ignoresSafeArea()
@@ -130,13 +138,11 @@ private struct DuoShellWindowRootView: View {
             // Hidden hardware-keyboard shortcut buttons (Cmd+K Hosts, Cmd+, Settings)
             HStack {
                 Button("Hosts") {
-                    showSettings = false
-                    showHostManager = true
+                    runtime.openHostManager()
                 }
                 .keyboardShortcut("k", modifiers: .command)
                 Button("Settings") {
-                    showHostManager = false
-                    showSettings = true
+                    runtime.openSettings()
                 }
                 .keyboardShortcut(",", modifiers: .command)
             }
@@ -146,28 +152,24 @@ private struct DuoShellWindowRootView: View {
         }
         .preferredColorScheme(.dark)
         .onAppear {
-            runtime.setQuickMenuHandler {
-                showSettings = false
-                showHostManager.toggle()
-            }
-            runtime.gamepadBridge.startObservingControllers()
             runtime.gamepadBridge.setEnabled(isGamepadActive)
+            runtime.gamepadBridge.startObservingControllers()
         }
         .onChange(of: isGamepadActive) { active in
             runtime.gamepadBridge.setEnabled(active)
         }
-        .sheet(isPresented: $showHostManager) {
+        .sheet(isPresented: $runtime.showHostManager) {
             HostManagerSheet(
                 sessionController: runtime.sessionController,
                 credentialStore: runtime.services.credentialStore,
                 tofuStore: runtime.services.tofuStore,
-                onDismiss: { showHostManager = false }
+                onDismiss: { runtime.showHostManager = false }
             )
         }
-        .sheet(isPresented: $showSettings) {
+        .sheet(isPresented: $runtime.showSettings) {
             IosSettingsSheet(
                 settingsRepo: runtime.services.settingsRepo,
-                onDismiss: { showSettings = false }
+                onDismiss: { runtime.showSettings = false }
             )
         }
     }
