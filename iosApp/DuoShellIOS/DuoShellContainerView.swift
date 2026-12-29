@@ -88,12 +88,14 @@ final class HardwareKeyboardHostingViewController: UIViewController {
 
 struct DuoShellContainerView: UIViewControllerRepresentable {
     let sessionController: IosDuoShellSessionController
+    let settingsRepo: AppSettingsRepository
     let transportFactory: IosSshTransportFactory
     let credentialStore: IosCredentialStoreBridge
     let feedbackBridge: IosHostFeedbackBridge
     let settingsStore: SettingsKeyValueStore
-    let isHostSheetPresented: Bool
+    let isModalPresented: Bool
     let onOpenHostManager: () -> Void
+    let onOpenSettings: () -> Void
 
     func makeUIViewController(context: Context) -> HardwareKeyboardHostingViewController {
         let composeController = DuoShellIosRootViewControllerKt.DuoShellIosRootViewController(
@@ -102,7 +104,9 @@ struct DuoShellContainerView: UIViewControllerRepresentable {
             feedbackBridge: feedbackBridge,
             settingsStore: settingsStore,
             sessionController: sessionController,
-            onOpenHostManager: onOpenHostManager
+            settingsRepo: settingsRepo,
+            onOpenHostManager: onOpenHostManager,
+            onOpenSettings: onOpenSettings
         )
         let host = HardwareKeyboardHostingViewController(
             childComposeController: composeController,
@@ -111,11 +115,11 @@ struct DuoShellContainerView: UIViewControllerRepresentable {
                 IosSshBridgesKt.sendInputData(controller: sessionController, data: data)
             }
         )
-        host.setKeyboardCaptureEnabled(!isHostSheetPresented)
+        host.setKeyboardCaptureEnabled(!isModalPresented)
         return host
     }
 
     func updateUIViewController(_ uiViewController: HardwareKeyboardHostingViewController, context: Context) {
-        uiViewController.setKeyboardCaptureEnabled(!isHostSheetPresented)
+        uiViewController.setKeyboardCaptureEnabled(!isModalPresented)
     }
 }

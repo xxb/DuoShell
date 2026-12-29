@@ -70,6 +70,8 @@ targets:
           - "IOSurface"
           - "-framework"
           - "Accelerate"
+          - "-framework"
+          - "GameController"
           - "-lsqlite3"
           - "-lc++"
       configs:

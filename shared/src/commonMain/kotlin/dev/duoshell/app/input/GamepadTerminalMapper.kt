@@ -4,12 +4,32 @@
  */
 package dev.duoshell.app.input
 
-import android.view.InputDevice
-import android.view.KeyEvent
 import dev.duoshell.terminal.SpecialKey
+import dev.duoshell.terminal.TerminalEmulator
 
 /**
- * Semantic action produced from a physical handheld gamepad or D-pad key event.
+ * Platform-neutral physical gamepad button identifier shared by Android (`KeyEvent.KEYCODE_*`)
+ * and Apple (`GCController` / `GCExtendedGamepad` / `GCMicroGamepad`).
+ */
+enum class GamepadButton {
+    DPAD_UP,
+    DPAD_DOWN,
+    DPAD_LEFT,
+    DPAD_RIGHT,
+    BUTTON_A,
+    BUTTON_B,
+    BUTTON_X,
+    BUTTON_Y,
+    BUTTON_L1,
+    BUTTON_R1,
+    BUTTON_L2,
+    BUTTON_R2,
+    BUTTON_START,
+    BUTTON_SELECT
+}
+
+/**
+ * Semantic action produced from a physical handheld gamepad or D-pad button event.
  */
 sealed interface GamepadTerminalAction {
     data class SendSpecialKey(val key: SpecialKey) : GamepadTerminalAction
@@ -98,7 +118,7 @@ data class AnalogTriggerTransition(
 
 /**
  * Tracks physical shoulder (`L1/LB` dual-role hardware Ctrl & chord/turbo) and trigger
- * (`L2/LT` scroll up, `R2/RT` scroll down) state across digital key events and analog axis
+ * (`L2/LT` scroll up, `R2/RT` scroll down) state across digital button events and analog axis
  * reports without double-firing on initial press when a controller reports both.
  */
 class GamepadModifierState {
@@ -124,6 +144,7 @@ class GamepadModifierState {
         return l1Held
     }
 
+    @Suppress("ReturnCount")
     fun updateDigitalL2(isDown: Boolean, repeatCount: Int): Boolean {
         if (isDown) {
             digitalL2Held = true
@@ -141,6 +162,7 @@ class GamepadModifierState {
         return false
     }
 
+    @Suppress("ReturnCount")
     fun updateDigitalR2(isDown: Boolean, repeatCount: Int): Boolean {
         if (isDown) {
             digitalR2Held = true
@@ -211,78 +233,55 @@ class GamepadModifierState {
     }
 }
 
-private val DIRECT_GAMEPAD_SPECIAL_KEYS: Map<Int, SpecialKey> = mapOf(
-    KeyEvent.KEYCODE_DPAD_UP to SpecialKey.UP,
-    KeyEvent.KEYCODE_DPAD_DOWN to SpecialKey.DOWN,
-    KeyEvent.KEYCODE_DPAD_RIGHT to SpecialKey.RIGHT,
-    KeyEvent.KEYCODE_DPAD_LEFT to SpecialKey.LEFT,
-    KeyEvent.KEYCODE_BUTTON_A to SpecialKey.ENTER,
-    KeyEvent.KEYCODE_BUTTON_B to SpecialKey.ESCAPE,
-    KeyEvent.KEYCODE_BUTTON_X to SpecialKey.BACKSPACE
+private val DIRECT_GAMEPAD_SPECIAL_KEYS: Map<GamepadButton, SpecialKey> = mapOf(
+    GamepadButton.DPAD_UP to SpecialKey.UP,
+    GamepadButton.DPAD_DOWN to SpecialKey.DOWN,
+    GamepadButton.DPAD_RIGHT to SpecialKey.RIGHT,
+    GamepadButton.DPAD_LEFT to SpecialKey.LEFT,
+    GamepadButton.BUTTON_A to SpecialKey.ENTER,
+    GamepadButton.BUTTON_B to SpecialKey.ESCAPE,
+    GamepadButton.BUTTON_X to SpecialKey.BACKSPACE
 )
 
-private val L1_CHORD_GAMEPAD_SPECIAL_KEYS: Map<Int, SpecialKey> = mapOf(
-    KeyEvent.KEYCODE_DPAD_UP to SpecialKey.PAGE_UP,
-    KeyEvent.KEYCODE_DPAD_DOWN to SpecialKey.PAGE_DOWN,
-    KeyEvent.KEYCODE_DPAD_RIGHT to SpecialKey.END,
-    KeyEvent.KEYCODE_DPAD_LEFT to SpecialKey.HOME
+private val L1_CHORD_GAMEPAD_SPECIAL_KEYS: Map<GamepadButton, SpecialKey> = mapOf(
+    GamepadButton.DPAD_UP to SpecialKey.PAGE_UP,
+    GamepadButton.DPAD_DOWN to SpecialKey.PAGE_DOWN,
+    GamepadButton.DPAD_RIGHT to SpecialKey.END,
+    GamepadButton.DPAD_LEFT to SpecialKey.HOME
 )
 
-private val DIRECT_GAMEPAD_SEQUENCES: Map<Int, String> = mapOf(
-    KeyEvent.KEYCODE_BUTTON_Y to " "
+private val DIRECT_GAMEPAD_SEQUENCES: Map<GamepadButton, String> = mapOf(
+    GamepadButton.BUTTON_Y to " "
 )
 
-private val L1_CHORD_GAMEPAD_SEQUENCES: Map<Int, String> = mapOf(
-    KeyEvent.KEYCODE_BUTTON_A to "\u0004",
-    KeyEvent.KEYCODE_BUTTON_B to "\u0003",
-    KeyEvent.KEYCODE_BUTTON_X to "\u0017",
-    KeyEvent.KEYCODE_BUTTON_Y to "\u000c"
+private val L1_CHORD_GAMEPAD_SEQUENCES: Map<GamepadButton, String> = mapOf(
+    GamepadButton.BUTTON_A to "\u0004",
+    GamepadButton.BUTTON_B to "\u0003",
+    GamepadButton.BUTTON_X to "\u0017",
+    GamepadButton.BUTTON_Y to "\u000c"
 )
 
-private val GUARDED_DIRECT_KEYCODES: Set<Int> = setOf(KeyEvent.KEYCODE_BUTTON_B)
-private val GUARDED_L1_KEYCODES: Set<Int> = setOf(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B)
-
-private val MAPPED_GAMEPAD_KEYCODES: Set<Int> = DIRECT_GAMEPAD_SPECIAL_KEYS.keys +
-    DIRECT_GAMEPAD_SEQUENCES.keys +
-    setOf(
-        KeyEvent.KEYCODE_BUTTON_L1,
-        KeyEvent.KEYCODE_BUTTON_R1,
-        KeyEvent.KEYCODE_BUTTON_L2,
-        KeyEvent.KEYCODE_BUTTON_R2,
-        KeyEvent.KEYCODE_BUTTON_START,
-        KeyEvent.KEYCODE_BUTTON_SELECT
-    )
+private val GUARDED_DIRECT_BUTTONS: Set<GamepadButton> = setOf(GamepadButton.BUTTON_B)
+private val GUARDED_L1_BUTTONS: Set<GamepadButton> = setOf(GamepadButton.BUTTON_A, GamepadButton.BUTTON_B)
 
 private const val TMUX_PREFIX_CTRL_B = "\u0002"
 
-/**
- * Returns whether [source] identifies an attached gamepad, joystick, or standalone D-pad controller,
- * excluding standard USB/Bluetooth hardware keyboards that also carry directional keys.
- */
-fun isGamepadInputSource(source: Int): Boolean {
-    val hasGamepad = (source and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
-    val hasJoystick = (source and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
-    val hasPureDpad = (source and InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD &&
-        (source and InputDevice.SOURCE_KEYBOARD) != InputDevice.SOURCE_KEYBOARD
-    return hasGamepad || hasJoystick || hasPureDpad
-}
-
-private fun mapShoulderOrTriggerKeyEvent(
-    keyCode: Int,
+private fun mapShoulderOrTriggerButton(
+    button: GamepadButton,
     isKeyDown: Boolean,
     repeatCount: Int,
     modifierState: GamepadModifierState
-): GamepadTerminalAction? = when (keyCode) {
-    KeyEvent.KEYCODE_BUTTON_L1 -> {
+): GamepadTerminalAction? = when (button) {
+    GamepadButton.BUTTON_L1 -> {
         val changed = modifierState.updateL1(isDown = isKeyDown)
         if (changed != null) GamepadTerminalAction.SetHardwareCtrl(changed) else GamepadTerminalAction.ConsumedNoOp
     }
-    KeyEvent.KEYCODE_BUTTON_R1 -> when {
+    GamepadButton.BUTTON_R1 -> when {
         !isKeyDown -> GamepadTerminalAction.ConsumedNoOp
         repeatCount == 0 -> GamepadTerminalAction.SendSequence(TMUX_PREFIX_CTRL_B)
         else -> GamepadTerminalAction.ConsumedNoOp
     }
-    KeyEvent.KEYCODE_BUTTON_L2 -> {
+    GamepadButton.BUTTON_L2 -> {
         val fire = modifierState.updateDigitalL2(isDown = isKeyDown, repeatCount = repeatCount)
         if (fire) {
             GamepadTerminalAction.ScrollTerminal(scrollUp = true, fastPage = modifierState.l1Held)
@@ -290,7 +289,7 @@ private fun mapShoulderOrTriggerKeyEvent(
             GamepadTerminalAction.ConsumedNoOp
         }
     }
-    KeyEvent.KEYCODE_BUTTON_R2 -> {
+    GamepadButton.BUTTON_R2 -> {
         val fire = modifierState.updateDigitalR2(isDown = isKeyDown, repeatCount = repeatCount)
         if (fire) {
             GamepadTerminalAction.ScrollTerminal(scrollUp = false, fastPage = modifierState.l1Held)
@@ -302,54 +301,111 @@ private fun mapShoulderOrTriggerKeyEvent(
 }
 
 /**
- * Translates a physical gamepad [keyCode] event into a [GamepadTerminalAction], returning `null`
- * if the button is unmapped so system defaults (such as Volume keys) remain unaffected.
+ * Single-source translator mapping a platform-neutral [GamepadButton] transition into a
+ * [GamepadTerminalAction].
  */
-fun mapGamepadKeyEvent(
-    keyCode: Int,
+@Suppress("ReturnCount")
+fun mapGamepadButton(
+    button: GamepadButton,
     isKeyDown: Boolean,
-    repeatCount: Int,
+    repeatCount: Int = 0,
     modifierState: GamepadModifierState
-): GamepadTerminalAction? {
-    mapShoulderOrTriggerKeyEvent(
-        keyCode = keyCode,
+): GamepadTerminalAction {
+    mapShoulderOrTriggerButton(
+        button = button,
         isKeyDown = isKeyDown,
         repeatCount = repeatCount,
         modifierState = modifierState
     )?.let { return it }
     if (!isKeyDown) {
-        return if (keyCode in MAPPED_GAMEPAD_KEYCODES) GamepadTerminalAction.ConsumedNoOp else null
+        return GamepadTerminalAction.ConsumedNoOp
     }
-    return mapGamepadKeyDown(
-        keyCode = keyCode,
+    return mapGamepadButtonDown(
+        button = button,
         l1Held = modifierState.l1Held,
         repeatCount = repeatCount
     )
 }
 
-private fun isGuardedRepeatPress(keyCode: Int, l1Held: Boolean, repeatCount: Int): Boolean =
-    repeatCount > 0 && (if (l1Held) keyCode in GUARDED_L1_KEYCODES else keyCode in GUARDED_DIRECT_KEYCODES)
-
-private fun mapGamepadKeyDown(keyCode: Int, l1Held: Boolean, repeatCount: Int): GamepadTerminalAction? {
-    if (isGuardedRepeatPress(keyCode, l1Held, repeatCount)) {
+@Suppress("ReturnCount")
+private fun mapGamepadButtonDown(button: GamepadButton, l1Held: Boolean, repeatCount: Int): GamepadTerminalAction {
+    val guardedButtons = if (l1Held) GUARDED_L1_BUTTONS else GUARDED_DIRECT_BUTTONS
+    if (repeatCount > 0 && button in guardedButtons) {
         return GamepadTerminalAction.ConsumedNoOp
     }
     val specialKeyTable = if (l1Held) L1_CHORD_GAMEPAD_SPECIAL_KEYS else DIRECT_GAMEPAD_SPECIAL_KEYS
-    specialKeyTable[keyCode]?.let { specialKey ->
+    specialKeyTable[button]?.let { specialKey ->
         return GamepadTerminalAction.SendSpecialKey(specialKey)
     }
     val seqTable = if (l1Held) L1_CHORD_GAMEPAD_SEQUENCES else DIRECT_GAMEPAD_SEQUENCES
-    seqTable[keyCode]?.let { seq ->
+    seqTable[button]?.let { seq ->
         return GamepadTerminalAction.SendSequence(seq)
     }
-    return when (keyCode) {
-        KeyEvent.KEYCODE_BUTTON_START ->
+    return when (button) {
+        GamepadButton.BUTTON_START ->
             if (repeatCount == 0) GamepadTerminalAction.ToggleQuickMenu else GamepadTerminalAction.ConsumedNoOp
-        KeyEvent.KEYCODE_BUTTON_SELECT ->
-            if (repeatCount == 0) GamepadTerminalAction.TriggerSecondaryContextAction else GamepadTerminalAction.ConsumedNoOp
-        else -> null
+        GamepadButton.BUTTON_SELECT ->
+            if (repeatCount == 0) {
+                GamepadTerminalAction.TriggerSecondaryContextAction
+            } else {
+                GamepadTerminalAction.ConsumedNoOp
+            }
+        else -> GamepadTerminalAction.ConsumedNoOp
     }
 }
+
+private val NORMAL_SPECIAL_KEY_SEQUENCES: Map<SpecialKey, String> = mapOf(
+    SpecialKey.UP to "\u001B[A",
+    SpecialKey.DOWN to "\u001B[B",
+    SpecialKey.RIGHT to "\u001B[C",
+    SpecialKey.LEFT to "\u001B[D",
+    SpecialKey.HOME to "\u001B[H",
+    SpecialKey.END to "\u001B[F",
+    SpecialKey.PAGE_UP to "\u001B[5~",
+    SpecialKey.PAGE_DOWN to "\u001B[6~",
+    SpecialKey.ENTER to "\r",
+    SpecialKey.ESCAPE to "\u001B",
+    SpecialKey.BACKSPACE to "\u007F",
+    SpecialKey.TAB to "\t",
+    SpecialKey.DELETE to "\u001B[3~",
+    SpecialKey.INSERT to "\u001B[2~"
+)
+
+private val APP_CURSOR_SPECIAL_KEY_SEQUENCES: Map<SpecialKey, String> = mapOf(
+    SpecialKey.UP to "\u001BOA",
+    SpecialKey.DOWN to "\u001BOB",
+    SpecialKey.RIGHT to "\u001BOC",
+    SpecialKey.LEFT to "\u001BOD",
+    SpecialKey.HOME to "\u001BOH",
+    SpecialKey.END to "\u001BOF"
+)
+
+/**
+ * Encodes a terminal-sending [GamepadTerminalAction] (`SendSpecialKey` or `SendSequence`) through
+ * the live [emulator]'s [TerminalEmulator.encodeSpecialKey], honoring all negotiated terminal
+ * modes (including Kitty keyboard disambiguation `ESC[>1u` and DECCKM `applicationCursorKeys`).
+ */
+fun encodeGamepadActionBytes(action: GamepadTerminalAction, emulator: TerminalEmulator): ByteArray? = when (action) {
+    is GamepadTerminalAction.SendSequence -> action.sequence.encodeToByteArray()
+    is GamepadTerminalAction.SendSpecialKey -> emulator.encodeSpecialKey(action.key)
+    else -> null
+}
+
+/**
+ * Encodes a terminal-sending [GamepadTerminalAction] (`SendSpecialKey` or `SendSequence`) into
+ * VT100/xterm bytes respecting DECCKM (`applicationCursorKeys`), returning `null` for non-byte
+ * actions (`ScrollTerminal`, `SetHardwareCtrl`, `ToggleQuickMenu`, etc.).
+ */
+fun encodeGamepadActionBytes(action: GamepadTerminalAction, applicationCursorKeys: Boolean = false): ByteArray? =
+    when (action) {
+        is GamepadTerminalAction.SendSequence -> action.sequence.encodeToByteArray()
+        is GamepadTerminalAction.SendSpecialKey -> {
+            val seq = (if (applicationCursorKeys) APP_CURSOR_SPECIAL_KEY_SEQUENCES[action.key] else null)
+                ?: NORMAL_SPECIAL_KEY_SEQUENCES.getValue(action.key)
+            seq.encodeToByteArray()
+        }
+        else -> null
+    }
 
 private const val CTRL_ASCII_MIN = 0x01
 private const val CTRL_ASCII_MAX = 0x1A
@@ -365,6 +421,22 @@ fun shouldGamepadActionSwitchImeToEnglish(action: GamepadTerminalAction): Boolea
     is GamepadTerminalAction.SendSpecialKey -> action.key == SpecialKey.ESCAPE
     else -> false
 }
+
+/**
+ * Resolves a [GamepadTerminalAction.ScrollTerminal] into signed scrollback lines (`+` up into
+ * history, `-` down toward live prompt), or `0` for non-scroll actions.
+ */
+fun resolveGamepadScrollDeltaLines(action: GamepadTerminalAction, fastPageLines: Int, normalLines: Int): Int =
+    when (action) {
+        is GamepadTerminalAction.ScrollTerminal -> {
+            val magnitude = if (action.fastPage) fastPageLines else normalLines
+            if (action.scrollUp) magnitude else -magnitude
+        }
+        else -> 0
+    }
+
+/** Returns true when [action] is [GamepadTerminalAction.ToggleQuickMenu]. */
+fun isGamepadToggleQuickMenu(action: GamepadTerminalAction): Boolean = action is GamepadTerminalAction.ToggleQuickMenu
 
 /**
  * Returns true when a gamepad action interrupts/terminates the remote foreground command (^C / ^D),
