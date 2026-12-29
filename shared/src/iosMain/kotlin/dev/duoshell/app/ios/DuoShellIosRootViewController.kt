@@ -2,6 +2,8 @@
  * MIT License
  * Copyright (c) 2026 DuoShell Contributors
  */
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package dev.duoshell.app.ios
 
 import androidx.compose.foundation.background
@@ -20,12 +22,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.window.ComposeUIViewController
+import dev.duoime.core.model.QuickPin
 import dev.duoime.embed.ChromePolicy
+import dev.duoime.embed.HostChrome
 import dev.duoime.embed.KeyboardHostCallbacks
-import dev.duoime.embed.rememberDuoImeState
 import dev.duoime.ui.theme.DuoThemePreset
 import dev.duoshell.app.ime.duo.DuoShellTerminalExtensionSpec
 import dev.duoshell.app.ime.duo.DuoShellTerminalInputSink
+import dev.duoshell.app.ime.duo.rememberIosDuoImeState
 import dev.duoshell.app.platform.NSUserDefaultsSettingsStore
 import dev.duoshell.app.platform.SettingsKeyValueStore
 import dev.duoshell.app.settings.AppSettingsRepository
@@ -38,17 +42,22 @@ import dev.duoshell.terminal.TerminalCursorAnchor
 import dev.duoshell.terminal.TerminalPaletteRegistry
 import dev.duoshell.terminal.TerminalPaletteSpec
 import dev.duoshell.terminal.defaultMonospaceTypeface
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import platform.UIKit.UIImage
+import platform.UIKit.UIPasteboard
 import platform.UIKit.UIViewController
 
 internal val IosSurfaceBg = Color(0xFF0B0E14)
+private const val UTI_PUBLIC_PNG = "public.png"
 
 /**
  * Swift-callable controller synchronizing physical hardware-keyboard presence (`GCKeyboard`) with
  * the Compose on-screen DuoIME deck's auto-collapse state while preserving 1-tap manual override.
  */
 class IosDeckVisibilityController {
-    private val _hardwareKeyboardAutoHide = kotlinx.coroutines.flow.MutableStateFlow(false)
-    val hardwareKeyboardAutoHide: kotlinx.coroutines.flow.StateFlow<Boolean> = _hardwareKeyboardAutoHide
+    private val _hardwareKeyboardAutoHide = MutableStateFlow(false)
+    val hardwareKeyboardAutoHide: StateFlow<Boolean> = _hardwareKeyboardAutoHide
 
     fun setHardwareKeyboardAutoHide(autoHideActive: Boolean) {
         _hardwareKeyboardAutoHide.value = autoHideActive
@@ -58,7 +67,8 @@ class IosDeckVisibilityController {
 /**
  * Primary Swift-callable `UIViewController` entrypoint exported by `DuoShellShared.framework`.
  * Renders the single-source portrait, landscape split, and overlay layout shells paired with
- * `:terminal-view` and `dev.duoime:duoime-embed`.
+ * `:terminal-view`, `dev.duoime:duoime-embed`, offline Apple Vision handwriting, and persistent
+ * user phrase learning.
  */
 @Suppress("FunctionNaming", "ktlint:standard:function-naming", "LongParameterList")
 fun DuoShellIosRootViewController(
@@ -151,7 +161,7 @@ fun DuoShellIosRootComposable(
         }
     }
 
-    val duoImeState = rememberDuoImeState(
+    val duoImeState = rememberIosDuoImeState(
         hostCallbacks = createIosKeyboardHostCallbacks(feedbackBridge) {
             when (activeViewportMode) {
                 DuoShellViewportMode.PORTRAIT_SINGLE_SCREEN -> {
@@ -181,6 +191,12 @@ fun DuoShellIosRootComposable(
     val paletteId = settings.effectiveTerminalPaletteId()
     val terminalPalette = remember(paletteId) { TerminalPaletteRegistry.specFor(paletteId) }
     val chromePolicy = remember(terminalPalette) { resolveIosChromePolicy(terminalPalette) }
+    val hostChrome = remember(onOpenSettings) {
+        HostChrome(
+            onOpenSettings = onOpenSettings,
+            onExportSketchPngBytes = { pngBytes -> copyPngBytesToIosPasteboard(pngBytes) }
+        )
+    }
 
     CompositionLocalProvider(LocalTerminalPalette provides terminalPalette) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(IosSurfaceBg)) {
@@ -232,6 +248,7 @@ fun DuoShellIosRootComposable(
                     duoImeState = duoImeState,
                     terminalSink = terminalSink,
                     chromePolicy = chromePolicy,
+                    hostChrome = hostChrome,
                     renderTerminal = renderTerminal
                 )
                 DuoShellViewportMode.SINGLE_SCREEN_OVERLAY -> IosOverlayDeckView(
@@ -245,6 +262,7 @@ fun DuoShellIosRootComposable(
                     duoImeState = duoImeState,
                     terminalSink = terminalSink,
                     chromePolicy = chromePolicy,
+                    hostChrome = hostChrome,
                     renderTerminal = renderTerminal
                 )
                 DuoShellViewportMode.LANDSCAPE_SPLIT_DECK -> IosLandscapeSplitDeckView(
@@ -257,6 +275,7 @@ fun DuoShellIosRootComposable(
                     duoImeState = duoImeState,
                     terminalSink = terminalSink,
                     chromePolicy = chromePolicy,
+                    hostChrome = hostChrome,
                     sessionController = sessionController,
                     feedbackBridge = feedbackBridge,
                     renderTerminal = renderTerminal
@@ -266,13 +285,27 @@ fun DuoShellIosRootComposable(
     }
 }
 
+private fun copyPngBytesToIosPasteboard(pngBytes: ByteArray) {
+    if (pngBytes.isEmpty()) return
+    val nsData = byteArrayToNSData(pngBytes)
+    val uiImage = UIImage.imageWithData(nsData)
+    if (uiImage != null) {
+        UIPasteboard.generalPasteboard.image = uiImage
+    } else {
+        UIPasteboard.generalPasteboard.setData(nsData, forPasteboardType = UTI_PUBLIC_PNG)
+    }
+}
+
 private fun resolveIosChromePolicy(palette: TerminalPaletteSpec): ChromePolicy {
     val preset = when {
         palette.isMonochrome -> DuoThemePreset.EINK
         palette.isLight -> DuoThemePreset.LIGHT
         else -> DuoThemePreset.DARK
     }
-    return ChromePolicy.EMBED_DEFAULT.copy(themePreset = preset)
+    return ChromePolicy.EMBED_DEFAULT.copy(
+        themePreset = preset,
+        pins = listOf(QuickPin.SKETCH, QuickPin.SCHEME_SWITCH)
+    )
 }
 
 private fun createIosKeyboardHostCallbacks(

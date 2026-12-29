@@ -148,6 +148,18 @@ struct IosSettingsSheet: View {
                     }
                     .foregroundStyle(.secondary)
                 }
+
+                Section("DuoIME Engine") {
+                    let hwStatus = IosUserLearningStorageKt.iosHandwritingEngineStatusName()
+                    LabeledContent(
+                        "Handwriting",
+                        value: hwStatus == "READY" ? "Apple Vision (Offline)" : hwStatus
+                    )
+                    LabeledContent(
+                        "Word Learning",
+                        value: IosUserLearningStorageKt.iosLearningStorageStatusLabel()
+                    )
+                }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

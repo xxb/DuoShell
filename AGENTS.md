@@ -8,8 +8,8 @@
 
 ## DuoIME Single-Source Boundary
 - All IME engine, keyboard UI, candidate navigation, handwriting, voice, and system-IME improvements belong in the upstream `xxb/DuoIME` repository (consumed via `dev.duoime:*` modular artifacts in `gradle/libs.versions.toml`).
-- DuoShell only owns host integration (`app/src/main/java/dev/duoshell/app/ime/duo/` and `shared/src/commonMain/kotlin/dev/duoshell/app/ime/duo/`), mode selection, terminal byte routing, and the legacy classic deck UI fallback.
-- Never fork or shadow `dev.duoime.*` packages in DuoShell, re-add `:ime-core`, vendor DuoIME `.aar`/`.so` binaries, instantiate `KeyboardController(` / `KeyboardControllerConfig(` directly outside `DuoImeRuntime.createKeyboardController(...)`, or commit `useLocalDuoIme=true` (`local.properties` or `-PuseLocalDuoIme=true` may be used strictly for local co-development).
+- DuoShell only owns host integration (`app/src/main/java/dev/duoshell/app/ime/duo/`, `shared/src/commonMain/kotlin/dev/duoshell/app/ime/duo/`, and `shared/src/iosMain/kotlin/dev/duoshell/app/ime/duo/`), mode selection, terminal byte routing, and the legacy classic deck UI fallback.
+- Never fork or shadow `dev.duoime.*` packages in DuoShell, re-add `:ime-core`, vendor DuoIME `.aar`/`.so` binaries, instantiate `KeyboardController(` / `KeyboardControllerConfig(` directly outside `DuoImeRuntime.createKeyboardController(...)` on Android (or the single-entry `shared/src/iosMain/kotlin/dev/duoshell/app/ime/duo/IosDuoImeRuntime.kt` factory on iOS, where Android-only `duoime-runtime` is unavailable), or commit `useLocalDuoIme=true` (`local.properties` or `-PuseLocalDuoIme=true` may be used strictly for local co-development).
 - Automated checks in `scripts/check_duoime_boundary.sh` enforce this boundary in `scripts/check.sh` and CI.
 - To keep standalone `dev.duoime.app` on a connected Android device in version lockstep with `gradle/libs.versions.toml`, run `bash scripts/sync_device_duoime.sh --device <adb-serial> --install` (or omit `--device` when a single device is attached).
 

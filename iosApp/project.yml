@@ -72,6 +72,8 @@ targets:
           - "Accelerate"
           - "-framework"
           - "GameController"
+          - "-framework"
+          - "Vision"
           - "-lsqlite3"
           - "-lc++"
       configs:

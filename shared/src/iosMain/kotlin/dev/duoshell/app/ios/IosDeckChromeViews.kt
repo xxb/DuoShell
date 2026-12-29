@@ -84,6 +84,7 @@ internal fun IosPortraitDeckView(
     duoImeState: DuoImeState,
     terminalSink: DuoShellTerminalInputSink,
     chromePolicy: ChromePolicy,
+    hostChrome: HostChrome = HostChrome.NONE,
     renderTerminal: @Composable (Modifier, Float, ((Int) -> Unit)?) -> Unit
 ) {
     SharedPortraitDeckLayout(
@@ -96,7 +97,7 @@ internal fun IosPortraitDeckView(
                 state = duoImeState,
                 sink = terminalSink,
                 chromePolicy = chromePolicy,
-                hostChrome = HostChrome.NONE,
+                hostChrome = hostChrome,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(portraitImeHeightDp.dp)
@@ -285,6 +286,7 @@ internal fun IosOverlayDeckView(
     duoImeState: DuoImeState,
     terminalSink: DuoShellTerminalInputSink,
     chromePolicy: ChromePolicy,
+    hostChrome: HostChrome = HostChrome.NONE,
     renderTerminal: @Composable (Modifier, Float, ((Int) -> Unit)?) -> Unit
 ) {
     val density = LocalDensity.current
@@ -339,7 +341,7 @@ internal fun IosOverlayDeckView(
                     state = duoImeState,
                     sink = terminalSink,
                     chromePolicy = chromePolicy,
-                    hostChrome = HostChrome.NONE,
+                    hostChrome = hostChrome,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(portraitImeHeightDp.dp)
@@ -358,6 +360,7 @@ internal fun IosLandscapeSplitDeckView(
     duoImeState: DuoImeState,
     terminalSink: DuoShellTerminalInputSink,
     chromePolicy: ChromePolicy,
+    hostChrome: HostChrome = HostChrome.NONE,
     sessionController: IosDuoShellSessionController,
     feedbackBridge: IosHostFeedbackBridge,
     renderTerminal: @Composable (Modifier, Float, ((Int) -> Unit)?) -> Unit
@@ -404,7 +407,7 @@ internal fun IosLandscapeSplitDeckView(
                         state = duoImeState,
                         sink = terminalSink,
                         chromePolicy = chromePolicy,
-                        hostChrome = HostChrome.NONE,
+                        hostChrome = hostChrome,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(

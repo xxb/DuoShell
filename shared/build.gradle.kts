@@ -63,6 +63,9 @@ kotlin {
             implementation(libs.junit)
             implementation(libs.kotlinx.coroutines.test)
         }
+        iosMain.dependencies {
+            implementation(libs.duoime.engine.handwriting)
+        }
     }
 }
 

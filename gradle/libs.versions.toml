@@ -15,7 +15,7 @@ testExtJunit = "1.2.1"
 testRunner = "1.6.2"
 ktlint = "12.1.2"
 detekt = "1.23.7"
-duoime = "0.27.0"
+duoime = "0.28.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
