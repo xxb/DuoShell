@@ -54,10 +54,12 @@ fun DuoShellIosRootViewController(
     feedbackBridge: IosHostFeedbackBridge = DefaultIosHostFeedbackBridge(),
     settingsStore: SettingsKeyValueStore = NSUserDefaultsSettingsStore(),
     sessionController: IosDuoShellSessionController? = null,
-    onOpenHostManager: (() -> Unit)? = null
+    settingsRepo: AppSettingsRepository? = null,
+    onOpenHostManager: (() -> Unit)? = null,
+    onOpenSettings: (() -> Unit)? = null
 ): UIViewController = ComposeUIViewController {
-    val settingsRepo = remember(settingsStore) {
-        AppSettingsRepository(store = settingsStore, isEinkDevice = false)
+    val resolvedSettingsRepo = remember(settingsRepo, settingsStore) {
+        settingsRepo ?: AppSettingsRepository(store = settingsStore, isEinkDevice = false)
     }
     val ownsController = sessionController == null
     val resolvedController = remember(sessionController, transportFactory, credentialStore, settingsStore) {
@@ -76,9 +78,10 @@ fun DuoShellIosRootViewController(
     }
     DuoShellIosRootComposable(
         sessionController = resolvedController,
-        settingsRepo = settingsRepo,
+        settingsRepo = resolvedSettingsRepo,
         feedbackBridge = feedbackBridge,
-        onOpenHostManager = onOpenHostManager
+        onOpenHostManager = onOpenHostManager,
+        onOpenSettings = onOpenSettings
     )
 }
 
@@ -91,7 +94,8 @@ fun DuoShellIosRootComposable(
     sessionController: IosDuoShellSessionController,
     settingsRepo: AppSettingsRepository,
     feedbackBridge: IosHostFeedbackBridge = DefaultIosHostFeedbackBridge(),
-    onOpenHostManager: (() -> Unit)? = null
+    onOpenHostManager: (() -> Unit)? = null,
+    onOpenSettings: (() -> Unit)? = null
 ) {
     val settings by settingsRepo.settings.collectAsState()
     val connectionState by sessionController.connectionState.collectAsState()
@@ -163,8 +167,10 @@ fun DuoShellIosRootComposable(
                         onTapTerminal = {
                             if (preferOverlay && !overlayKeyboardVisible) overlayKeyboardVisible = true
                         },
+                        onFontSizeChange = { nextSp -> setIosTerminalFontSizeSp(settingsRepo, nextSp) },
                         onCursorAnchorChanged = { anchor -> terminalCursorAnchor = anchor },
                         onOpenHostManager = onOpenHostManager,
+                        onOpenSettings = onOpenSettings,
                         onTerminalHeightPx = onTerminalHeightPx,
                         modifier = terminalMod
                     )

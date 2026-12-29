@@ -115,8 +115,10 @@ internal fun IosTerminalColumn(
     panPx: Float,
     onToggleOverlay: () -> Unit,
     onTapTerminal: () -> Unit,
+    onFontSizeChange: ((Float) -> Unit)? = null,
     onCursorAnchorChanged: (TerminalCursorAnchor?) -> Unit,
     onOpenHostManager: (() -> Unit)?,
+    onOpenSettings: (() -> Unit)? = null,
     onTerminalHeightPx: ((Int) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
@@ -129,7 +131,8 @@ internal fun IosTerminalColumn(
             onToggleOverlay = onToggleOverlay,
             onSelectProfile = { profile -> sessionController.connect(profile) },
             onDisconnect = { sessionController.disconnect() },
-            onOpenHostManager = onOpenHostManager
+            onOpenHostManager = onOpenHostManager,
+            onOpenSettings = onOpenSettings
         )
         Box(
             modifier = Modifier
@@ -142,6 +145,7 @@ internal fun IosTerminalColumn(
                 emulator = sessionController.emulator,
                 fontSizeSp = fontSizeSp,
                 typeface = monoTypeface,
+                onFontSizeChange = onFontSizeChange,
                 onTerminalResize = { cols, rows, _, _ ->
                     sessionController.resizeTerminal(cols, rows)
                 },
@@ -339,7 +343,8 @@ private fun IosTopStatusStrip(
     onToggleOverlay: () -> Unit,
     onSelectProfile: (HostProfile) -> Unit,
     onDisconnect: () -> Unit,
-    onOpenHostManager: (() -> Unit)? = null
+    onOpenHostManager: (() -> Unit)? = null,
+    onOpenSettings: (() -> Unit)? = null
 ) {
     val dotColor = when (connectionState) {
         IosSshConnectionState.CONNECTED -> IosAccent
@@ -377,6 +382,9 @@ private fun IosTopStatusStrip(
         )
         if (onOpenHostManager != null) {
             IosChip(label = "Hosts", accent = false, onClick = onOpenHostManager)
+        }
+        if (onOpenSettings != null) {
+            IosChip(label = "⚙", accent = false, onClick = onOpenSettings)
         }
         if (connectionState == IosSshConnectionState.CONNECTED || connectionState == IosSshConnectionState.CONNECTING) {
             IosChip(label = "Close", accent = false, onClick = onDisconnect)

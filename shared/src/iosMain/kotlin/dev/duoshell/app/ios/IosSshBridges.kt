@@ -57,6 +57,30 @@ fun sendInputData(controller: IosDuoShellSessionController, data: NSData) {
     controller.sendInputBytes(nsDataToByteArray(data))
 }
 
+/** Returns true when the active terminal emulator has remote mouse-wheel tracking enabled. */
+fun isRemoteWheelActive(controller: IosDuoShellSessionController): Boolean =
+    controller.emulator.isRemoteMouseWheelActive()
+
+/**
+ * Scrolls the active terminal by [deltaLines] (`+` = up into history, `-` = down toward prompt).
+ * Routes to remote SGR/X10 wheel or alternate-screen wheel packets via `encodeCenterWheelOrNull`
+ * when active (e.g. tmux, neovim, btop, less), falling back to local primary-buffer scrollback.
+ */
+fun scrollTerminalLines(controller: IosDuoShellSessionController, deltaLines: Int) {
+    if (deltaLines == 0) return
+    val wheelPacket = controller.emulator.encodeCenterWheelOrNull(scrollUp = deltaLines > 0)
+    if (wheelPacket != null) {
+        val count = kotlin.math.abs(deltaLines).coerceAtMost(MAX_REMOTE_WHEEL_BURST)
+        repeat(count) {
+            controller.sendInputBytes(wheelPacket)
+        }
+    } else {
+        controller.emulator.scrollBy(deltaLines)
+    }
+}
+
+private const val MAX_REMOTE_WHEEL_BURST = 12
+
 /** Strongly-typed Swift snapshot of latest persisted [HostProfile]s synced into [controller]. */
 fun profilesSnapshot(controller: IosDuoShellSessionController): List<HostProfile> = controller.syncProfilesFromStore()
 
