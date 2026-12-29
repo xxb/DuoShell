@@ -31,7 +31,7 @@ private final class RecordingTransportFactory: IosSshTransportFactory {
 
 final class IosSettingsBridgeTests: XCTestCase {
     func testPaletteCatalogFontClampingQuickInputsAndLiveFeedbackToggles() {
-        let store = InMemorySettingsKeyValueStore(initialValues: [:])
+        let store = InMemorySettingsKeyValueStore(initial: [:])
         let repo = IosSettingsBridgeKt.createIosAppSettingsRepository(store: store)
         let bounds = IosSettingsBridgeKt.iosSettingsBounds()
 
@@ -90,7 +90,7 @@ final class IosSettingsBridgeTests: XCTestCase {
         let controller = IosDuoShellSessionController(
             transportFactory: factory,
             credentialStore: InMemoryIosCredentialStoreBridge(),
-            profileStore: InMemorySettingsKeyValueStore(initialValues: [:])
+            profileStore: InMemorySettingsKeyValueStore(initial: [:])
         )
         defer { controller.dispose() }
 
@@ -132,7 +132,7 @@ final class IosSettingsBridgeTests: XCTestCase {
         factory.handle.sentPayloads.removeAll()
         controller.emulator.processText(text: "\u{1B}[?1h\u{1B}[>1u")
         let settingsRepo = IosSettingsBridgeKt.createIosAppSettingsRepository(
-            store: InMemorySettingsKeyValueStore(initialValues: [:])
+            store: InMemorySettingsKeyValueStore(initial: [:])
         )
         let sink = IosSessionGamepadSink(sessionController: controller, settingsRepo: settingsRepo, onQuickMenu: {})
         let bridge = GamepadControllerBridge(sink: sink)
