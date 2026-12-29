@@ -12,6 +12,7 @@ import dev.duoime.engine.lite.UserLearningStorage
 import dev.duoime.engine.lite.UserLearningStore
 import dev.duoshell.app.platform.SharedLock
 import dev.duoshell.app.platform.sharedSynchronized
+import kotlin.concurrent.Volatile
 import kotlinx.cinterop.ObjCObjectVar
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
@@ -22,8 +23,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import platform.Foundation.NSApplicationSupportDirectory
+import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSError
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSLibraryDirectory
+import platform.Foundation.NSLog
 import platform.Foundation.NSString
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSUTF8StringEncoding
@@ -33,8 +37,9 @@ import platform.Foundation.writeToFile
 
 /**
  * Atomic file-backed [UserLearningStorage] storing DuoIME learned phrases inside iOS
- * `NSApplicationSupportDirectory/DuoShell/duoime-user-learning.json` (with an injectable
- * [baseDirectoryPath] for deterministic `iosTest` isolation).
+ * `NSApplicationSupportDirectory/DuoShell/duoime-user-learning.json` (falling back through
+ * durable `NSLibraryDirectory` / `NSDocumentDirectory` before non-durable temporary storage,
+ * with an injectable [baseDirectoryPath] for deterministic `iosTest` isolation).
  */
 class IosFileUserLearningStorage(
     baseDirectoryPath: String? = null,
@@ -43,12 +48,23 @@ class IosFileUserLearningStorage(
     private val ioLock = SharedLock()
     private val directoryPath: String
     internal val filePath: String
+    val isDurableDirectory: Boolean
+
+    @Volatile
+    var lastWriteSucceeded: Boolean = true
+        private set
 
     init {
         val safeName = sanitizeFileName(fileName)
-        val baseDir = baseDirectoryPath?.trim()?.takeIf { it.isNotEmpty() } ?: resolveApplicationSupportDuoShellDir()
-        directoryPath = baseDir.trimEnd('/')
+        val explicit = baseDirectoryPath?.trim()?.takeIf { it.isNotEmpty() }
+        val (resolvedDir, durable) = if (explicit != null) {
+            explicit to true
+        } else {
+            resolveDurableDuoShellDir()
+        }
+        directoryPath = resolvedDir.trimEnd('/')
         filePath = "$directoryPath/$safeName"
+        isDurableDirectory = durable
     }
 
     override fun readPayload(): String? = sharedSynchronized(ioLock) {
@@ -73,16 +89,28 @@ class IosFileUserLearningStorage(
             memScoped {
                 val dirErrPtr = alloc<ObjCObjectVar<NSError?>>()
                 if (!fileManager.fileExistsAtPath(directoryPath)) {
-                    fileManager.createDirectoryAtPath(
+                    val created = fileManager.createDirectoryAtPath(
                         path = directoryPath,
                         withIntermediateDirectories = true,
                         attributes = null,
                         error = dirErrPtr.ptr
                     )
-                    if (dirErrPtr.value != null) return@memScoped
+                    if (!created || dirErrPtr.value != null) {
+                        lastWriteSucceeded = false
+                        NSLog(
+                            "DuoShell: failed creating learning directory at %@: %@",
+                            directoryPath,
+                            dirErrPtr.value?.localizedDescription ?: "unknown"
+                        )
+                        return@memScoped
+                    }
                 }
                 val data = byteArrayToNSData(payload.encodeToByteArray())
-                data.writeToFile(filePath, atomically = true)
+                val wrote = data.writeToFile(filePath, atomically = true)
+                lastWriteSucceeded = wrote
+                if (!wrote) {
+                    NSLog("DuoShell: failed atomic write to learning storage at %@", filePath)
+                }
             }
         }
     }
@@ -103,19 +131,28 @@ class IosFileUserLearningStorage(
             return trimmed
         }
 
-        private fun resolveApplicationSupportDuoShellDir(): String {
-            val base = memScoped {
-                val errPtr = alloc<ObjCObjectVar<NSError?>>()
-                val url = NSFileManager.defaultManager.URLForDirectory(
-                    directory = NSApplicationSupportDirectory,
-                    inDomain = NSUserDomainMask,
-                    appropriateForURL = null,
-                    create = true,
-                    error = errPtr.ptr
-                )
-                url?.path
-            } ?: NSTemporaryDirectory().trimEnd('/')
-            return "${base.trimEnd('/')}/DuoShell"
+        private fun resolveDurableDuoShellDir(): Pair<String, Boolean> {
+            val durableCandidates = listOf(
+                NSApplicationSupportDirectory,
+                NSLibraryDirectory,
+                NSDocumentDirectory
+            )
+            for (dir in durableCandidates) {
+                val resolved = memScoped {
+                    val errPtr = alloc<ObjCObjectVar<NSError?>>()
+                    NSFileManager.defaultManager.URLForDirectory(
+                        directory = dir,
+                        inDomain = NSUserDomainMask,
+                        appropriateForURL = null,
+                        create = true,
+                        error = errPtr.ptr
+                    )?.path
+                }
+                if (!resolved.isNullOrBlank()) {
+                    return "${resolved.trimEnd('/')}/DuoShell" to true
+                }
+            }
+            return "${NSTemporaryDirectory().trimEnd('/')}/DuoShell" to false
         }
     }
 }
@@ -128,9 +165,11 @@ class IosFileUserLearningStorage(
 internal object SharedIosUserLearningStore {
     private val saveScope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
 
+    val storage: IosFileUserLearningStorage by lazy { IosFileUserLearningStorage() }
+
     val store: UserLearningStore by lazy {
         UserLearningStore(
-            storage = IosFileUserLearningStorage(),
+            storage = storage,
             asyncSaveScheduler = { saveTask ->
                 saveScope.launch { saveTask() }
             }
@@ -150,7 +189,7 @@ internal fun createIosVisionHandwritingRecognizer(): IosVisionHandwritingRecogni
 }
 
 /**
- * Swift-callable smoke helper verifying that `IosVisionHandwritingRecognizer` and `Vision.framework`
+ * Swift-callable status helper verifying that `IosVisionHandwritingRecognizer` and `Vision.framework`
  * link and initialize cleanly inside `DuoShellShared.framework`, returning its initial status name.
  */
 fun iosHandwritingEngineStatusName(): String {
@@ -159,5 +198,18 @@ fun iosHandwritingEngineStatusName(): String {
         recognizer.status.name
     } finally {
         recognizer.close()
+    }
+}
+
+/**
+ * Swift-callable status helper reporting the live durability and write health of DuoShell's
+ * iOS persistent user learning storage for the Settings sheet.
+ */
+fun iosLearningStorageStatusLabel(): String {
+    val storage = SharedIosUserLearningStore.storage
+    return when {
+        !storage.isDurableDirectory -> "Session Only"
+        !storage.lastWriteSucceeded -> "Write Error"
+        else -> "Persistent"
     }
 }

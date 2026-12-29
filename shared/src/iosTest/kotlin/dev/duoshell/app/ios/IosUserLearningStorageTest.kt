@@ -6,8 +6,8 @@
 
 package dev.duoshell.app.ios
 
+import dev.duoime.core.engine.EngineKeyEvent
 import dev.duoime.core.handwriting.HandwritingStatus
-import dev.duoime.core.model.EngineKeyEvent
 import dev.duoime.core.model.KeyProcessResult
 import dev.duoime.engine.lite.LiteInputEngine
 import dev.duoime.engine.lite.UserLearningStore
@@ -17,6 +17,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSTemporaryDirectory
@@ -31,6 +37,8 @@ class IosUserLearningStorageTest {
 
             // Missing file returns null cleanly
             assertNull(storage.readPayload())
+            assertTrue(storage.isDurableDirectory)
+            assertTrue(storage.lastWriteSucceeded)
 
             // Write -> reload -> overwrite round-trip
             storage.writePayload("""{"version":1,"entries":[]}""")
@@ -43,11 +51,19 @@ class IosUserLearningStorageTest {
                 baseDirectoryPath = tempRoot,
                 fileName = "engine-learning.json"
             )
+            val asyncScope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
+            var latestWriteDone = CompletableDeferred<Unit>()
             val storeA = UserLearningStore(
                 storage = learningStorage,
-                asyncSaveScheduler = { block -> block() }
+                asyncSaveScheduler = { block ->
+                    asyncScope.launch {
+                        block()
+                        latestWriteDone.complete(Unit)
+                    }
+                }
             )
             val engineA = LiteInputEngine.createDefault(learningStore = storeA)
+            val enginePeer = LiteInputEngine.createDefault(learningStore = storeA)
             val committedText: String
             try {
                 engineA.selectSchema(LiteInputEngine.SCHEMA_PINYIN_26)
@@ -58,13 +74,20 @@ class IosUserLearningStorageTest {
                     ?: engineA.state.value.candidates.first()
                 val res = engineA.selectCandidate(target.indexOnPage)
                 assertTrue(res is KeyProcessResult.CommitText)
-                committedText = (res as KeyProcessResult.CommitText).text
+                committedText = res.text
+
+                // Peer multi-window engine sharing the same store immediately sees the learned boost
+                assertTrue(storeA.getBoost("ce shi", committedText) > 0L)
+                latestWriteDone.await()
             } finally {
+                enginePeer.close()
                 engineA.close()
+                asyncScope.cancel()
             }
 
+            assertTrue(learningStorage.lastWriteSucceeded)
             val persistedJson = learningStorage.readPayload()
-            assertNotNull(persistedJson, "Expected LiteInputEngine.selectCandidate to persist learning JSON")
+            assertNotNull(persistedJson, "Expected async background save to persist learning JSON")
             assertTrue(persistedJson.contains(committedText))
 
             // Fresh store & engine reading the same persisted file must observe the learned boost
@@ -86,6 +109,7 @@ class IosUserLearningStorageTest {
     @Test
     fun iosVisionHandwritingRecognizerInitializesAndClosesCleanly() {
         assertEquals(HandwritingStatus.READY.name, iosHandwritingEngineStatusName())
+        assertEquals("Persistent", iosLearningStorageStatusLabel())
         val recognizer = createIosVisionHandwritingRecognizer()
         assertEquals(HandwritingStatus.READY, recognizer.status)
         recognizer.close()

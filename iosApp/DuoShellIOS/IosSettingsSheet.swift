@@ -150,8 +150,15 @@ struct IosSettingsSheet: View {
                 }
 
                 Section("DuoIME Engine") {
-                    LabeledContent("Handwriting", value: "Apple Vision (Offline)")
-                    LabeledContent("Word Learning", value: "Persistent")
+                    let hwStatus = IosUserLearningStorageKt.iosHandwritingEngineStatusName()
+                    LabeledContent(
+                        "Handwriting",
+                        value: hwStatus == "READY" ? "Apple Vision (Offline)" : hwStatus
+                    )
+                    LabeledContent(
+                        "Word Learning",
+                        value: IosUserLearningStorageKt.iosLearningStorageStatusLabel()
+                    )
                 }
             }
             .navigationTitle("Settings")
