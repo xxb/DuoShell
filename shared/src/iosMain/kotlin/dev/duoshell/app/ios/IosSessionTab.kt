@@ -203,7 +203,7 @@ private fun dispatchIosSandboxCommand(
                 "Host '$target' not found.\r\n$IOS_SANDBOX_PROMPT"
             }
         }
-        else -> "sandbox: $command\r\n$IOS_SANDBOX_PROMPT"
+        else -> "echo: $command\r\n$IOS_SANDBOX_PROMPT"
     }
     if (output != null) {
         sharedSynchronized(tab.terminalIoLock) {

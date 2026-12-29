@@ -107,7 +107,7 @@ fun DuoShellIosRootViewController(
  * Unified iOS Compose root consuming the exact same layout shells and [DeckProportionConstraints]
  * as Android.
  */
-@Suppress("LongMethod", "LongParameterList")
+@Suppress("LongMethod", "LongParameterList", "CyclomaticComplexMethod")
 @Composable
 fun DuoShellIosRootComposable(
     sessionController: IosDuoShellSessionController,
@@ -236,7 +236,10 @@ fun DuoShellIosRootComposable(
                 )
                 DuoShellViewportMode.SINGLE_SCREEN_OVERLAY -> IosOverlayDeckView(
                     overlayKeyboardVisible = overlayKeyboardVisible,
-                    onToggleOverlayKeyboard = { overlayKeyboardVisible = !overlayKeyboardVisible },
+                    onToggleOverlayKeyboard = {
+                        if (hwKeyboardAutoHide) savedPreAutoHideState = null
+                        overlayKeyboardVisible = !overlayKeyboardVisible
+                    },
                     cursorAnchor = terminalCursorAnchor,
                     portraitImeHeightDp = portraitImeHeightDp,
                     duoImeState = duoImeState,
@@ -247,7 +250,10 @@ fun DuoShellIosRootComposable(
                 DuoShellViewportMode.LANDSCAPE_SPLIT_DECK -> IosLandscapeSplitDeckView(
                     heightDp = heightDp,
                     landscapeKeyboardVisible = landscapeKeyboardVisible,
-                    onToggleLandscapeKeyboard = { landscapeKeyboardVisible = !landscapeKeyboardVisible },
+                    onToggleLandscapeKeyboard = {
+                        if (hwKeyboardAutoHide) savedPreAutoHideState = null
+                        landscapeKeyboardVisible = !landscapeKeyboardVisible
+                    },
                     duoImeState = duoImeState,
                     terminalSink = terminalSink,
                     chromePolicy = chromePolicy,

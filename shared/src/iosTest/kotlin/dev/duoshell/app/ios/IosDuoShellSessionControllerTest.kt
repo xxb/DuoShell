@@ -372,6 +372,12 @@ class IosDuoShellSessionControllerTest {
         val second = importIosProfilesDeduplicated(controller, parsed.profiles)
         assertEquals(0, second.importedCount)
         assertEquals(2, second.skippedDuplicateCount)
+
+        // Username case is preserved: distinct alias with 'Developer' on same host/port is distinct
+        val upperUser = HostProfile(alias = "devbox-admin", host = "198.51.100.10", port = 2222, username = "Developer")
+        val third = importIosProfilesDeduplicated(controller, listOf(upperUser))
+        assertEquals(1, third.importedCount)
+        assertEquals(0, third.skippedDuplicateCount)
         controller.dispose()
     }
 }

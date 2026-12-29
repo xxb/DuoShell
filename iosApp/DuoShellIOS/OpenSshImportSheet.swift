@@ -205,6 +205,15 @@ struct OpenSshImportSheet: View {
     private func parseCurrentText() {
         errorMessage = nil
         statusBanner = nil
+        if configText.utf8.count > OpenSshConfigFileLoader.maxConfigBytes {
+            parsedProfiles = []
+            selectedProfileIds = []
+            warnings = []
+            errorMessage = OpenSshConfigFileError.fileTooLarge(
+                maxBytes: OpenSshConfigFileLoader.maxConfigBytes
+            ).localizedDescription
+            return
+        }
         let result = IosOpenSshImportBridgeKt.parseIosOpenSshConfig(configText: configText)
         parsedProfiles = result.profiles
         selectedProfileIds = Set(result.profiles.map(\.id))

@@ -88,36 +88,17 @@ fun parseIosOpenSshConfig(configText: String): IosOpenSshImportResult {
 }
 
 /**
- * Merges [candidates] into [controller] while skipping duplicates that already match an existing
- * saved host by case-insensitive `(host, port, username)` or case-insensitive non-blank `alias`.
+ * Atomically merges [candidates] into [controller] under the shared profile-store lock while
+ * skipping duplicates that already match an existing saved host by `(username, lowercase host, port)`
+ * or case-insensitive non-blank `alias`.
  */
 fun importIosProfilesDeduplicated(
     controller: IosDuoShellSessionController,
     candidates: List<HostProfile>
-): IosOpenSshMergeSummary {
-    val existing = controller.syncProfilesFromStore()
-    val seenEndpoints = existing.map { endpointKey(it) }.toMutableSet()
-    val seenAliases = existing.mapNotNull { normalizedAlias(it) }.toMutableSet()
+): IosOpenSshMergeSummary = controller.importProfilesAtomic(candidates)
 
-    var imported = 0
-    var skipped = 0
-    for (candidate in candidates) {
-        val epKey = endpointKey(candidate)
-        val aliasKey = normalizedAlias(candidate)
-        val isDuplicate = epKey in seenEndpoints || (aliasKey != null && aliasKey in seenAliases)
-        if (isDuplicate) {
-            skipped++
-        } else {
-            controller.upsertProfile(candidate, secret = null)
-            seenEndpoints.add(epKey)
-            if (aliasKey != null) seenAliases.add(aliasKey)
-            imported++
-        }
-    }
-    return IosOpenSshMergeSummary(importedCount = imported, skippedDuplicateCount = skipped)
-}
+internal fun iosEndpointDedupeKey(profile: HostProfile): String =
+    "${profile.username.trim()}@${profile.host.trim().lowercase()}:${profile.port}"
 
-private fun endpointKey(profile: HostProfile): String =
-    "${profile.username.trim().lowercase()}@${profile.host.trim().lowercase()}:${profile.port}"
-
-private fun normalizedAlias(profile: HostProfile): String? = profile.alias.trim().lowercase().takeIf { it.isNotEmpty() }
+internal fun iosNormalizedAliasKey(profile: HostProfile): String? =
+    profile.alias.trim().lowercase().takeIf { it.isNotEmpty() }

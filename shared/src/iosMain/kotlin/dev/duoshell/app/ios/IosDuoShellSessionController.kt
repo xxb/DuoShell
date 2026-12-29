@@ -126,7 +126,8 @@ class IosDuoShellSessionController(
     }
 
     fun closeActiveTab() {
-        closeTab(currentActiveTab.id)
+        val activeId = sharedSynchronized(lock) { currentActiveTab.id }
+        closeTab(activeId)
     }
 
     @Suppress("ReturnCount")
@@ -219,6 +220,42 @@ class IosDuoShellSessionController(
         }
         if (secret != null) {
             credentialStore.saveSecret(profile.id, secret)
+        }
+    }
+
+    internal fun importProfilesAtomic(candidates: List<HostProfile>): IosOpenSshMergeSummary {
+        if (disposed.value != 0 || candidates.isEmpty()) {
+            return IosOpenSshMergeSummary(importedCount = 0, skippedDuplicateCount = 0)
+        }
+        return sharedSynchronized(GlobalIosProfileStoreLock) {
+            val current = loadIosProfiles(profileStore).toMutableList()
+            val seenEndpoints = current.map { iosEndpointDedupeKey(it) }.toMutableSet()
+            val seenAliases = current.mapNotNull { iosNormalizedAliasKey(it) }.toMutableSet()
+            var imported = 0
+            var skipped = 0
+            for (candidate in candidates) {
+                val epKey = iosEndpointDedupeKey(candidate)
+                val aliasKey = iosNormalizedAliasKey(candidate)
+                if (epKey in seenEndpoints || (aliasKey != null && aliasKey in seenAliases)) {
+                    skipped++
+                } else {
+                    current.add(candidate)
+                    seenEndpoints.add(epKey)
+                    if (aliasKey != null) seenAliases.add(aliasKey)
+                    imported++
+                }
+            }
+            if (imported > 0) {
+                val updated = current.toList()
+                saveIosProfiles(profileStore, updated)
+                for (peer in GlobalActiveIosControllers) {
+                    if (peer.profileStore === profileStore) {
+                        peer._profiles.value = updated
+                    }
+                }
+                GlobalIosProfilesRevision.value += 1L
+            }
+            IosOpenSshMergeSummary(importedCount = imported, skippedDuplicateCount = skipped)
         }
     }
 
