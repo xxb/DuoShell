@@ -148,6 +148,11 @@ struct IosSettingsSheet: View {
                     }
                     .foregroundStyle(.secondary)
                 }
+
+                Section("DuoIME Engine") {
+                    LabeledContent("Handwriting", value: "Apple Vision (Offline)")
+                    LabeledContent("Word Learning", value: "Persistent")
+                }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

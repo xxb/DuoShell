@@ -139,5 +139,8 @@ final class IosSettingsBridgeTests: XCTestCase {
         bridge.handleButton(.buttonB, pressed: true)
         bridge.handleButton(.dpadUp, pressed: true)
         XCTAssertEqual(factory.handle.sentPayloads, [Data("\u{1B}[27u".utf8), Data("\u{1B}[A".utf8)])
+
+        // Verify Vision.framework linkage & IosVisionHandwritingRecognizer inside DuoShellShared.framework
+        XCTAssertEqual(IosUserLearningStorageKt.iosHandwritingEngineStatusName(), "READY")
     }
 }

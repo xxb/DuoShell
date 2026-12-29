@@ -101,6 +101,8 @@ DIRECT_CONTROLLER_CALLS="$(
         ':(glob)**/src/main/**/*.java' \
         ':(glob)**/src/commonMain/**/*.kt' \
         ':(glob)**/src/androidMain/**/*.kt' \
+        ':(glob)**/src/iosMain/**/*.kt' \
+        ':(exclude)shared/src/iosMain/kotlin/dev/duoshell/app/ime/duo/IosDuoImeRuntime.kt' \
         ':(glob)**/src/androidTest/**/*.kt' \
         ':(glob)**/src/androidTest/**/*.java' \
         2>/dev/null \
