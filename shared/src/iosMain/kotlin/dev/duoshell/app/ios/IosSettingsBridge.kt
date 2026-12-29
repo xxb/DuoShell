@@ -1,4 +1,4 @@
-@file:Suppress("MatchingDeclarationName")
+@file:Suppress("MatchingDeclarationName", "TooManyFunctions")
 
 /*
  * MIT License
@@ -18,8 +18,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+
+private const val KEY_IOS_AUTO_HIDE_HW_KEYBOARD = "ios_auto_hide_deck_hw_keyboard_v1"
+private const val DEFAULT_IOS_FONT_SIZE_SP = 14f
+
+private val GlobalAutoHideHardwareKeyboardRevision = MutableStateFlow(0L)
 
 /**
  * Swift-friendly descriptor for a terminal color palette sourced directly from
@@ -39,6 +45,7 @@ data class IosTerminalPaletteOption(
 data class IosSettingsBounds(
     val minFontSizeSp: Float,
     val maxFontSizeSp: Float,
+    val defaultFontSizeSp: Float,
     val defaultQuickInputs: List<String>
 )
 
@@ -46,6 +53,7 @@ data class IosSettingsBounds(
 fun iosSettingsBounds(): IosSettingsBounds = IosSettingsBounds(
     minFontSizeSp = MIN_TERMINAL_FONT_SIZE_SP,
     maxFontSizeSp = MAX_TERMINAL_FONT_SIZE_SP,
+    defaultFontSizeSp = DEFAULT_IOS_FONT_SIZE_SP,
     defaultQuickInputs = AppSettings.DEFAULT_IME_QUICK_INPUTS
 )
 
@@ -115,4 +123,32 @@ fun setIosSoundEnabled(repo: AppSettingsRepository, enabled: Boolean) {
 /** Updates and sanitizes custom DuoIME quick-input chips in [repo]. */
 fun setIosImeQuickInputs(repo: AppSettingsRepository, inputs: List<String>) {
     repo.update { it.copy(imeQuickInputs = AppSettings.sanitizeImeQuickInputs(inputs)) }
+}
+
+/**
+ * Returns whether the on-screen DuoIME deck should automatically collapse when a physical iPad
+ * Magic Keyboard or Bluetooth keyboard is connected (defaults to `true`).
+ */
+fun getIosAutoHideHardwareKeyboard(store: SettingsKeyValueStore): Boolean =
+    store.getString(KEY_IOS_AUTO_HIDE_HW_KEYBOARD)?.toBooleanStrictOrNull() ?: true
+
+/** Persists `autoHideHardwareKeyboard` in [store] and notifies all open iOS windows. */
+fun setIosAutoHideHardwareKeyboard(store: SettingsKeyValueStore, enabled: Boolean) {
+    store.putString(KEY_IOS_AUTO_HIDE_HW_KEYBOARD, enabled.toString())
+    GlobalAutoHideHardwareKeyboardRevision.value += 1L
+}
+
+/** Reactively observes changes to `autoHideHardwareKeyboard` across open iOS windows. */
+fun observeIosAutoHideHardwareKeyboard(onChanged: () -> Unit): IosBridgeSubscription {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    scope.launch {
+        GlobalAutoHideHardwareKeyboardRevision.drop(1).collect {
+            onChanged()
+        }
+    }
+    return object : IosBridgeSubscription {
+        override fun cancel() {
+            scope.cancel()
+        }
+    }
 }

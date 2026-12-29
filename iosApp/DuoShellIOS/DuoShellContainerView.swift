@@ -6,20 +6,25 @@ import SwiftUI
 import UIKit
 
 /// UIKit container embedding the single-source Compose `DuoShellIosRootViewController` while
-/// capturing external Magic Keyboard / Bluetooth `pressesBegan` events and forwarding translated
-/// VT100/xterm bytes directly into `IosDuoShellSessionController`.
+/// capturing external Magic Keyboard / Bluetooth `pressesBegan` events and exposing iPadOS
+/// `UIKeyCommand` shortcuts (`⌘T`, `⌘W`, `⌘1..9`, `⌘K`, `⌘,`, `⌘L`, `⌘+/=/-/0`) directly on the
+/// focused window's UIKit responder chain.
 final class HardwareKeyboardHostingViewController: UIViewController {
     private let childComposeController: UIViewController
     private let isApplicationCursorKeys: () -> Bool
     private let onHardwareKeyData: (Data) -> Void
+    private var windowActions: DuoShellWindowActions
     private var isKeyboardCaptureEnabled: Bool = true
+    private lazy var cachedKeyCommands: [UIKeyCommand] = buildKeyCommands()
 
     init(
         childComposeController: UIViewController,
+        windowActions: DuoShellWindowActions,
         isApplicationCursorKeys: @escaping () -> Bool,
         onHardwareKeyData: @escaping (Data) -> Void
     ) {
         self.childComposeController = childComposeController
+        self.windowActions = windowActions
         self.isApplicationCursorKeys = isApplicationCursorKeys
         self.onHardwareKeyData = onHardwareKeyData
         super.init(nibName: nil, bundle: nil)
@@ -31,6 +36,15 @@ final class HardwareKeyboardHostingViewController: UIViewController {
     }
 
     override var canBecomeFirstResponder: Bool { isKeyboardCaptureEnabled }
+
+    override var keyCommands: [UIKeyCommand]? {
+        guard isKeyboardCaptureEnabled, presentedViewController == nil else { return nil }
+        return cachedKeyCommands
+    }
+
+    func updateWindowActions(_ actions: DuoShellWindowActions) {
+        windowActions = actions
+    }
 
     func setKeyboardCaptureEnabled(_ enabled: Bool) {
         isKeyboardCaptureEnabled = enabled
@@ -84,11 +98,59 @@ final class HardwareKeyboardHostingViewController: UIViewController {
             super.pressesBegan(unhandled, with: event)
         }
     }
+
+    private func buildKeyCommands() -> [UIKeyCommand] {
+        var commands: [UIKeyCommand] = [
+            makeCommand(title: "New Tab", input: "t", action: #selector(handleNewTabCommand)),
+            makeCommand(title: "Close Tab", input: "w", action: #selector(handleCloseTabCommand)),
+            makeCommand(title: "SSH Hosts", input: "k", action: #selector(handleHostsCommand)),
+            makeCommand(title: "Settings", input: ",", action: #selector(handleSettingsCommand)),
+            makeCommand(title: "Clear Terminal", input: "l", action: #selector(handleClearTerminalCommand)),
+            makeCommand(title: "Increase Font Size", input: "=", action: #selector(handleFontSizeUpCommand)),
+            makeCommand(title: "Increase Font Size", input: "+", action: #selector(handleFontSizeUpCommand)),
+            makeCommand(title: "Decrease Font Size", input: "-", action: #selector(handleFontSizeDownCommand)),
+            makeCommand(title: "Reset Font Size", input: "0", action: #selector(handleFontSizeResetCommand))
+        ]
+        for number in 1...9 {
+            let cmd = UIKeyCommand(
+                title: "Select Tab \(number)",
+                action: #selector(handleSelectTabCommand(_:)),
+                input: "\(number)",
+                modifierFlags: .command,
+                propertyList: number - 1
+            )
+            cmd.wantsPriorityOverSystemBehavior = true
+            commands.append(cmd)
+        }
+        return commands
+    }
+
+    private func makeCommand(title: String, input: String, action: Selector) -> UIKeyCommand {
+        let cmd = UIKeyCommand(title: title, action: action, input: input, modifierFlags: .command)
+        cmd.wantsPriorityOverSystemBehavior = true
+        return cmd
+    }
+
+    @objc private func handleNewTabCommand() { windowActions.newTab() }
+    @objc private func handleCloseTabCommand() { windowActions.closeTab() }
+    @objc private func handleHostsCommand() { windowActions.openHosts() }
+    @objc private func handleSettingsCommand() { windowActions.openSettings() }
+    @objc private func handleClearTerminalCommand() { windowActions.clearTerminal() }
+    @objc private func handleFontSizeUpCommand() { windowActions.fontSizeUp() }
+    @objc private func handleFontSizeDownCommand() { windowActions.fontSizeDown() }
+    @objc private func handleFontSizeResetCommand() { windowActions.fontSizeReset() }
+    @objc private func handleSelectTabCommand(_ sender: UIKeyCommand) {
+        if let index = sender.propertyList as? Int {
+            windowActions.selectTabIndex(index)
+        }
+    }
 }
 
 struct DuoShellContainerView: UIViewControllerRepresentable {
     let sessionController: IosDuoShellSessionController
     let settingsRepo: AppSettingsRepository
+    let deckVisibilityController: IosDeckVisibilityController
+    let windowActions: DuoShellWindowActions
     let transportFactory: IosSshTransportFactory
     let credentialStore: IosCredentialStoreBridge
     let feedbackBridge: IosHostFeedbackBridge
@@ -105,11 +167,13 @@ struct DuoShellContainerView: UIViewControllerRepresentable {
             settingsStore: settingsStore,
             sessionController: sessionController,
             settingsRepo: settingsRepo,
+            deckVisibilityController: deckVisibilityController,
             onOpenHostManager: onOpenHostManager,
             onOpenSettings: onOpenSettings
         )
         let host = HardwareKeyboardHostingViewController(
             childComposeController: composeController,
+            windowActions: windowActions,
             isApplicationCursorKeys: { sessionController.emulator.applicationCursorKeys },
             onHardwareKeyData: { data in
                 IosSshBridgesKt.sendInputData(controller: sessionController, data: data)
@@ -120,6 +184,7 @@ struct DuoShellContainerView: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ uiViewController: HardwareKeyboardHostingViewController, context: Context) {
+        uiViewController.updateWindowActions(windowActions)
         uiViewController.setKeyboardCaptureEnabled(!isModalPresented)
     }
 }

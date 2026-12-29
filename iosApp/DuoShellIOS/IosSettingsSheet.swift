@@ -10,15 +10,18 @@ import SwiftUI
 /// across all open iPadOS/iOS windows.
 struct IosSettingsSheet: View {
     let settingsRepo: AppSettingsRepository
+    let settingsStore: SettingsKeyValueStore
     let onDismiss: () -> Void
 
     @State private var selectedScheme: TerminalColorScheme = .gruvboxDark
     @State private var fontSizeSp: Double = 14.0
     @State private var hapticEnabled: Bool = true
     @State private var soundEnabled: Bool = false
+    @State private var autoHideWithHardwareKeyboard: Bool = true
     @State private var quickInputs: [String] = []
     @State private var newQuickInputText: String = ""
     @State private var subscription: (any IosBridgeSubscription)?
+    @State private var hwKbSubscription: (any IosBridgeSubscription)?
 
     private let paletteOptions: [IosTerminalPaletteOption] = IosSettingsBridgeKt.allIosTerminalPalettes()
     private let bounds: IosSettingsBounds = IosSettingsBridgeKt.iosSettingsBounds()
@@ -62,6 +65,19 @@ struct IosSettingsSheet: View {
                         }
                     ), in: minFontSp...maxFontSp, step: 1.0)
                     Text("Pinch-to-zoom on the terminal viewport stays synchronized with this setting.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Section("Hardware Keyboard") {
+                    Toggle("Auto-hide on-screen deck when hardware keyboard attached", isOn: Binding(
+                        get: { autoHideWithHardwareKeyboard },
+                        set: { next in
+                            autoHideWithHardwareKeyboard = next
+                            IosSettingsBridgeKt.setIosAutoHideHardwareKeyboard(store: settingsStore, enabled: next)
+                        }
+                    ))
+                    Text("You can still summon DuoIME anytime with the ⌨ chip for Chinese Pinyin or quick keys.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -142,14 +158,21 @@ struct IosSettingsSheet: View {
             }
             .onAppear {
                 applySettings(IosSettingsBridgeKt.currentAppSettings(repo: settingsRepo))
+                autoHideWithHardwareKeyboard = IosSettingsBridgeKt.getIosAutoHideHardwareKeyboard(store: settingsStore)
                 subscription?.cancel()
                 subscription = IosSettingsBridgeKt.observeSettings(repo: settingsRepo) { updated in
                     applySettings(updated)
+                }
+                hwKbSubscription?.cancel()
+                hwKbSubscription = IosSettingsBridgeKt.observeIosAutoHideHardwareKeyboard {
+                    autoHideWithHardwareKeyboard = IosSettingsBridgeKt.getIosAutoHideHardwareKeyboard(store: settingsStore)
                 }
             }
             .onDisappear {
                 subscription?.cancel()
                 subscription = nil
+                hwKbSubscription?.cancel()
+                hwKbSubscription = nil
             }
         }
     }

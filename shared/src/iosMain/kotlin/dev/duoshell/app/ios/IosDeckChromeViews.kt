@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -62,6 +64,7 @@ import dev.duoshell.terminal.DuoShellTerminalView
 import dev.duoshell.terminal.PlatformTypeface
 import dev.duoshell.terminal.SpecialKey
 import dev.duoshell.terminal.TerminalCursorAnchor
+import dev.duoshell.terminal.TerminalEmulator
 import platform.UIKit.UIPasteboard
 
 private val IosChromeBg = Color(0xFF121722)
@@ -106,6 +109,8 @@ internal fun IosPortraitDeckView(
 @Composable
 internal fun IosTerminalColumn(
     sessionController: IosDuoShellSessionController,
+    activeEmulator: TerminalEmulator,
+    tabs: List<IosSessionTabSnapshot>,
     connectionState: IosSshConnectionState,
     statusMessage: String,
     profiles: List<HostProfile>,
@@ -134,6 +139,12 @@ internal fun IosTerminalColumn(
             onOpenHostManager = onOpenHostManager,
             onOpenSettings = onOpenSettings
         )
+        IosTabStrip(
+            tabs = tabs,
+            onSelectTab = { tabId -> sessionController.selectTab(tabId) },
+            onCloseTab = { tabId -> sessionController.closeTab(tabId) },
+            onCreateTab = { sessionController.createLocalTab() }
+        )
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -142,7 +153,7 @@ internal fun IosTerminalColumn(
                 .onSizeChanged { onTerminalHeightPx?.invoke(it.height) }
         ) {
             DuoShellTerminalView(
-                emulator = sessionController.emulator,
+                emulator = activeEmulator,
                 fontSizeSp = fontSizeSp,
                 typeface = monoTypeface,
                 onFontSizeChange = onFontSizeChange,
@@ -158,6 +169,107 @@ internal fun IosTerminalColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer { translationY = -panPx }
+            )
+        }
+    }
+}
+
+internal const val IOS_TAB_STRIP_HEIGHT_DP = 28f
+
+@Composable
+private fun IosTabStrip(
+    tabs: List<IosSessionTabSnapshot>,
+    onSelectTab: (String) -> Unit,
+    onCloseTab: (String) -> Unit,
+    onCreateTab: () -> Unit
+) {
+    val scrollState = rememberScrollState()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IOS_TAB_STRIP_HEIGHT_DP.dp)
+            .background(IosSurfaceBg)
+            .padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .horizontalScroll(scrollState),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            for (tab in tabs) {
+                IosTabPill(
+                    tab = tab,
+                    showClose = tabs.size > 1,
+                    onSelect = { onSelectTab(tab.id) },
+                    onClose = { onCloseTab(tab.id) }
+                )
+            }
+        }
+        IosChip(label = "+", accent = false, onClick = onCreateTab)
+    }
+}
+
+@Composable
+private fun IosTabPill(tab: IosSessionTabSnapshot, showClose: Boolean, onSelect: () -> Unit, onClose: () -> Unit) {
+    val bg = if (tab.isActive) Color(0xFF1D2A3A) else IosChromeBg
+    val fg = if (tab.isActive) IosAccent else IosTextMuted
+    val statusDot = when (tab.connectionState) {
+        IosSshConnectionState.CONNECTED -> IosAccent
+        IosSshConnectionState.CONNECTING -> Color(0xFFFFC107)
+        IosSshConnectionState.ERROR -> Color(0xFFFF5252)
+        IosSshConnectionState.DISCONNECTED -> IosTextMuted
+    }
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(bg)
+            .clickable(onClick = onSelect)
+            .padding(horizontal = 7.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .width(6.dp)
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(statusDot)
+        )
+        BasicText(
+            text = tab.title,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = TextStyle(
+                color = fg,
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = if (tab.isActive) FontWeight.SemiBold else FontWeight.Normal
+            )
+        )
+        if (tab.hasUnreadOutput && !tab.isActive) {
+            Box(
+                modifier = Modifier
+                    .width(6.dp)
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Color(0xFF00D4FF))
+            )
+        }
+        if (showClose) {
+            BasicText(
+                text = "×",
+                style = TextStyle(
+                    color = IosTextMuted,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                modifier = Modifier
+                    .clickable(onClick = onClose)
+                    .padding(horizontal = 2.dp)
             )
         }
     }
@@ -210,7 +322,7 @@ internal fun IosOverlayDeckView(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End))
-                    .padding(top = 42.dp, end = 10.dp)
+                    .padding(top = (IOS_TOP_STATUS_BAR_HEIGHT_DP + IOS_TAB_STRIP_HEIGHT_DP + 8f).dp, end = 10.dp)
             )
         },
         bottomOverlayContent = {

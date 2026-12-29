@@ -11,7 +11,6 @@ import dev.duoshell.app.platform.sharedSynchronized
 import dev.duoshell.app.ssh.HostProfile
 import dev.duoshell.app.ssh.HostSecret
 import dev.duoshell.terminal.TerminalEmulator
-import dev.duoshell.terminal.WcWidth
 import kotlin.concurrent.AtomicInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,12 +19,6 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 private const val KEY_IOS_HOST_PROFILES = "ios_host_profiles_v1"
-private const val DEFAULT_INITIAL_COLS = 80
-private const val DEFAULT_INITIAL_ROWS = 24
-private const val SANDBOX_PROMPT = "\u001B[38;2;0;245;155mduoshell-ios\u001B[0m:\u001B[38;2;0;212;255m~\u001B[0m$ "
-private const val SANDBOX_BANNER =
-    "\u001B[1;36mDuoShell KMP (iOS)\u001B[0m — Unified Terminal + DuoIME Engine\r\n" +
-        "Type \u001B[1mhelp\u001B[0m, \u001B[1mhosts\u001B[0m, or \u001B[1mclear\u001B[0m in local sandbox, or select a host to connect.\r\n"
 
 private val IosProfilesJson = Json {
     ignoreUnknownKeys = true
@@ -37,25 +30,45 @@ private val GlobalActiveIosControllers = mutableSetOf<IosDuoShellSessionControll
 internal val GlobalIosProfilesRevision = MutableStateFlow(0L)
 
 /**
- * Thread-safe iOS session controller bridging [TerminalEmulator], persisted [HostProfile] entries,
- * a built-in local interactive sandbox when disconnected, and native Swift SSH transports via
- * [IosSshTransportFactory].
+ * Thread-safe multi-tab iOS session controller managing concurrent SSH & local sandbox tabs
+ * per iPad/iPhone window, synchronized shared [HostProfile] persistence, and active-tab
+ * backward-compatible flows/methods (`emulator`, `connectionState`, `statusMessage`, `activeProfile`).
  */
+@Suppress("TooManyFunctions")
 class IosDuoShellSessionController(
     private val transportFactory: IosSshTransportFactory? = null,
     private val credentialStore: IosCredentialStoreBridge = InMemoryIosCredentialStoreBridge(),
     private val profileStore: SettingsKeyValueStore = InMemorySettingsKeyValueStore()
 ) {
     private val lock = SharedLock()
-    private val terminalIoLock = SharedLock()
-    private val resizeLock = SharedLock()
     private val disposed = AtomicInt(0)
-    private val localLineBuffer = StringBuilder()
 
-    private var activeHandle: IosSshConnectionHandle? = null
-    private var currentCols: Int = DEFAULT_INITIAL_COLS
-    private var currentRows: Int = DEFAULT_INITIAL_ROWS
-    private var connectionEpoch: Long = 0L
+    private var currentCols: Int = DEFAULT_IOS_TAB_COLS
+    private var currentRows: Int = DEFAULT_IOS_TAB_ROWS
+    private var nextTabSeq: Int = 1
+
+    private val tabList = mutableListOf<IosTerminalTabState>()
+    private var currentActiveTab: IosTerminalTabState
+
+    private val _profiles = MutableStateFlow(
+        sharedSynchronized(GlobalIosProfileStoreLock) { loadIosProfiles(profileStore) }
+    )
+    val profiles: StateFlow<List<HostProfile>> = _profiles.asStateFlow()
+
+    private val _tabs: MutableStateFlow<List<IosSessionTabSnapshot>>
+    val tabs: StateFlow<List<IosSessionTabSnapshot>>
+        get() = _tabs.asStateFlow()
+
+    private val _activeTabId: MutableStateFlow<String>
+    val activeTabId: StateFlow<String>
+        get() = _activeTabId.asStateFlow()
+
+    private val _activeEmulator: MutableStateFlow<TerminalEmulator>
+    val activeEmulator: StateFlow<TerminalEmulator>
+        get() = _activeEmulator.asStateFlow()
+
+    val emulator: TerminalEmulator
+        get() = _activeEmulator.value
 
     private val _connectionState = MutableStateFlow(IosSshConnectionState.DISCONNECTED)
     val connectionState: StateFlow<IosSshConnectionState> = _connectionState.asStateFlow()
@@ -63,25 +76,124 @@ class IosDuoShellSessionController(
     private val _statusMessage = MutableStateFlow("Local Sandbox")
     val statusMessage: StateFlow<String> = _statusMessage.asStateFlow()
 
-    private val _profiles = MutableStateFlow(
-        sharedSynchronized(GlobalIosProfileStoreLock) { loadIosProfiles(profileStore) }
-    )
-    val profiles: StateFlow<List<HostProfile>> = _profiles.asStateFlow()
-
     private val _activeProfile = MutableStateFlow<HostProfile?>(null)
     val activeProfile: StateFlow<HostProfile?> = _activeProfile.asStateFlow()
 
-    val emulator: TerminalEmulator = TerminalEmulator(
-        initialCols = DEFAULT_INITIAL_COLS,
-        initialRows = DEFAULT_INITIAL_ROWS,
-        onWriteBack = { bytes -> sendInputBytes(bytes) }
-    )
-
     init {
+        val initialTab = allocateLocalTabLocked(title = "Local Sandbox")
+        tabList.add(initialTab)
+        currentActiveTab = initialTab
+        _tabs = MutableStateFlow(listOf(initialTab.toSnapshot(isActive = true)))
+        _activeTabId = MutableStateFlow(initialTab.id)
+        _activeEmulator = MutableStateFlow(initialTab.emulator)
         sharedSynchronized(GlobalIosProfileStoreLock) {
             GlobalActiveIosControllers.add(this)
         }
-        emulator.processText(SANDBOX_BANNER + SANDBOX_PROMPT)
+    }
+
+    fun tabsSnapshot(): List<IosSessionTabSnapshot> = _tabs.value
+
+    fun createLocalTab(title: String? = null): String {
+        if (disposed.value != 0) return currentActiveTab.id
+        return sharedSynchronized(lock) {
+            val tabTitle = title?.trim()?.takeIf { it.isNotEmpty() } ?: "Local $nextTabSeq"
+            val tab = allocateLocalTabLocked(title = tabTitle)
+            tabList.add(tab)
+            currentActiveTab = tab
+            publishActiveTabStateLocked()
+            tab.id
+        }
+    }
+
+    fun selectTab(tabId: String) {
+        if (disposed.value != 0) return
+        val selected = sharedSynchronized(lock) {
+            val target = tabList.firstOrNull { it.id == tabId } ?: return
+            target.hasUnreadOutput = false
+            currentActiveTab = target
+            publishActiveTabStateLocked()
+            target
+        }
+        syncTabDimensions(selected)
+    }
+
+    fun selectTabAtIndex(index: Int) {
+        if (disposed.value != 0 || index < 0) return
+        val tabId = sharedSynchronized(lock) {
+            tabList.getOrNull(index)?.id
+        } ?: return
+        selectTab(tabId)
+    }
+
+    fun closeActiveTab() {
+        closeTab(currentActiveTab.id)
+    }
+
+    @Suppress("ReturnCount")
+    fun closeTab(tabId: String) {
+        if (disposed.value != 0) return
+        val target = sharedSynchronized(lock) {
+            tabList.firstOrNull { it.id == tabId }
+        } ?: return
+
+        val (handleToClose, newlyActive) = sharedSynchronized(target.terminalIoLock) {
+            sharedSynchronized(lock) {
+                val idx = tabList.indexOfFirst { it.id == tabId }
+                if (idx < 0) return
+                target.closed = true
+                target.epoch++
+                val prevHandle = target.handle
+                target.handle = null
+                target.localLineBuffer.clear()
+                tabList.removeAt(idx)
+
+                val replacementActive = if (tabList.isEmpty()) {
+                    val fresh = allocateLocalTabLocked(title = "Local Sandbox")
+                    tabList.add(fresh)
+                    fresh
+                } else if (currentActiveTab.id == tabId) {
+                    val nextIdx = (idx - 1).coerceAtLeast(0).coerceAtMost(tabList.lastIndex)
+                    tabList[nextIdx]
+                } else {
+                    currentActiveTab
+                }
+                replacementActive.hasUnreadOutput = false
+                currentActiveTab = replacementActive
+                publishActiveTabStateLocked()
+                prevHandle to replacementActive
+            }
+        }
+        target.emulator.onWriteBack = null
+        handleToClose?.disconnect()
+        syncTabDimensions(newlyActive)
+    }
+
+    fun clearActiveTerminal() {
+        if (disposed.value != 0) return
+        val tab = sharedSynchronized(lock) { currentActiveTab }
+        val liveHandle = sharedSynchronized(tab.terminalIoLock) {
+            val (state, handle) = sharedSynchronized(lock) {
+                if (tab.connectionState != IosSshConnectionState.CONNECTED &&
+                    tab.connectionState != IosSshConnectionState.CONNECTING
+                ) {
+                    tab.localLineBuffer.clear()
+                }
+                tab.connectionState to tab.handle
+            }
+            tab.emulator.scrollToBottom()
+            if (state == IosSshConnectionState.CONNECTED && handle != null) {
+                if (!tab.emulator.isUsingAltBuffer) {
+                    tab.emulator.processText("\u001B[3J")
+                }
+                handle
+            } else {
+                if (state != IosSshConnectionState.CONNECTING) {
+                    tab.emulator.processText("\u001B[2J\u001B[3J\u001B[H$IOS_SANDBOX_PROMPT")
+                }
+                null
+            }
+        }
+        liveHandle?.sendBytes(byteArrayOf(0x0C))
     }
 
     fun syncProfilesFromStore(): List<HostProfile> = sharedSynchronized(GlobalIosProfileStoreLock) {
@@ -122,25 +234,192 @@ class IosDuoShellSessionController(
             }
             GlobalIosProfilesRevision.value += 1L
         }
-        val shouldDisconnect = sharedSynchronized(lock) { _activeProfile.value?.id == profileId }
+        val tabsUsingProfile = sharedSynchronized(lock) {
+            tabList.filter { it.profile?.id == profileId }
+        }
         credentialStore.deleteSecret(profileId)
-        if (shouldDisconnect) {
-            disconnect()
+        for (tab in tabsUsingProfile) {
+            disconnectTab(tab)
         }
     }
 
     fun connect(profile: HostProfile) {
         if (disposed.value != 0) return
+        val targetTab = sharedSynchronized(lock) {
+            val active = currentActiveTab
+            val activeBusy = active.connectionState == IosSshConnectionState.CONNECTED ||
+                active.connectionState == IosSshConnectionState.CONNECTING
+            if (activeBusy) {
+                val fresh = allocateLocalTabLocked(title = profile.displayTitle)
+                tabList.add(fresh)
+                currentActiveTab = fresh
+                publishActiveTabStateLocked()
+                fresh
+            } else {
+                active
+            }
+        }
+        connectOnTab(targetTab, profile)
+    }
+
+    fun connectInNewTab(profile: HostProfile): String {
+        if (disposed.value != 0) return currentActiveTab.id
+        val fresh = sharedSynchronized(lock) {
+            val tab = allocateLocalTabLocked(title = profile.displayTitle)
+            tabList.add(tab)
+            currentActiveTab = tab
+            publishActiveTabStateLocked()
+            tab
+        }
+        connectOnTab(fresh, profile)
+        return fresh.id
+    }
+
+    fun disconnect() {
+        val active = sharedSynchronized(lock) { currentActiveTab }
+        disconnectTab(active)
+    }
+
+    fun resizeTerminal(cols: Int, rows: Int) {
+        if (disposed.value != 0) return
+        val safeCols = cols.coerceAtLeast(1)
+        val safeRows = rows.coerceAtLeast(1)
+        val tab = sharedSynchronized(lock) {
+            currentCols = safeCols
+            currentRows = safeRows
+            currentActiveTab
+        }
+        sharedSynchronized(tab.resizeLock) {
+            tab.emulator.resize(safeCols, safeRows)
+            val handle = sharedSynchronized(lock) { if (tab.closed) null else tab.handle }
+            handle?.resizePty(safeCols, safeRows)
+        }
+    }
+
+    fun sendInputBytes(bytes: ByteArray) {
+        if (disposed.value != 0 || bytes.isEmpty()) return
+        val tab = sharedSynchronized(lock) { currentActiveTab }
+        sendInputBytesToTab(tab, bytes)
+    }
+
+    fun dispose() {
+        if (disposed.compareAndSet(0, 1)) {
+            sharedSynchronized(GlobalIosProfileStoreLock) {
+                GlobalActiveIosControllers.remove(this)
+            }
+            val snapshotTabs = sharedSynchronized(lock) { tabList.toList() }
+            val handlesToClose = mutableListOf<IosSshConnectionHandle>()
+            for (tab in snapshotTabs) {
+                sharedSynchronized(tab.terminalIoLock) {
+                    sharedSynchronized(lock) {
+                        tab.closed = true
+                        tab.epoch++
+                        tab.handle?.let { handlesToClose += it }
+                        tab.handle = null
+                        tab.localLineBuffer.clear()
+                    }
+                }
+                tab.emulator.onWriteBack = null
+            }
+            for (handle in handlesToClose) {
+                handle.disconnect()
+            }
+        }
+    }
+
+    private fun allocateLocalTabLocked(title: String): IosTerminalTabState {
+        val id = "tab-${nextTabSeq++}"
+        lateinit var tabRef: IosTerminalTabState
+        tabRef = IosTerminalTabState(
+            id = id,
+            initialTitle = title,
+            initialCols = currentCols,
+            initialRows = currentRows,
+            onWriteBack = { bytes -> sendInputBytesToTab(tabRef, bytes) }
+        )
+        return tabRef
+    }
+
+    private fun publishActiveTabStateLocked() {
+        val active = currentActiveTab
+        _tabs.value = tabList.map { it.toSnapshot(isActive = it.id == active.id) }
+        _activeTabId.value = active.id
+        _activeEmulator.value = active.emulator
+        _connectionState.value = active.connectionState
+        _statusMessage.value = active.statusMessage
+        _activeProfile.value = active.profile
+    }
+
+    private fun syncTabDimensions(tab: IosTerminalTabState) {
+        sharedSynchronized(tab.resizeLock) {
+            val (cols, rows, handle) = sharedSynchronized(lock) {
+                if (tab.closed) return
+                Triple(currentCols, currentRows, tab.handle)
+            }
+            tab.emulator.resize(cols, rows)
+            handle?.resizePty(cols, rows)
+        }
+    }
+
+    @Suppress("ReturnCount")
+    private fun sendInputBytesToTab(tab: IosTerminalTabState, bytes: ByteArray) {
+        if (disposed.value != 0 || bytes.isEmpty()) return
+        val (closed, state, liveHandle) = sharedSynchronized(lock) {
+            Triple(tab.closed, tab.connectionState, tab.handle)
+        }
+        if (closed) return
+        when {
+            state == IosSshConnectionState.CONNECTED && liveHandle != null -> liveHandle.sendBytes(bytes)
+            state == IosSshConnectionState.CONNECTING || state == IosSshConnectionState.CONNECTED -> return
+            else -> processTabSandboxInput(
+                tab = tab,
+                stateLock = lock,
+                bytes = bytes,
+                profilesProvider = { _profiles.value },
+                onConnect = { profile -> connectOnTab(tab, profile) }
+            )
+        }
+    }
+
+    private fun disconnectTab(tab: IosTerminalTabState) {
+        val handleToClose = sharedSynchronized(tab.terminalIoLock) {
+            val prev = sharedSynchronized(lock) {
+                if (tab.closed) return
+                tab.epoch++
+                val existing = tab.handle
+                tab.handle = null
+                tab.localLineBuffer.clear()
+                tab.profile = null
+                tab.connectionState = IosSshConnectionState.DISCONNECTED
+                tab.title = "Local Sandbox"
+                tab.statusMessage = "Local Sandbox"
+                publishActiveTabStateLocked()
+                existing
+            }
+            if (disposed.value == 0) {
+                tab.emulator.resetSessionModes()
+                tab.emulator.processText("\r\n\u001B[90m[Disconnected]\u001B[0m\r\n$IOS_SANDBOX_PROMPT")
+            }
+            prev
+        }
+        handleToClose?.disconnect()
+    }
+
+    @Suppress("ReturnCount")
+    private fun connectOnTab(tab: IosTerminalTabState, profile: HostProfile) {
         val factory = transportFactory
         if (factory == null) {
-            sharedSynchronized(terminalIoLock) {
+            sharedSynchronized(tab.terminalIoLock) {
                 sharedSynchronized(lock) {
-                    connectionEpoch++
-                    _connectionState.value = IosSshConnectionState.ERROR
-                    _statusMessage.value = "SSH transport unavailable"
+                    if (tab.closed) return
+                    tab.epoch++
+                    tab.connectionState = IosSshConnectionState.ERROR
+                    tab.statusMessage = "SSH transport unavailable"
+                    publishActiveTabStateLocked()
                 }
-                emulator.processText(
-                    "\r\n\u001B[31mNo SSH transport configured for ${profile.displayTitle}.\u001B[0m\r\n$SANDBOX_PROMPT"
+                tab.emulator.processText(
+                    "\r\n\u001B[31mNo SSH transport configured for ${profile.displayTitle}.\u001B[0m\r\n" +
+                        IOS_SANDBOX_PROMPT
                 )
             }
             return
@@ -150,21 +429,24 @@ class IosDuoShellSessionController(
         val cols: Int
         val rows: Int
         val epoch: Long
-        sharedSynchronized(terminalIoLock) {
+        sharedSynchronized(tab.terminalIoLock) {
             sharedSynchronized(lock) {
-                previousHandle = activeHandle
-                activeHandle = null
-                connectionEpoch++
-                epoch = connectionEpoch
+                if (tab.closed) return
+                previousHandle = tab.handle
+                tab.handle = null
+                tab.epoch++
+                epoch = tab.epoch
                 cols = currentCols
                 rows = currentRows
-                localLineBuffer.clear()
-                _activeProfile.value = profile
-                _connectionState.value = IosSshConnectionState.CONNECTING
-                _statusMessage.value = "Connecting to ${profile.displayTitle}..."
+                tab.localLineBuffer.clear()
+                tab.profile = profile
+                tab.title = profile.displayTitle
+                tab.connectionState = IosSshConnectionState.CONNECTING
+                tab.statusMessage = "Connecting to ${profile.displayTitle}..."
+                publishActiveTabStateLocked()
             }
-            emulator.resetSessionModes()
-            emulator.processText(
+            tab.emulator.resetSessionModes()
+            tab.emulator.processText(
                 "\r\n\u001B[33mConnecting to ${profile.username}@${profile.host}:${profile.port}...\u001B[0m\r\n"
             )
         }
@@ -172,7 +454,7 @@ class IosDuoShellSessionController(
 
         runCatching {
             val secret = credentialStore.loadSecret(profile.id)
-            val canStart = sharedSynchronized(lock) { disposed.value == 0 && connectionEpoch == epoch }
+            val canStart = sharedSynchronized(lock) { disposed.value == 0 && !tab.closed && tab.epoch == epoch }
             if (!canStart) {
                 null
             } else {
@@ -181,29 +463,21 @@ class IosDuoShellSessionController(
                     secret = secret,
                     initialCols = cols,
                     initialRows = rows,
-                    onBytesReceived = { bytes ->
-                        sharedSynchronized(terminalIoLock) {
-                            if (isIosEpochActive(lock, disposed) { connectionEpoch == epoch }) {
-                                emulator.processBytes(bytes)
-                            }
-                        }
-                    },
-                    onStateChanged = { state, message ->
-                        handleTransportStateChange(epoch, profile, state, message)
-                    }
+                    onBytesReceived = { bytes -> deliverBytesToTab(tab, epoch, bytes) },
+                    onStateChanged = { state, message -> handleTabStateChange(tab, epoch, profile, state, message) }
                 )
             }
         }.onSuccess { handle ->
             if (handle != null) {
                 adoptConnectedHandle(
                     handle = handle,
-                    resizeLock = resizeLock,
+                    resizeLock = tab.resizeLock,
                     stateLock = lock,
                     initialCols = cols,
                     initialRows = rows,
                     installIfActive = {
-                        if (disposed.value == 0 && connectionEpoch == epoch) {
-                            activeHandle = handle
+                        if (disposed.value == 0 && !tab.closed && tab.epoch == epoch) {
+                            tab.handle = handle
                             currentCols to currentRows
                         } else {
                             null
@@ -212,163 +486,69 @@ class IosDuoShellSessionController(
                 )
             }
         }.onFailure { err ->
-            handleTransportStateChange(epoch, profile, IosSshConnectionState.ERROR, err.message ?: "Connect failed")
+            handleTabStateChange(tab, epoch, profile, IosSshConnectionState.ERROR, err.message ?: "Connect failed")
         }
     }
 
-    fun disconnect() {
-        val handleToClose = sharedSynchronized(terminalIoLock) {
-            val prev = sharedSynchronized(lock) {
-                connectionEpoch++
-                val existing = activeHandle
-                activeHandle = null
-                localLineBuffer.clear()
-                _activeProfile.value = null
-                _connectionState.value = IosSshConnectionState.DISCONNECTED
-                _statusMessage.value = "Local Sandbox"
-                existing
-            }
-            if (disposed.value == 0) {
-                emulator.resetSessionModes()
-                emulator.processText("\r\n\u001B[90m[Disconnected]\u001B[0m\r\n$SANDBOX_PROMPT")
-            }
-            prev
-        }
-        handleToClose?.disconnect()
-    }
-
-    fun resizeTerminal(cols: Int, rows: Int) {
-        if (disposed.value != 0) return
-        val safeCols = cols.coerceAtLeast(1)
-        val safeRows = rows.coerceAtLeast(1)
-        sharedSynchronized(resizeLock) {
-            emulator.resize(safeCols, safeRows)
-            val handle = sharedSynchronized(lock) {
-                currentCols = safeCols
-                currentRows = safeRows
-                activeHandle
-            }
-            handle?.resizePty(safeCols, safeRows)
-        }
-    }
-
-    fun sendInputBytes(bytes: ByteArray) {
-        if (disposed.value != 0 || bytes.isEmpty()) return
-        val (state, liveHandle) = sharedSynchronized(lock) {
-            _connectionState.value to activeHandle
-        }
-        when {
-            state == IosSshConnectionState.CONNECTED && liveHandle != null -> liveHandle.sendBytes(bytes)
-            state == IosSshConnectionState.CONNECTING || state == IosSshConnectionState.CONNECTED -> return
-            else -> processSandboxInput(bytes)
-        }
-    }
-
-    fun dispose() {
-        if (disposed.compareAndSet(0, 1)) {
-            sharedSynchronized(GlobalIosProfileStoreLock) {
-                GlobalActiveIosControllers.remove(this)
-            }
-            val handleToClose = sharedSynchronized(terminalIoLock) {
-                sharedSynchronized(lock) {
-                    connectionEpoch++
-                    val prev = activeHandle
-                    activeHandle = null
-                    localLineBuffer.clear()
-                    prev
+    private fun deliverBytesToTab(tab: IosTerminalTabState, epoch: Long, bytes: ByteArray) {
+        if (bytes.isEmpty()) return
+        sharedSynchronized(tab.terminalIoLock) {
+            val accepted = sharedSynchronized(lock) {
+                val active = disposed.value == 0 && !tab.closed && tab.epoch == epoch
+                if (active && currentActiveTab.id != tab.id && !tab.hasUnreadOutput) {
+                    tab.hasUnreadOutput = true
+                    publishActiveTabStateLocked()
                 }
+                active
             }
-            emulator.onWriteBack = null
-            handleToClose?.disconnect()
+            if (accepted) {
+                tab.emulator.processBytes(bytes)
+            }
         }
     }
 
-    private fun handleTransportStateChange(
+    private fun handleTabStateChange(
+        tab: IosTerminalTabState,
         epoch: Long,
         profile: HostProfile,
         state: IosSshConnectionState,
         message: String?
     ) {
-        sharedSynchronized(terminalIoLock) {
+        sharedSynchronized(tab.terminalIoLock) {
             val terminalFailure = sharedSynchronized(lock) {
-                if (disposed.value != 0 || connectionEpoch != epoch) return
-                _connectionState.value = state
-                _statusMessage.value = message?.takeIf { it.isNotBlank() } ?: when (state) {
-                    IosSshConnectionState.CONNECTED -> profile.displayTitle
-                    IosSshConnectionState.CONNECTING -> "Connecting to ${profile.displayTitle}..."
-                    IosSshConnectionState.DISCONNECTED -> "Local Sandbox"
-                    IosSshConnectionState.ERROR -> "Connection error"
+                if (disposed.value != 0 || tab.closed || tab.epoch != epoch) return
+                tab.connectionState = state
+                tab.statusMessage = message?.takeIf { it.isNotBlank() } ?: defaultTabStatusMessage(state, profile)
+                val failedOrClosed = state == IosSshConnectionState.DISCONNECTED || state == IosSshConnectionState.ERROR
+                if (failedOrClosed) {
+                    tab.epoch++
+                    tab.handle = null
+                    tab.profile = null
+                    if (state == IosSshConnectionState.DISCONNECTED) {
+                        tab.title = "Local Sandbox"
+                    }
+                    if (currentActiveTab.id != tab.id) {
+                        tab.hasUnreadOutput = true
+                    }
                 }
-                if (state == IosSshConnectionState.DISCONNECTED || state == IosSshConnectionState.ERROR) {
-                    connectionEpoch++
-                    activeHandle = null
-                    _activeProfile.value = null
-                    true
-                } else {
-                    false
-                }
+                publishActiveTabStateLocked()
+                failedOrClosed
             }
             if (terminalFailure) {
-                emulator.resetSessionModes()
+                tab.emulator.resetSessionModes()
                 val label = message ?: state.name
-                emulator.processText("\r\n\u001B[31m[$label]\u001B[0m\r\n$SANDBOX_PROMPT")
+                tab.emulator.processText("\r\n\u001B[31m[$label]\u001B[0m\r\n$IOS_SANDBOX_PROMPT")
             }
-        }
-    }
-
-    private fun processSandboxInput(bytes: ByteArray) {
-        val text = bytes.decodeToString()
-        val pendingCommands = mutableListOf<String>()
-        val echoOut = StringBuilder()
-        sharedSynchronized(lock) {
-            var i = 0
-            while (i < text.length) {
-                val ch = text[i]
-                when {
-                    ch == '\u001B' -> i = skipAnsiEscapeSequence(text, i)
-                    ch == '\r' || ch == '\n' -> {
-                        pendingCommands += localLineBuffer.toString().trim()
-                        localLineBuffer.clear()
-                        echoOut.append("\r\n")
-                        i++
-                    }
-                    ch == '\u007F' || ch == '\b' -> {
-                        appendWideBackspaceLocked(localLineBuffer, echoOut)
-                        i++
-                    }
-                    ch == '\u0003' -> {
-                        localLineBuffer.clear()
-                        echoOut.append("^C\r\n").append(SANDBOX_PROMPT)
-                        i++
-                    }
-                    ch >= ' ' -> {
-                        localLineBuffer.append(ch)
-                        echoOut.append(ch)
-                        i++
-                    }
-                    else -> i++
-                }
-            }
-        }
-        if (echoOut.isNotEmpty()) {
-            emulator.processText(echoOut.toString())
-        }
-        for (cmd in pendingCommands) {
-            dispatchIosSandboxCommand(
-                command = cmd,
-                profiles = _profiles.value,
-                emulator = emulator,
-                onConnect = ::connect
-            )
         }
     }
 }
 
-private inline fun isIosEpochActive(
-    lock: SharedLock,
-    disposed: AtomicInt,
-    crossinline predicate: () -> Boolean
-): Boolean = sharedSynchronized(lock) { disposed.value == 0 && predicate() }
+private fun defaultTabStatusMessage(state: IosSshConnectionState, profile: HostProfile): String = when (state) {
+    IosSshConnectionState.CONNECTED -> profile.displayTitle
+    IosSshConnectionState.CONNECTING -> "Connecting to ${profile.displayTitle}..."
+    IosSshConnectionState.DISCONNECTED -> "Local Sandbox"
+    IosSshConnectionState.ERROR -> "Connection error"
+}
 
 @Suppress("LongParameterList")
 private fun adoptConnectedHandle(
@@ -393,81 +573,11 @@ private fun adoptConnectedHandle(
     }
 }
 
-private fun skipAnsiEscapeSequence(text: String, escIndex: Int): Int {
-    val next = escIndex + 1
-    if (next >= text.length) return next
-    return when (text[next]) {
-        '[' -> {
-            var j = next + 1
-            while (j < text.length && text[j].code !in 0x40..0x7E) j++
-            if (j < text.length) j + 1 else text.length
-        }
-        'O' -> (next + 2).coerceAtMost(text.length)
-        else -> next
-    }
-}
-
-@Suppress("MagicNumber")
-private fun appendWideBackspaceLocked(buffer: StringBuilder, echoOut: StringBuilder) {
-    if (buffer.isEmpty()) return
-    val lastIdx = buffer.length - 1
-    val last = buffer[lastIdx]
-    val (removeCount, codePoint) = if (last.isLowSurrogate() && lastIdx > 0 && buffer[lastIdx - 1].isHighSurrogate()) {
-        val high = buffer[lastIdx - 1].code
-        val cp = 0x10000 + ((high - 0xD800) shl 10) + (last.code - 0xDC00)
-        2 to cp
-    } else {
-        1 to last.code
-    }
-    buffer.deleteRange(buffer.length - removeCount, buffer.length)
-    val cols = WcWidth.width(codePoint).coerceAtLeast(1)
-    repeat(cols) { echoOut.append("\b \b") }
-}
-
-private fun dispatchIosSandboxCommand(
-    command: String,
-    profiles: List<HostProfile>,
-    emulator: TerminalEmulator,
-    onConnect: (HostProfile) -> Unit
-) {
-    when {
-        command.isEmpty() -> emulator.processText(SANDBOX_PROMPT)
-        command == "clear" -> emulator.processText("\u001B[2J\u001B[H$SANDBOX_PROMPT")
-        command == "help" -> emulator.processText(
-            "Commands: help, hosts, clear, connect <alias>\r\n" +
-                "DuoIME Chinese/English/Emoji typing routes directly through DuoShellTerminalInputSink.\r\n" +
-                SANDBOX_PROMPT
-        )
-        command == "hosts" -> {
-            val body = if (profiles.isEmpty()) {
-                "No saved hosts yet.\r\n"
-            } else {
-                profiles.joinToString("\r\n", postfix = "\r\n") {
-                    " - ${it.displayTitle} (${it.username}@${it.host}:${it.port})"
-                }
-            }
-            emulator.processText(body + SANDBOX_PROMPT)
-        }
-        command.startsWith("connect ") -> {
-            val target = command.removePrefix("connect ").trim()
-            val match = profiles.firstOrNull {
-                it.alias.equals(target, ignoreCase = true) || it.host.equals(target, ignoreCase = true)
-            }
-            if (match != null) {
-                onConnect(match)
-            } else {
-                emulator.processText("Host not found: $target\r\n$SANDBOX_PROMPT")
-            }
-        }
-        else -> emulator.processText("echo: $command\r\n$SANDBOX_PROMPT")
-    }
-}
-
 private fun loadIosProfiles(store: SettingsKeyValueStore): List<HostProfile> {
     val raw = store.getString(KEY_IOS_HOST_PROFILES) ?: return emptyList()
     return runCatching { IosProfilesJson.decodeFromString<List<HostProfile>>(raw) }.getOrDefault(emptyList())
 }
 
-private fun saveIosProfiles(store: SettingsKeyValueStore, items: List<HostProfile>) {
-    store.putString(KEY_IOS_HOST_PROFILES, IosProfilesJson.encodeToString(items))
+private fun saveIosProfiles(store: SettingsKeyValueStore, profiles: List<HostProfile>) {
+    store.putString(KEY_IOS_HOST_PROFILES, IosProfilesJson.encodeToString(profiles))
 }
