@@ -1,0 +1,39 @@
+# Gradle & Android build outputs
+.gradle/
+.kotlin/
+**/build/
+local.properties
+.worktrees/
+.perch/
+
+# Android Studio / IntelliJ IDEA
+.idea/
+*.iml
+.navigation/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Keystore & signing secrets (never commit credentials)
+*.jks
+*.keystore
+keystore.properties
+
+# OS & temporary files
+.DS_Store
+Thumbs.db
+*.swp
+*.tmp
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Xcode / iOS generated project & build outputs (project.yml is single source of truth)
+iosApp/DuoShellIOS.xcodeproj/
+iosApp/DerivedData/
+iosApp/build/
+iosApp/.swiftpm/

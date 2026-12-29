@@ -1,0 +1,333 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "LICENSE"
+      - ".gitignore"
+      - ".editorconfig"
+      - ".perch/**"
+  workflow_dispatch:
+    inputs:
+      run_emulator:
+        description: "Run Android emulator instrumentation smoke tests"
+        required: false
+        default: false
+        type: boolean
+      run_ios:
+        description: "Run macOS KMP iOS & XcodeGen Simulator verification"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build & Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    outputs:
+      needs_emulator: ${{ steps.scope.outputs.needs_emulator }}
+      needs_ios: ${{ steps.scope.outputs.needs_ios }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect PR change scope
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            echo "needs_r8=true" >> "$GITHUB_OUTPUT"
+            echo "needs_emulator=${{ inputs.run_emulator && 'true' || 'false' }}" >> "$GITHUB_OUTPUT"
+            echo "needs_ios=${{ inputs.run_ios && 'true' || 'false' }}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ -n "${BASE_SHA:-}" && -n "${HEAD_SHA:-}" ]] \
+            && git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null \
+            && git cat-file -e "${HEAD_SHA}^{commit}" 2>/dev/null; then
+            CHANGED=$(git diff --name-only "${BASE_SHA}...${HEAD_SHA}")
+          elif git rev-parse --verify -q HEAD^2 >/dev/null 2>&1; then
+            CHANGED=$(git diff --name-only HEAD^1 HEAD)
+          else
+            echo "WARNING: Unable to determine PR diff base (BASE_SHA=${BASE_SHA:-unset}, HEAD_SHA=${HEAD_SHA:-unset}); failing closed to run full checks." >&2
+            echo "needs_r8=true" >> "$GITHUB_OUTPUT"
+            echo "needs_emulator=true" >> "$GITHUB_OUTPUT"
+            echo "needs_ios=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Changed files:"
+          echo "$CHANGED"
+
+          if printf '%s\n' "$CHANGED" | grep -Eq '^(app/proguard-rules\.pro|terminal-view/consumer-rules\.pro|shared/consumer-rules\.pro|gradle/libs\.versions\.toml|settings\.gradle\.kts|build\.gradle\.kts|app/build\.gradle\.kts|terminal-view/build\.gradle\.kts|shared/build\.gradle\.kts|scripts/verify_release_apk\.sh)$'; then
+            echo "needs_r8=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "needs_r8=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if printf '%s\n' "$CHANGED" | grep -Eq '^(app/src/androidTest/.*|terminal-view/src/androidTest/.*|app/src/main/AndroidManifest\.xml|app/src/main/java/dev/duoshell/app/(ssh/(CredentialVault|EncryptedSshStore|SshKeepAliveService)\.kt|ui/components/(MultiTouchDeckGrid|LockableSplitter)\.kt))$'; then
+            echo "needs_emulator=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "needs_emulator=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if printf '%s\n' "$CHANGED" | grep -Eq '^(terminal-view/|shared/|iosApp/|gradle/libs\.versions\.toml$|gradle\.properties$|gradle/wrapper/|settings\.gradle\.kts$|build\.gradle\.kts$|\.github/workflows/ci\.yml$)'; then
+            echo "needs_ios=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "needs_ios=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Accept Android SDK licenses
+        run: |
+          if [[ ! -f "$ANDROID_HOME/licenses/android-sdk-license" ]]; then
+            SDKM=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager | sort -V | tail -n 1)
+            yes | "$SDKM" --licenses >/dev/null || true
+          fi
+
+      - name: Run fast static checks (ShellCheck, ktlint, detekt)
+        env:
+          GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.workers.max=2 -Dorg.gradle.jvmargs="-Xmx2048m -Dfile.encoding=UTF-8"
+        run: bash scripts/check.sh --ci-fast
+
+      - name: Run unit tests, Android Lint, and assemble APK
+        run: |
+          GRADLE_ARGS=(
+            -PappVersionName=0.0.0-ci
+            -PappVersionCode=1
+            --no-daemon
+            -Pkotlin.daemon.jvmargs=-Xmx1536m
+          )
+          if [[ -n "${ANDROID_HOME:-}" && "$ANDROID_HOME" == /nix/store/* && -x "$ANDROID_HOME/build-tools/34.0.0/aapt2" ]]; then
+            GRADLE_ARGS+=("-Pandroid.aapt2FromMavenOverride=$ANDROID_HOME/build-tools/34.0.0/aapt2")
+          fi
+          ./gradlew testDebugUnitTest assembleDebug --max-workers=2 -Dorg.gradle.jvmargs="-Xmx2304m -Dfile.encoding=UTF-8" "${GRADLE_ARGS[@]}"
+          if [[ "${{ steps.scope.outputs.needs_r8 }}" == "true" ]]; then
+            ./gradlew assembleRelease --max-workers=2 -Dorg.gradle.jvmargs="-Xmx2560m -Dfile.encoding=UTF-8" "${GRADLE_ARGS[@]}"
+            bash scripts/verify_release_apk.sh app/build/outputs/apk/release/app-release.apk
+          fi
+          ./gradlew :app:lintDebug --max-workers=1 -Dorg.gradle.jvmargs="-Xmx2048m -Dfile.encoding=UTF-8" "${GRADLE_ARGS[@]}"
+
+      - name: Upload Lint reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint-reports
+          retention-days: 3
+          if-no-files-found: ignore
+          path: |
+            app/build/reports/lint-results-*.html
+            app/build/reports/lint-results-*.xml
+
+      - name: Upload Detekt reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: detekt-reports
+          retention-days: 3
+          if-no-files-found: ignore
+          path: "**/build/reports/detekt/**"
+
+      - name: Ensure clean worktree
+        run: |
+          git status --short
+          test -z "$(git status --porcelain)"
+
+  instrumentation-smoke:
+    name: Instrumentation Smoke (Emulator)
+    needs: build-and-test
+    if: needs.build-and-test.outputs.needs_emulator == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Accept Android SDK licenses
+        run: |
+          if [[ ! -f "$ANDROID_HOME/licenses/android-sdk-license" ]]; then
+            SDKM=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager | sort -V | tail -n 1)
+            yes | "$SDKM" --licenses >/dev/null || true
+          fi
+
+      - name: Enable KVM permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: AVD cache
+        id: avd-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.android/avd
+            ~/.android/adb*
+          key: avd-api34-google_apis-x86_64-pixel_tablet-v1
+
+      - name: Generate clean AVD snapshot on cache miss
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_tablet
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: echo "Generated AVD snapshot for caching"
+
+      - name: Run Android instrumentation tests on API 34 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_tablet
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: ./gradlew :app:connectedDebugAndroidTest -PappVersionName=0.0.0-ci -PappVersionCode=1 --no-daemon
+
+      - name: Upload AndroidTest reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-instrumentation-reports
+          retention-days: 3
+          if-no-files-found: ignore
+          path: app/build/reports/androidTests/**
+
+  kmp-ios-verify:
+    name: KMP iOS Verify
+    needs: build-and-test
+    if: needs.build-and-test.outputs.needs_ios == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Ensure Android SDK & licenses on macOS
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [[ -z "$SDK_ROOT" || ! -d "$SDK_ROOT" ]]; then
+            SDK_ROOT="${RUNNER_TEMP}/android-sdk"
+            mkdir -p "${SDK_ROOT}/cmdline-tools"
+            TOOLS_ZIP="${RUNNER_TEMP}/cmdline-tools-mac.zip"
+            curl -fsSL "https://dl.google.com/android/repository/commandlinetools-mac-11076708_latest.zip" -o "$TOOLS_ZIP"
+            unzip -q "$TOOLS_ZIP" -d "${SDK_ROOT}/cmdline-tools"
+            mv "${SDK_ROOT}/cmdline-tools/cmdline-tools" "${SDK_ROOT}/cmdline-tools/latest"
+            rm -f "$TOOLS_ZIP"
+          fi
+          {
+            echo "ANDROID_HOME=${SDK_ROOT}"
+            echo "ANDROID_SDK_ROOT=${SDK_ROOT}"
+          } >> "$GITHUB_ENV"
+          if [[ ! -f "${SDK_ROOT}/licenses/android-sdk-license" ]]; then
+            SDKM=""
+            if [[ -d "${SDK_ROOT}/cmdline-tools" ]]; then
+              SDKM="$(find "${SDK_ROOT}/cmdline-tools" -name sdkmanager 2>/dev/null | sort -V | tail -n 1 || true)"
+            fi
+            if [[ -n "$SDKM" && -x "$SDKM" ]]; then
+              yes | "$SDKM" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+            fi
+          fi
+
+      - name: Run :terminal-view and :shared iOS Simulator tests, framework link, and arm64 compile
+        run: |
+          ./gradlew \
+            :terminal-view:iosSimulatorArm64Test \
+            :shared:iosSimulatorArm64Test \
+            :shared:linkDebugFrameworkIosSimulatorArm64 \
+            :terminal-view:compileKotlinIosArm64 \
+            :shared:compileKotlinIosArm64 \
+            -PappVersionName=0.0.0-ci \
+            -PappVersionCode=1
+
+      - name: Generate iosApp Xcode project and run DuoShellIOSTests on iOS Simulator
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          (cd iosApp && xcodegen generate)
+          SIM_ID="$(python3 - <<'PY'
+          import json, subprocess
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"], text=True))
+          candidates = []
+          for runtime, devices in sorted(data.get("devices", {}).items(), reverse=True):
+              if "iOS" not in runtime:
+                  continue
+              for d in devices:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      candidates.append((d["udid"], d["name"]))
+          if not candidates:
+              raise SystemExit("No available iPhone Simulator found")
+          print(candidates[0][0])
+          PY
+          )"
+          echo "Using iOS Simulator UDID: ${SIM_ID}"
+          xcodebuild test \
+            -project iosApp/DuoShellIOS.xcodeproj \
+            -scheme DuoShellIOS \
+            -destination "platform=iOS Simulator,id=${SIM_ID}" \
+            -derivedDataPath iosApp/DerivedData \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Ensure clean worktree (macOS)
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "ERROR: Working tree is dirty after iOS verification:"
+            git status --short
+            exit 1
+          fi

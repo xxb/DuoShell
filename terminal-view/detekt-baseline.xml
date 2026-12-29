@@ -1,0 +1,73 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>ComplexCondition:AnsiPalette.kt$EinkDiffMarkerDetector$!hadSep &amp;&amp; c == afterNum &amp;&amp; nextCp != '+'.code &amp;&amp; nextCp != '-'.code</ID>
+    <ID>ComplexCondition:DuoShellTerminalView.kt$HorizontalScrollTracker$pendingReversalPx != 0f || (carryPx &gt; 0f &amp;&amp; dx &lt; 0f) || (carryPx &lt; 0f &amp;&amp; dx &gt; 0f)</ID>
+    <ID>ComplexCondition:TerminalEmulator.kt$TerminalEmulator$!effectiveShift &amp;&amp; alt &amp;&amp; !ctrl &amp;&amp; !superMod</ID>
+    <ID>ComplexCondition:TerminalEmulator.kt$TerminalEmulator$(key == SpecialKey.TAB || key == SpecialKey.SHIFT_TAB) &amp;&amp; effectiveShift &amp;&amp; !alt &amp;&amp; !ctrl &amp;&amp; !superMod</ID>
+    <ID>ComplexCondition:TerminalPointerController.kt$TerminalPointerController$!cancel &amp;&amp; requireMovementForLocalCopy &amp;&amp; !moved &amp;&amp; tapFallback != null</ID>
+    <ID>ComplexCondition:TerminalPointerController.kt$TerminalPointerController$cur == null || cur.focusCol != snappedCol || cur.focusRow != snappedRow || cur.focusLogicalRow != focusLogical</ID>
+    <ID>ComplexCondition:WcWidth.kt$WcWidth$codePoint in 0x0300..0x036F || codePoint in 0x0483..0x0489 || codePoint in 0x1AB0..0x1AFF || codePoint in 0x1DC0..0x1DFF || codePoint in 0x200B..0x200F || codePoint in 0x202A..0x202E || codePoint in 0x2060..0x2064 || codePoint in 0x20D0..0x20FF || codePoint in 0xFE00..0xFE0F || codePoint in 0xFE20..0xFE2F || codePoint == 0xFEFF || codePoint in 0xE0100..0xE01EF</ID>
+    <ID>ComplexCondition:WcWidth.kt$WcWidth$codePoint in 0x1100..0x115F || codePoint == 0x2329 || codePoint == 0x232A || codePoint in 0x2E80..0x303E || codePoint in 0x3040..0x3247 || codePoint in 0x3250..0x4DBF || codePoint in 0x4E00..0xA4C6 || codePoint in 0xA960..0xA97C || codePoint in 0xAC00..0xD7A3 || codePoint in 0xF900..0xFAFF || codePoint in 0xFE10..0xFE19 || codePoint in 0xFE30..0xFE6B || codePoint in 0xFF01..0xFF60 || codePoint in 0xFFE0..0xFFE6 || codePoint in 0x1F300..0x1F64F || codePoint in 0x1F680..0x1F6FF || codePoint in 0x1F900..0x1F9FF || codePoint in 0x1FA70..0x1FAFF || codePoint in 0x20000..0x3FFFD</ID>
+    <ID>CyclomaticComplexMethod:DuoShellTerminalView.kt$HorizontalScrollTracker$fun onMove(dx: Float, currentX: Float, eventTimeMs: Long, stepPx: Float): Int</ID>
+    <ID>CyclomaticComplexMethod:TerminalEmulator.kt$TerminalEmulator$fun encodeSpecialKey( key: SpecialKey, shift: Boolean = false, alt: Boolean = false, ctrl: Boolean = false, superMod: Boolean = false ): ByteArray</ID>
+    <ID>CyclomaticComplexMethod:TerminalEmulator.kt$TerminalEmulator$private fun dispatchCodePoint(cp: Int)</ID>
+    <ID>CyclomaticComplexMethod:TerminalEmulator.kt$TerminalEmulator$private fun executeCsi(paramsRaw: String, finalChar: Char)</ID>
+    <ID>CyclomaticComplexMethod:TerminalEmulator.kt$TerminalEmulator$private fun handleSgr(cleanParams: String)</ID>
+    <ID>CyclomaticComplexMethod:TerminalScreenBuffer.kt$TerminalScreenBuffer$fun resize(newCols: Int, newRows: Int, cursorRow: Int): Int</ID>
+    <ID>CyclomaticComplexMethod:WcWidth.kt$WcWidth$fun width(codePoint: Int): Int</ID>
+    <ID>LargeClass:TerminalEmulator.kt$TerminalEmulator</ID>
+    <ID>LongMethod:TerminalEmulator.kt$TerminalEmulator$private fun executeCsi(paramsRaw: String, finalChar: Char)</ID>
+    <ID>LongParameterList:DuoShellTerminalView.kt$TerminalTouchGeometry$( x: Float, y: Float, padHorizontalPx: Float, padVerticalPx: Float, cellWidth: Float, cellHeight: Float, cols: Int, rows: Int )</ID>
+    <ID>LongParameterList:TerminalEmulator.kt$TerminalEmulator$( initialCols: Int = 80, initialRows: Int = 24, maxScrollback: Int = 4000, var onWriteBack: ((ByteArray) -&gt; Unit)? = null, var onTitleChanged: ((String) -&gt; Unit)? = null, var onClipboardCopy: ((String) -&gt; Unit)? = null, var onBell: (() -&gt; Unit)? = null )</ID>
+    <ID>LongParameterList:TerminalScreenBuffer.kt$TerminalScreenBuffer$(row: Int, col: Int, codePoint: Int, width: Int, fg: Int, bg: Int, styleFlags: Int)</ID>
+    <ID>LongParameterList:TerminalScreenBuffer.kt$TerminalScreenBuffer$(topMargin: Int, bottomMargin: Int, count: Int, fg: Int, bg: Int, recordScrollback: Boolean)</ID>
+    <ID>LoopWithTooManyJumpStatements:DuoShellTerminalView.kt$while</ID>
+    <ID>LoopWithTooManyJumpStatements:TerminalEmulator.kt$TerminalEmulator$while</ID>
+    <ID>NestedBlockDepth:TerminalEmulator.kt$TerminalEmulator$private fun handleSgr(cleanParams: String)</ID>
+    <ID>NestedBlockDepth:TerminalScreenBuffer.kt$TerminalScreenBuffer$fun resize(newCols: Int, newRows: Int, cursorRow: Int): Int</ID>
+    <ID>ReturnCount:AnsiPalette.kt$AnsiPalette$fun clampMonochromeContrast(fgArgb: Int, bgArgb: Int, minContrast: Double = MONOCHROME_MIN_FG_CONTRAST): Int</ID>
+    <ID>ReturnCount:AnsiPalette.kt$AnsiPalette$fun isEinkMutedForeground( fgToken: Int, flags: Int, palette: TerminalPaletteSpec = TerminalPaletteRegistry.EINK_MONOCHROME ): Boolean</ID>
+    <ID>ReturnCount:AnsiPalette.kt$AnsiPalette$fun resolveCellForegroundColor( fgToken: Int, bgToken: Int, flags: Int, isAtCursor: Boolean, palette: TerminalPaletteSpec = TerminalPaletteRegistry.defaultSpec ): Int</ID>
+    <ID>ReturnCount:AnsiPalette.kt$AnsiPalette$fun resolveRenderedCellForeground( row: TerminalRow, col: Int, isAtCursor: Boolean, palette: TerminalPaletteSpec ): Int</ID>
+    <ID>ReturnCount:AnsiPalette.kt$AnsiPalette$internal fun buildColors256( ansi16: IntArray, defaultBg: Int, isLight: Boolean, isMonochrome: Boolean = false ): IntArray</ID>
+    <ID>ReturnCount:AnsiPalette.kt$AnsiPalette$private fun ensureContrastOnExplicitBg(fgArgb: Int, bgArgb: Int, fgToken: Int, palette: TerminalPaletteSpec): Int</ID>
+    <ID>ReturnCount:AnsiPalette.kt$EinkDiffMarkerDetector$@Suppress("LongParameterList") private fun matchHunkOrHeaderOrLine( rows: List&lt;TerminalRow&gt;, r: Int, prefix: PrefixScan, tail: String, state: DiffLineState, prevKind: EinkDiffKind? ): EinkDiffRowHighlight?</ID>
+    <ID>ReturnCount:AnsiPalette.kt$EinkDiffMarkerDetector$@Suppress("LongParameterList") private fun matchesFileHeaderPathShape( rows: List&lt;TerminalRow&gt;, r: Int, c: Int, isAdd: Boolean, rest: String, state: DiffLineState ): Boolean</ID>
+    <ID>ReturnCount:AnsiPalette.kt$EinkDiffMarkerDetector$@Suppress("LongParameterList") private fun tryMatchDiffFileHeader( rows: List&lt;TerminalRow&gt;, r: Int, c: Int, tail: String, state: DiffLineState, sideBarCol: Int? ): EinkDiffRowHighlight?</ID>
+    <ID>ReturnCount:AnsiPalette.kt$EinkDiffMarkerDetector$private fun classifyDiffTokenHue(token: Int, isBg: Boolean): DiffHue?</ID>
+    <ID>ReturnCount:AnsiPalette.kt$EinkDiffMarkerDetector$private fun classifyRow( rows: List&lt;TerminalRow&gt;, r: Int, state: DiffLineState, out: Array&lt;EinkDiffRowHighlight?&gt; ): EinkDiffRowHighlight?</ID>
+    <ID>ReturnCount:AnsiPalette.kt$EinkDiffMarkerDetector$private fun detectWrappedContinuation( rows: List&lt;TerminalRow&gt;, r: Int, out: Array&lt;EinkDiffRowHighlight?&gt; ): EinkDiffRowHighlight?</ID>
+    <ID>ReturnCount:AnsiPalette.kt$EinkDiffMarkerDetector$private fun tryMatchDiffLine( row: TerminalRow, prefix: PrefixScan, tail: String, state: DiffLineState, prevKind: EinkDiffKind? ): EinkDiffRowHighlight?</ID>
+    <ID>ReturnCount:AnsiPalette.kt$EinkDiffMarkerDetector$private fun tryMatchHunkHeader(row: TerminalRow, c: Int, cols: Int, tail: String): EinkDiffRowHighlight?</ID>
+    <ID>ReturnCount:DuoShellTerminalView.kt$HorizontalScrollTracker$fun onMove(dx: Float, currentX: Float, eventTimeMs: Long, stepPx: Float): Int</ID>
+    <ID>ReturnCount:DuoShellTerminalView.kt$TerminalTouchGeometry$fun axialPostSlopExcessPx(primaryDeltaPx: Float, crossDeltaPx: Float, touchSlopPx: Float): Float</ID>
+    <ID>ReturnCount:DuoShellTerminalView.kt$TerminalTouchGeometry$fun resolveScrollLockTransition( totalDx: Float, totalDy: Float, touchSlopPx: Float, horizCommitSlopPx: Float ): TerminalGestureMode</ID>
+    <ID>ReturnCount:DuoShellTerminalView.kt$private fun emitTerminalHorizontalSteps( state: TerminalGestureState, env: TerminalTouchRuntimeEnv, steps: Int ): Boolean</ID>
+    <ID>ReturnCount:TerminalCanvasRenderer.kt$@Suppress("LongParameterList") internal fun resolveEinkGlyphRenderSpec( codePoint: Int, fgToken: Int, resolvedFgArgb: Int, effectiveFlags: Int, textSizePx: Float, resolvedBgArgb: Int = 0xFFFFFFFF.toInt(), palette: TerminalPaletteSpec = TerminalPaletteRegistry.EINK_MONOCHROME ): EinkGlyphRenderSpec</ID>
+    <ID>ReturnCount:TerminalCanvasRenderer.kt$private fun resolveVisibleRowBounds(rowsCount: Int, rowRange: IntRange?): IntRange</ID>
+    <ID>ReturnCount:TerminalEmulator.kt$TerminalEmulator$fun encodeHorizontalWheelOrNull(scrollLeft: Boolean, col1Based: Int, row1Based: Int): ByteArray?</ID>
+    <ID>ReturnCount:TerminalEmulator.kt$TerminalEmulator$fun encodeSpecialKey( key: SpecialKey, shift: Boolean = false, alt: Boolean = false, ctrl: Boolean = false, superMod: Boolean = false ): ByteArray</ID>
+    <ID>ReturnCount:TerminalEmulator.kt$TerminalEmulator$fun encodeWheelOrNull(scrollUp: Boolean, col1Based: Int, row1Based: Int): ByteArray?</ID>
+    <ID>ReturnCount:TerminalEmulator.kt$TerminalEmulator$private fun dispatchCodePoint(cp: Int)</ID>
+    <ID>ReturnCount:TerminalEmulator.kt$TerminalEmulator$private fun finishOsc()</ID>
+    <ID>ReturnCount:TerminalEmulator.kt$TerminalEmulator$private fun handleOsc1337Payload(payload: String)</ID>
+    <ID>ReturnCount:TerminalEmulator.kt$TerminalEmulator$private fun handleOsc52Payload(payload: String)</ID>
+    <ID>ReturnCount:TerminalEmulator.kt$TerminalEmulator$private fun handleOsc777Payload(payload: String)</ID>
+    <ID>ReturnCount:TerminalEmulator.kt$TerminalEmulator$private fun resolveDcsPassthroughStream(raw: String, state: DcsPassthroughState): String?</ID>
+    <ID>ReturnCount:TerminalEmulator.kt$internal fun parseValidatedOscDownloadPath(rawBase64: String): String?</ID>
+    <ID>ReturnCount:TerminalSelection.kt$TerminalLocalSelection$fun containsCell(row: Int, col: Int, rowObj: TerminalRow, colsCount: Int): Boolean</ID>
+    <ID>ReturnCount:TerminalSelection.kt$TerminalSelectionColors$fun resolveForeground(palette: TerminalPaletteSpec, originalFg: Int, selectionBg: Int): Int</ID>
+    <ID>ReturnCount:WcWidth.kt$WcWidth$fun width(codePoint: Int): Int</ID>
+    <ID>TooManyFunctions:AnsiPalette.kt$AnsiPalette</ID>
+    <ID>TooManyFunctions:AnsiPalette.kt$EinkDiffMarkerDetector</ID>
+    <ID>TooManyFunctions:LightThemeContrastGuard.kt$LightThemeContrastGuard</ID>
+    <ID>TooManyFunctions:DuoShellTerminalView.kt$TerminalTouchGeometry</ID>
+    <ID>TooManyFunctions:DuoShellTerminalView.kt$dev.duoshell.terminal.DuoShellTerminalView.kt</ID>
+    <ID>TooManyFunctions:TerminalCanvasRenderer.kt$dev.duoshell.terminal.TerminalCanvasRenderer.kt</ID>
+    <ID>TooManyFunctions:TerminalEmulator.kt$TerminalEmulator</ID>
+    <ID>TooManyFunctions:TerminalPointerController.kt$TerminalPointerController</ID>
+    <ID>TooManyFunctions:TerminalScreenBuffer.kt$TerminalScreenBuffer</ID>
+  </CurrentIssues>
+</SmellBaseline>

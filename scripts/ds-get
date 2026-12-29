@@ -1,0 +1,120 @@
+#!/usr/bin/env sh
+# MIT License
+# Copyright (c) 2026 DuoShell Contributors
+#
+# Trigger a DuoShell file download prompt on the connected Android client
+# via OSC 777;duoshell;download;<base64-utf8-path> (with tmux/screen passthrough).
+
+set -eu
+
+usage() {
+    cat >&2 <<'EOF'
+Usage: ds-get [--] <file>
+
+Send a DuoShell download signal (OSC 777) for a readable regular file
+on the current SSH host. Works directly and inside tmux or GNU screen.
+EOF
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        --)
+            shift
+            break
+            ;;
+        -*)
+            printf 'ds-get: unknown option: %s\n' "$1" >&2
+            usage
+            exit 2
+            ;;
+        *)
+            break
+            ;;
+    esac
+done
+
+if [ "$#" -ne 1 ] || [ -z "$1" ]; then
+    usage
+    exit 2
+fi
+
+target="$1"
+
+nl=$(printf '\n_')
+nl=${nl%_}
+cr=$(printf '\r')
+case "$target" in
+    *"$nl"*|*"$cr"*)
+        printf 'ds-get: path must not contain CR or LF characters\n' >&2
+        exit 1
+        ;;
+esac
+
+if [ ! -e "$target" ]; then
+    printf 'ds-get: file not found: %s\n' "$target" >&2
+    exit 1
+fi
+
+if [ ! -f "$target" ]; then
+    printf 'ds-get: not a regular file: %s\n' "$target" >&2
+    exit 1
+fi
+
+if [ ! -r "$target" ]; then
+    printf 'ds-get: file is not readable: %s\n' "$target" >&2
+    exit 1
+fi
+
+dir=$(dirname -- "$target" && printf x)
+dir=${dir%?x}
+base=$(basename -- "$target" && printf x)
+base=${base%?x}
+abs_dir=$(CDPATH='' cd -P -- "$dir" 2>/dev/null && pwd -P && printf x) || {
+    printf 'ds-get: cannot resolve directory: %s\n' "$dir" >&2
+    exit 1
+}
+abs_dir=${abs_dir%?x}
+
+if [ "$abs_dir" = "/" ]; then
+    abs_path="/$base"
+else
+    abs_path="$abs_dir/$base"
+fi
+
+case "$abs_path" in
+    *"$nl"*|*"$cr"*)
+        printf 'ds-get: path must not contain CR or LF characters\n' >&2
+        exit 1
+        ;;
+esac
+
+byte_len=$(printf '%s' "$abs_path" | LC_ALL=C wc -c | tr -d '[:space:]')
+if [ -z "$byte_len" ] || [ "$byte_len" -le 0 ] || [ "$byte_len" -gt 4096 ]; then
+    printf 'ds-get: resolved path exceeds 4096 UTF-8 bytes\n' >&2
+    exit 1
+fi
+
+if command -v base64 >/dev/null 2>&1; then
+    b64=$(printf '%s' "$abs_path" | base64 | tr -d '\r\n')
+elif command -v openssl >/dev/null 2>&1; then
+    b64=$(printf '%s' "$abs_path" | openssl base64 -A | tr -d '\r\n')
+else
+    printf 'ds-get: neither base64 nor openssl is available\n' >&2
+    exit 1
+fi
+
+if [ -n "${TMUX:-}" ]; then
+    printf '\033Ptmux;\033\033]777;duoshell;download;%s\007\033\134' "$b64"
+elif [ -n "${STY:-}" ]; then
+    printf '\033P\033]777;duoshell;download;%s\007\033\134' "$b64"
+else
+    printf '\033]777;duoshell;download;%s\007' "$b64"
+fi
+
+if [ -t 2 ]; then
+    printf 'ds-get: requested download for %s\n' "$abs_path" >&2
+fi

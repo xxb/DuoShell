@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Left & Right Cyberdeck Thumb Brackets -->
+    <path
+        android:strokeColor="#39C5CF"
+        android:strokeWidth="4"
+        android:pathData="M30,32 L22,32 L22,76 L30,76" />
+    <path
+        android:strokeColor="#39C5CF"
+        android:strokeWidth="4"
+        android:pathData="M78,32 L86,32 L86,76 L78,76" />
+    <!-- Terminal Prompt `>_` in Neon Green -->
+    <path
+        android:strokeColor="#00F59B"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M38,44 L50,54 L38,64" />
+    <path
+        android:strokeColor="#FFB000"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M56,64 L70,64" />
+</vector>

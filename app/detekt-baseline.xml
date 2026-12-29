@@ -1,0 +1,542 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>ComplexCondition:AppSettingsRepository.kt$AppSettings$cleanIntensity == neonGlassIntensity &amp;&amp; cleanBottom == bottomPaddingDp &amp;&amp; cleanSideRailWidthDp == oneHandedSideRailWidthDp &amp;&amp; cleanScheme == preferredChineseScheme &amp;&amp; !candidateCompactSingleRow &amp;&amp; cleanAutoDimSeconds == deckAutoDimSeconds &amp;&amp; cleanScreensaverSeconds == oledScreensaverSeconds &amp;&amp; cleanKeepAliveMinutes == longKeepAliveMinutes &amp;&amp; cleanBandLetter == bandLetterInstrument &amp;&amp; cleanBandNumber == bandNumberInstrument &amp;&amp; cleanBandSymbol == bandSymbolInstrument &amp;&amp; cleanBandFunction == bandFunctionInstrument &amp;&amp; deckBayMigrated &amp;&amp; telemetryDefaultApplied &amp;&amp; migratedPrimaryBay == primaryBayModule &amp;&amp; migratedLeftSplitBay == leftSplitBayModule &amp;&amp; syncedTrackpadEnabled == trackpadEnabled</ID>
+    <ID>ComplexCondition:AppSettingsRepository.kt$AppSettings$hapticScaleV3Migrated &amp;&amp; hapticScaleV2Migrated &amp;&amp; hapticStrength == targetStrength &amp;&amp; hapticEnabled == syncedEnabled</ID>
+    <ID>ComplexCondition:BattleChoreography.kt$!canvasWidthPx.isFinite() || !canvasHeightPx.isFinite() || canvasWidthPx &lt;= 1f || canvasHeightPx &lt;= 1f</ID>
+    <ID>ComplexCondition:BattleChoreography.kt$EmergentBoutSimulator$(self.action == EmergentActionKind.LIGHT_POKE || self.action == EmergentActionKind.HEAVY_CLEAVE) &amp;&amp; !self.actionCancelQueued &amp;&amp; self.actionHitConsumed &amp;&amp; self.actionElapsedSec &gt;= self.action.startupSec + self.action.activeSec</ID>
+    <ID>ComplexCondition:BattleChoreography.kt$EmergentBoutSimulator$aActive &amp;&amp; bActive &amp;&amp; !heroA.actionHitConsumed &amp;&amp; !heroB.actionHitConsumed &amp;&amp; dx &lt; 62f &amp;&amp; dy &lt; 44f</ID>
+    <ID>ComplexCondition:BattleChoreography.kt$EmergentBoutSimulator$self.action == EmergentActionKind.AIR_FLURRY &amp;&amp; !self.actionCancelQueued &amp;&amp; self.actionElapsedSec &gt;= self.action.startupSec + self.action.activeSec &amp;&amp; self.elev &gt; 20f</ID>
+    <ID>ComplexCondition:BattleChoreography.kt$EmergentBoutSimulator$self.action == EmergentActionKind.JUMP_FORWARD &amp;&amp; !self.actionCancelQueued &amp;&amp; self.elev &gt; 30f &amp;&amp; self.vy &lt; 140f</ID>
+    <ID>ComplexCondition:BattleChoreography.kt$EmergentBoutSimulator$self.action == EmergentActionKind.SKY_LAUNCHER &amp;&amp; !self.actionCancelQueued &amp;&amp; self.actionHitConsumed &amp;&amp; self.elev &gt; 30f</ID>
+    <ID>ComplexCondition:BattleChoreography.kt$EmergentBoutSimulator$self.action.isCancelableControlState &amp;&amp; opp.action.isAttack &amp;&amp; opp.actionElapsedSec &lt; opp.action.startupSec + 0.03f &amp;&amp; abs(opp.arenaX - self.arenaX) &lt; 88f</ID>
+    <ID>ComplexCondition:BattleChoreography.kt$EmergentBoutSimulator$wasLaunched || self.action == EmergentActionKind.BACKDASH_HOP || self.action == EmergentActionKind.JUMP_FORWARD || self.action == EmergentActionKind.SOMERSAULT_CROSSUP || self.action == EmergentActionKind.WALL_REBOUND || self.action == EmergentActionKind.AIR_TECH_RECOVER || self.action == EmergentActionKind.AIR_FLURRY</ID>
+    <ID>ComplexCondition:BookReaderParser.kt$AgentTranscriptCleaner$trimmed.contains("shift+tab", ignoreCase = true) || trimmed.contains("esc to cancel", ignoreCase = true) || trimmed.contains("esc to interrupt", ignoreCase = true) || trimmed.startsWith("accept edits on", ignoreCase = true) || trimmed.startsWith("bypass permissions", ignoreCase = true) || trimmed.startsWith("plan mode on", ignoreCase = true)</ID>
+    <ID>ComplexCondition:BookReaderParser.kt$EmulatorCaptureHelper$!hasLeftSpaced &amp;&amp; !hasLeftFlush &amp;&amp; !hasRightSpaced &amp;&amp; !hasRightFlush</ID>
+    <ID>ComplexCondition:BookReaderParser.kt$ProtectedBlockParser$trimmed.all { it == '-' || it == '─' || it == '=' || it.isWhitespace() }</ID>
+    <ID>ComplexCondition:BookReaderParser.kt$ReaderClassifierHelper$AgentProcessStyleHelper.hasUnquotedProcessHint(content) || AgentProcessStyleHelper.isLeadingNonBrailleSpinnerLine(content) || BookReaderPatterns.COLLAPSED_SUMMARY_COUNT_REGEX.matches(stripped) || BookReaderPatterns.MARKED_GENERIC_TOOL_CALL_REGEX.matches(content) || BookReaderPatterns.AGENT_TIMER_OR_RUNTIME_TOOL_REGEX.matches(stripped) || BookReaderPatterns.SHORT_COUNTED_FILE_TOOL_REGEX.matches(stripped) || BookReaderPatterns.EXPLORED_REGEX.matches(stripped)</ID>
+    <ID>ComplexCondition:CyberCatSimulator.kt$CyberCatSimulator$snapshot.intensity == BattleIntensity.STANDOFF &amp;&amp; alertTimer &lt;= 0f &amp;&amp; fishTimer &lt;= 0f &amp;&amp; dualSlamTimer &lt;= 0f &amp;&amp; leftPawTimer &lt;= 0f &amp;&amp; rightPawTimer &lt;= 0f</ID>
+    <ID>ComplexCondition:CyberTheaterPanel.kt$!previousIsEink &amp;&amp; isEink &amp;&amp; matchup == TheaterMatchup.GUAN_YU_VS_QIN_QIONG &amp;&amp; rotationBinding.mode == TheaterRotationMode.OFF</ID>
+    <ID>ComplexCondition:CyberTheaterPanel.kt$drawStaffBeam &amp;&amp; (pose.move == FighterMove.AERIAL_RAVE || pose.move == FighterMove.STEP_DASH || intensity == BattleIntensity.CLIMAX)</ID>
+    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$!hadPreEdit &amp;&amp; symStr.length == 1 &amp;&amp; (eng == null || eng.snapshot.mode == LiteSchemaMode.ENGLISH)</ID>
+    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$!isAlt &amp;&amp; (lower == 'c' || lower == 'u' || lower == 'j' || lower == 'm')</ID>
+    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$!isCtrl &amp;&amp; !isAlt &amp;&amp; !isShift &amp;&amp; !isSuper &amp;&amp; eng != null &amp;&amp; eng.snapshot.hasPreEdit</ID>
+    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$!isCtrl &amp;&amp; !isAlt &amp;&amp; !isSuper &amp;&amp; !isShift &amp;&amp; hadPreEdit</ID>
+    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$!isCtrl &amp;&amp; !isAlt &amp;&amp; !isSuper &amp;&amp; (eng == null || eng.snapshot.mode == LiteSchemaMode.ENGLISH)</ID>
+    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$!isCtrl &amp;&amp; !isAlt &amp;&amp; !isSuper &amp;&amp; eng != null &amp;&amp; ch in '0'..'9' &amp;&amp; (eng.snapshot.mode == LiteSchemaMode.T9_PINYIN || (fromSwipeReplace &amp;&amp; eng.snapshot.hasPreEdit))</ID>
+    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$!isCtrl &amp;&amp; !isAlt &amp;&amp; !isSuper &amp;&amp; eng != null &amp;&amp; eng.onBackspace()</ID>
+    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$(effectiveChar == '-' || effectiveChar == '=') &amp;&amp; ( nextSnapshot.candidatePage != prevSnapshot.candidatePage || nextSnapshot.candidateSubPage != prevSnapshot.candidateSubPage )</ID>
+    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$(isCtrl || isAlt || isSuper) &amp;&amp; literal.length == 1</ID>
+    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$(isCtrl || isAlt || isSuper) &amp;&amp; symStr.length == 1</ID>
+    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$bytes.any { it == '\r'.code.toByte() || it == '\n'.code.toByte() || it == 0x03.toByte() || it == 0x04.toByte() }</ID>
+    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$bytes.any { it == '\r'.code.toByte() || it == '\n'.code.toByte() || it == 0x03.toByte() || it == 0x15.toByte() }</ID>
+    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$ch == 'c' || ch == 'u' || ch == 'j' || ch == 'm'</ID>
+    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$fromSwipeReplace &amp;&amp; !isCtrl &amp;&amp; !isAlt &amp;&amp; !isSuper &amp;&amp; eng != null &amp;&amp; eng.snapshot.hasPreEdit</ID>
+    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$fromSwipeReplace &amp;&amp; eng.snapshot.hasPreEdit &amp;&amp; (effectiveChar == '-' || effectiveChar == '=' || (effectiveChar == '\'' &amp;&amp; eng.snapshot.mode == LiteSchemaMode.T9_PINYIN))</ID>
+    <ID>ComplexCondition:DeckLayoutConfig.kt$DeckLayoutConfig.Companion$coalesceAdjacentSpace &amp;&amp; lRow.isNotEmpty() &amp;&amp; rRow.isNotEmpty() &amp;&amp; lRow.last().action == "SPACE" &amp;&amp; rRow.first().action == "SPACE" &amp;&amp; lRow.last().style == "space" &amp;&amp; rRow.first().style == "space"</ID>
+    <ID>ComplexCondition:DeckVisibilityState.kt$!overlayVisible || overlayHeightPx &lt;= 0 || viewportHeightPx &lt;= 0 || cursorAnchor == null || !cursorAnchor.cursorVisible || cursorAnchor.scrolledUp</ID>
+    <ID>ComplexCondition:DualScreenPresentationHost.kt$!enabled || !isActivityStarted || targetDisplay == null || lifecycleOwner == null</ID>
+    <ID>ComplexCondition:EinkBookReaderOverlay.kt$!input.canSwitchTurns || input.wasScrollingOnDown || input.childConsumed || input.hadActiveSelection</ID>
+    <ID>ComplexCondition:HerdrBoardClient.kt$!entry.status.isNullOrBlank() || entry.statusState.isNotBlank() || entry.statusApp.isNotBlank() || entry.reported</ID>
+    <ID>ComplexCondition:HerdrBoardPanel.kt$snapshot != null &amp;&amp; error != null &amp;&amp; !state.compactHeight &amp;&amp; !state.shouldShowLiveTerminal</ID>
+    <ID>ComplexCondition:HostTelemetry.kt$rx != unsupported &amp;&amp; tx != unsupported &amp;&amp; rx &gt;= 0L &amp;&amp; tx &gt;= 0L</ID>
+    <ID>ComplexCondition:MultiTouchDeckGrid.kt$currentSwipeUp &amp;&amp; !session.scrubbing &amp;&amp; !session.repeatStarted &amp;&amp; !session.rolloverCommitted &amp;&amp; canFlick</ID>
+    <ID>ComplexCondition:MultiTouchDeckGrid.kt$downHint.isNotEmpty() &amp;&amp; !isBinaryEinkLocked &amp;&amp; (!isAnimatingFlick || isFlickingUp)</ID>
+    <ID>ComplexCondition:MultiTouchDeckGrid.kt$hint.isNotEmpty() &amp;&amp; !isBinaryEinkLocked &amp;&amp; (!isAnimatingFlick || !isFlickingUp)</ID>
+    <ID>ComplexCondition:MultiTouchDeckGrid.kt$isActive &amp;&amp; session.lockedFlick == null &amp;&amp; !session.flickEverLocked &amp;&amp; !session.scrubbing</ID>
+    <ID>ComplexCondition:MultiTouchDeckGrid.kt$seq == 0L || action == null || currentOccluded || action in currentOccludedActions</ID>
+    <ID>ComplexCondition:MultiTouchDeckGrid.kt$session.cell.spec.action == "SPACE" &amp;&amp; currentSpacebarScrubEnabled &amp;&amp; !session.rolloverCommitted &amp;&amp; !session.repeatStarted &amp;&amp; !session.flickPreviewActive &amp;&amp; session.lockedFlick == null &amp;&amp; !session.flickEverLocked</ID>
+    <ID>ComplexCondition:OpenSshConfigParser.kt$(first == '"' &amp;&amp; last == '"') || (first == '\'' &amp;&amp; last == '\'')</ID>
+    <ID>ComplexCondition:SshCliParser.kt$SshCliParser$!inDouble || next == '"' || next == '\\' || next == '$' || next == '`'</ID>
+    <ID>CyclomaticComplexMethod:AppSettingsRepository.kt$AppSettings$fun migratedToCurrentRowLayout(): AppSettings</ID>
+    <ID>CyclomaticComplexMethod:BattleChoreography.kt$EmergentBoutSimulator$private fun buildFighterSimState(f: FighterRuntime): FighterSimState</ID>
+    <ID>CyclomaticComplexMethod:BattleChoreography.kt$EmergentBoutSimulator$private fun checkSingleAttack(attacker: FighterRuntime, defender: FighterRuntime, intensity: BattleIntensity)</ID>
+    <ID>CyclomaticComplexMethod:BattleChoreography.kt$EmergentBoutSimulator$private fun integrateFighterPhysics( self: FighterRuntime, opp: FighterRuntime, dt: Float, intensity: BattleIntensity )</ID>
+    <ID>CyclomaticComplexMethod:BattleChoreography.kt$EmergentBoutSimulator$private fun pickAndStartNextAction( self: FighterRuntime, opp: FighterRuntime, intensity: BattleIntensity, forceAggressive: Boolean )</ID>
+    <ID>CyclomaticComplexMethod:BattleChoreography.kt$EmergentBoutSimulator$private fun resolveCombatInteractions(intensity: BattleIntensity, @Suppress("UNUSED_PARAMETER") phaseSec: Float)</ID>
+    <ID>CyclomaticComplexMethod:BattleChoreography.kt$EmergentBoutSimulator$private fun startAction( self: FighterRuntime, opp: FighterRuntime, action: EmergentActionKind, intensity: BattleIntensity )</ID>
+    <ID>CyclomaticComplexMethod:BattleChoreography.kt$EmergentBoutSimulator$private fun stepSubframe(dt: Float, intensity: BattleIntensity, phaseSec: Float)</ID>
+    <ID>CyclomaticComplexMethod:BattleChoreography.kt$EmergentBoutSimulator$private fun updateFighterStateMachine(self: FighterRuntime, opp: FighterRuntime, intensity: BattleIntensity)</ID>
+    <ID>CyclomaticComplexMethod:CyberTheaterPanel.kt$@Composable fun CyberTheaterPanel( activeSession: ShellSession?, protectionStage: IdleProtectionStage, matchup: TheaterMatchup, onSelectMatchup: (TheaterMatchup) -&gt; Unit, onMarkInteraction: () -&gt; Unit, modifier: Modifier = Modifier, isVisible: Boolean = true, hapticEnabled: Boolean = true, hapticStrength: Int = AppSettings.DEFAULT_HAPTIC_STRENGTH, feedbackController: KeyFeedbackController? = null, clockMs: () -&gt; Long = MonotonicClock::nowMs )</ID>
+    <ID>CyclomaticComplexMethod:CyberTheaterPanel.kt$private fun DrawScope.drawGuanYuVsQinQiong( bout: BoutChoreographyFrame, metrics: StageMetrics, snapshot: BattleTempoSnapshot, phaseSec: Float, scratch: TheaterVectorScratch )</ID>
+    <ID>CyclomaticComplexMethod:CyberTheaterPanel.kt$private fun DrawScope.drawTheaterAmbientBackground( matchup: TheaterMatchup, intensity: BattleIntensity, phaseSec: Float, isCompactBanner: Boolean )</ID>
+    <ID>CyclomaticComplexMethod:CyberTheaterPanel.kt$private fun DrawScope.drawWukongSilhouette( pose: FighterPose, phaseSec: Float, intensity: BattleIntensity, alphaScale: Float, drawStaffBeam: Boolean, scratch: TheaterVectorScratch ): Offset</ID>
+    <ID>CyclomaticComplexMethod:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun dispatchModifiedChar( sink: DeckTerminalSink, baseCh: Char, effectiveCh: Char, isShift: Boolean, isAlt: Boolean, isCtrl: Boolean, isSuper: Boolean )</ID>
+    <ID>CyclomaticComplexMethod:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun dispatchSingleChar( sink: DeckTerminalSink, baseCh: Char, isCtrl: Boolean, isAlt: Boolean, isShift: Boolean, isSuper: Boolean, fromSwipeReplace: Boolean )</ID>
+    <ID>CyclomaticComplexMethod:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun executeActionString(action: String, fromSwipeReplace: Boolean)</ID>
+    <ID>CyclomaticComplexMethod:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun publishAll()</ID>
+    <ID>CyclomaticComplexMethod:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun shiftUsKey(ch: Char): Char</ID>
+    <ID>CyclomaticComplexMethod:Dialogs.kt$@Composable fun HostManagerDialog( profiles: List&lt;HostProfile&gt;, getSecret: (String) -&gt; HostSecret, onConnectExisting: (HostProfile) -&gt; Unit, onSaveHost: (HostProfile, HostSecret, Boolean) -&gt; Boolean, onDeleteHost: (String) -&gt; Unit, onDismiss: () -&gt; Unit )</ID>
+    <ID>CyclomaticComplexMethod:HostTelemetry.kt$internal fun parseDarwinNetstatIbn(text: String): NetCounters?</ID>
+    <ID>CyclomaticComplexMethod:HostTelemetry.kt$internal fun parseDarwinVmStat(text: String, hwMemSizeBytes: Long?): MemoryStats?</ID>
+    <ID>CyclomaticComplexMethod:HostTelemetry.kt$internal fun parseDfKilobytesOutput(text: String): DiskStats?</ID>
+    <ID>CyclomaticComplexMethod:HostTelemetry.kt$internal fun parseProcMeminfo(text: String): MemoryStats?</ID>
+    <ID>CyclomaticComplexMethod:HostTelemetry.kt$internal fun parseProcNetDev(text: String): NetCounters?</ID>
+    <ID>CyclomaticComplexMethod:HostTelemetry.kt$internal suspend fun sampleSessionTelemetry( context: Context, session: ShellSession, tracker: HostTelemetryTracker, monotonicNowMs: Long = MonotonicClock.nowMs() ): Result&lt;HostTelemetrySnapshot&gt;</ID>
+    <ID>CyclomaticComplexMethod:HostTelemetryPanel.kt$@Composable fun HostTelemetryPanel( telemetryState: HostTelemetryState, activeSession: ShellSession?, onRefresh: () -&gt; Unit, onMarkInteraction: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>CyclomaticComplexMethod:MultiTouchDeckGrid.kt$internal fun resolveKeycapColors( spec: KeySpec, isPressed: Boolean, modifiers: ModifierIndicatorState, visualTheme: DeckVisualTheme = DeckVisualTheme.CLASSIC_CHARCOAL, neonGlassIntensity: Float = AppSettings.DEFAULT_NEON_GLASS_INTENSITY ): ResolvedKeycapColors</ID>
+    <ID>CyclomaticComplexMethod:OledScreensaverOverlay.kt$@Composable fun OledScreensaverOverlay( active: Boolean, activeSession: ShellSession?, lastTerminalOutputRealtimeMs: Long?, onWake: () -&gt; Unit, modifier: Modifier = Modifier, relocateIntervalMs: Long = DEFAULT_SCREENSAVER_RELOCATE_INTERVAL_MS, activeOutputWindowMs: Long = DEFAULT_ACTIVE_OUTPUT_WINDOW_MS, screensaverWindowBrightness: Float = DEFAULT_SCREENSAVER_WINDOW_BRIGHTNESS )</ID>
+    <ID>CyclomaticComplexMethod:OneHandedSideRail.kt$@Composable private fun CollapsedSideRailStrip( dockOnRightEdge: Boolean, bottomPaddingDp: Float, interactive: Boolean, onExpand: () -&gt; Unit )</ID>
+    <ID>CyclomaticComplexMethod:QuickShelfPanel.kt$@Composable private fun QuickShelfCapsulePill( label: String, accent: Boolean, isGlass: Boolean, intensity: Float, onClick: () -&gt; Unit )</ID>
+    <ID>CyclomaticComplexMethod:QuickShelfPanel.kt$@Composable private fun ShelfHistoryRow(entry: QuickShelfEntry, isGlass: Boolean, intensity: Float, onClick: () -&gt; Unit)</ID>
+    <ID>CyclomaticComplexMethod:QuickShelfPanel.kt$@Composable private fun ShelfModeToggleChip(directSend: Boolean, isGlass: Boolean, onClick: () -&gt; Unit)</ID>
+    <ID>CyclomaticComplexMethod:QuickShelfPanel.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun QuickShelfPanel( entries: List&lt;QuickShelfEntry&gt;, onTriggerTextCommand: (text: String, pressEnter: Boolean) -&gt; Unit, onSendControlBytes: (bytes: ByteArray) -&gt; Unit, onClearScreen: () -&gt; Unit, onInsertShelfText: (text: String) -&gt; Unit, onMarkInteraction: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>CyclomaticComplexMethod:SshCliParser.kt$SshCliParser$internal fun tokenizeShellWords(input: String): List&lt;String&gt;</ID>
+    <ID>DestructuringDeclarationWithTooManyEntries:HapticEffectPlanner.kt$HapticEffectPlanner$val (primitiveId, startTriplet, endTriplet, t) = if (supportsLowTick) { resolveLowTickTierBand(clean) } else { resolveFallbackTierBand(clean) }</ID>
+    <ID>EmptyFunctionBlock:VoiceInputHelper.kt$VoiceInputHelper.&lt;no name provided&gt;${}</ID>
+    <ID>FunctionOnlyReturningConstant:MultiTouchDeckGrid.kt$@Suppress("UNUSED_PARAMETER") internal fun resolveInterKeyGapDp(visualTheme: DeckVisualTheme): Float</ID>
+    <ID>InstanceOfCheckForException:SshKeepAliveService.kt$SshKeepAliveService.Companion$e is ForegroundServiceStartNotAllowedException</ID>
+    <ID>LargeClass:BattleChoreography.kt$EmergentBoutSimulator</ID>
+    <ID>LargeClass:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher</ID>
+    <ID>LongMethod:BattleChoreography.kt$EmergentBoutSimulator$private fun buildFighterSimState(f: FighterRuntime): FighterSimState</ID>
+    <ID>LongMethod:BattleChoreography.kt$EmergentBoutSimulator$private fun checkSingleAttack(attacker: FighterRuntime, defender: FighterRuntime, intensity: BattleIntensity)</ID>
+    <ID>LongMethod:BattleChoreography.kt$EmergentBoutSimulator$private fun integrateFighterPhysics( self: FighterRuntime, opp: FighterRuntime, dt: Float, intensity: BattleIntensity )</ID>
+    <ID>LongMethod:CyberTheaterPanel.kt$@Composable fun CyberTheaterPanel( activeSession: ShellSession?, protectionStage: IdleProtectionStage, matchup: TheaterMatchup, onSelectMatchup: (TheaterMatchup) -&gt; Unit, onMarkInteraction: () -&gt; Unit, modifier: Modifier = Modifier, isVisible: Boolean = true, hapticEnabled: Boolean = true, hapticStrength: Int = AppSettings.DEFAULT_HAPTIC_STRENGTH, feedbackController: KeyFeedbackController? = null, clockMs: () -&gt; Long = MonotonicClock::nowMs )</ID>
+    <ID>LongMethod:CyberTheaterPanel.kt$private fun DrawScope.drawGuanYuSilhouette( pose: FighterPose, phaseSec: Float, alphaScale: Float, scratch: TheaterVectorScratch ): Offset</ID>
+    <ID>LongMethod:CyberTheaterPanel.kt$private fun DrawScope.drawGuanYuVsQinQiong( bout: BoutChoreographyFrame, metrics: StageMetrics, snapshot: BattleTempoSnapshot, phaseSec: Float, scratch: TheaterVectorScratch )</ID>
+    <ID>LongMethod:CyberTheaterPanel.kt$private fun DrawScope.drawQinQiongSilhouette( pose: FighterPose, phaseSec: Float, alphaScale: Float, scratch: TheaterVectorScratch ): Offset</ID>
+    <ID>LongMethod:CyberTheaterPanel.kt$private fun DrawScope.drawSupermanSilhouette( pose: FighterPose, phaseSec: Float, intensity: BattleIntensity, alphaScale: Float, scratch: TheaterVectorScratch ): Offset</ID>
+    <ID>LongMethod:CyberTheaterPanel.kt$private fun DrawScope.drawWukongSilhouette( pose: FighterPose, phaseSec: Float, intensity: BattleIntensity, alphaScale: Float, drawStaffBeam: Boolean, scratch: TheaterVectorScratch ): Offset</ID>
+    <ID>LongMethod:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun executeActionString(action: String, fromSwipeReplace: Boolean)</ID>
+    <ID>LongMethod:DeckLayoutConfig.kt$DeckLayoutConfig.Companion$fun buildOneHandedChineseT9Grid(): List&lt;List&lt;KeySpec&gt;&gt;</ID>
+    <ID>LongMethod:Dialogs.kt$@Composable fun HostManagerDialog( profiles: List&lt;HostProfile&gt;, getSecret: (String) -&gt; HostSecret, onConnectExisting: (HostProfile) -&gt; Unit, onSaveHost: (HostProfile, HostSecret, Boolean) -&gt; Boolean, onDeleteHost: (String) -&gt; Unit, onDismiss: () -&gt; Unit )</ID>
+    <ID>LongMethod:HostTelemetryPanel.kt$@Composable fun HostTelemetryPanel( telemetryState: HostTelemetryState, activeSession: ShellSession?, onRefresh: () -&gt; Unit, onMarkInteraction: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>LongMethod:MultiTouchDeckGrid.kt$internal fun resolveKeycapColors( spec: KeySpec, isPressed: Boolean, modifiers: ModifierIndicatorState, visualTheme: DeckVisualTheme = DeckVisualTheme.CLASSIC_CHARCOAL, neonGlassIntensity: Float = AppSettings.DEFAULT_NEON_GLASS_INTENSITY ): ResolvedKeycapColors</ID>
+    <ID>LongMethod:OledScreensaverOverlay.kt$@Composable fun OledScreensaverOverlay( active: Boolean, activeSession: ShellSession?, lastTerminalOutputRealtimeMs: Long?, onWake: () -&gt; Unit, modifier: Modifier = Modifier, relocateIntervalMs: Long = DEFAULT_SCREENSAVER_RELOCATE_INTERVAL_MS, activeOutputWindowMs: Long = DEFAULT_ACTIVE_OUTPUT_WINDOW_MS, screensaverWindowBrightness: Float = DEFAULT_SCREENSAVER_WINDOW_BRIGHTNESS )</ID>
+    <ID>LongMethod:QuickShelfPanel.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun QuickShelfPanel( entries: List&lt;QuickShelfEntry&gt;, onTriggerTextCommand: (text: String, pressEnter: Boolean) -&gt; Unit, onSendControlBytes: (bytes: ByteArray) -&gt; Unit, onClearScreen: () -&gt; Unit, onInsertShelfText: (text: String) -&gt; Unit, onMarkInteraction: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>LongParameterList:BattleChoreography.kt$( bout: EmergentBoutSnapshot, matchup: TheaterMatchup, snapshot: BattleTempoSnapshot, phaseSec: Float, metrics: StageMetrics, impactPulse: Float )</ID>
+    <ID>LongParameterList:BattleChoreography.kt$( localX: Float, localY: Float, pivotX: Float, pivotY: Float, mirrorX: Boolean, spinDeg: Float )</ID>
+    <ID>LongParameterList:BattleChoreography.kt$EmergentBoutSimulator$( kind: ClashVisualKind, x: Float, elev: Float, contactOffset: Float, duration: Float, shake: Float )</ID>
+    <ID>LongParameterList:CyberTheaterPanel.kt$( activeSession: ShellSession?, protectionStage: IdleProtectionStage, matchup: TheaterMatchup, onSelectMatchup: (TheaterMatchup) -&gt; Unit, onMarkInteraction: () -&gt; Unit, modifier: Modifier = Modifier, isVisible: Boolean = true, hapticEnabled: Boolean = true, hapticStrength: Int = AppSettings.DEFAULT_HAPTIC_STRENGTH, feedbackController: KeyFeedbackController? = null, clockMs: () -&gt; Long = MonotonicClock::nowMs )</ID>
+    <ID>LongParameterList:CyberTheaterPanel.kt$( bout: BoutChoreographyFrame, metrics: StageMetrics, colorA: Color, colorB: Color, phaseSec: Float, lightningPath: Path )</ID>
+    <ID>LongParameterList:CyberTheaterPanel.kt$( center: Offset, phaseSec: Float, sparkCount: Int, maxRadius: Float, colorA: Color, colorB: Color, impactPulse: Float )</ID>
+    <ID>LongParameterList:CyberTheaterPanel.kt$( matchup: TheaterMatchup, snapshot: BattleTempoSnapshot, battlePhaseSec: Float, onToggleMatchup: () -&gt; Unit, onTapBoost: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>LongParameterList:CyberTheaterPanel.kt$( matchup: TheaterMatchup, snapshot: BattleTempoSnapshot, boutSnapshot: EmergentBoutSnapshot, battlePhaseSec: Float, lastBurstPhaseSec: Float, isNarrowWidth: Boolean, onToggleMatchup: () -&gt; Unit, onTapBoost: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>LongParameterList:CyberTheaterPanel.kt$( matchup: TheaterMatchup, snapshot: BattleTempoSnapshot, boutSnapshot: EmergentBoutSnapshot, phaseSec: Float, lastBurstPhaseSec: Float, scratch: TheaterVectorScratch )</ID>
+    <ID>LongParameterList:CyberTheaterPanel.kt$( pose: FighterPose, phaseSec: Float, intensity: BattleIntensity, alphaScale: Float, drawStaffBeam: Boolean, scratch: TheaterVectorScratch )</ID>
+    <ID>LongParameterList:CyberTheaterPanel.kt$( start: Offset, end: Offset, glowColor: Color, coreColor: Color, strokeWidth: Float, alphaScale: Float )</ID>
+    <ID>LongParameterList:CyberTheaterPanel.kt$( start: Offset, end: Offset, seed: Float, segments: Int, jitter: Float, glowColor: Color, coreColor: Color, alpha: Float, path: Path )</ID>
+    <ID>LongParameterList:CyberTheaterPanel.kt$( x: Float, groundY: Float, facing: Float, intensity: Float, color: Color, phaseSec: Float )</ID>
+    <ID>LongParameterList:Dialogs.kt$( profiles: List&lt;HostProfile&gt;, getSecret: (String) -&gt; HostSecret, onConnectExisting: (HostProfile) -&gt; Unit, onSaveHost: (HostProfile, HostSecret, Boolean) -&gt; Boolean, onDeleteHost: (String) -&gt; Unit, onDismiss: () -&gt; Unit )</ID>
+    <ID>LongParameterList:HostTelemetry.kt$HostTelemetryTracker.SessionTelemetryState$( var sourceTag: String, var previousCpu: CpuCounters? = null, var previousNet: NetCounters? = null, var previousTimestampMs: Long? = null, val cpuHistory: ArrayDeque&lt;Float&gt; = ArrayDeque(), val netHistory: ArrayDeque&lt;Double&gt; = ArrayDeque(), var latestSnapshot: HostTelemetrySnapshot? = null )</ID>
+    <ID>LongParameterList:HostTelemetryPanel.kt$( gpus: List&lt;GpuTelemetry&gt;, primary: GpuTelemetry, narrowWidth: Boolean, gpuAccent: Color, inkPrimary: Color, inkSub: Color, trackColor: Color, barHeight: Dp )</ID>
+    <ID>LongParameterList:HostTelemetryPanel.kt$( label: String, valueText: String, percent: Float, hasData: Boolean, accentColor: Color, inkPrimary: Color, inkSub: Color, trackColor: Color, barHeight: Dp )</ID>
+    <ID>LongParameterList:HostTelemetryPanel.kt$( values: List&lt;Float&gt;, strokeColor: Color, trackColor: Color, minCeiling: Float = 1f, fixedMax: Float? = null, modifier: Modifier = Modifier )</ID>
+    <ID>LongParameterList:HostTelemetryPanel.kt$( values: List&lt;Float&gt;, widthPx: Float, heightPx: Float, minCeiling: Float = 1f, fixedMax: Float? = null, maxSlots: Int = DEFAULT_TELEMETRY_HISTORY_SIZE )</ID>
+    <ID>LongParameterList:LiquidGlassEffects.kt$( visualTheme: DeckVisualTheme, intensity: Float, cornerRadius: Dp, classicFill: Color, classicBorder: Color, glassFill: Color, topLeftRim: Color, bottomRightRim: Color, topSheenAlpha: Float = 0.13f, ambientAuroraOverlay: Boolean = false, strokeWidthDp: Dp = 1.dp )</ID>
+    <ID>LongParameterList:OledScreensaverOverlay.kt$( active: Boolean, activeSession: ShellSession?, lastTerminalOutputRealtimeMs: Long?, onWake: () -&gt; Unit, modifier: Modifier = Modifier, relocateIntervalMs: Long = DEFAULT_SCREENSAVER_RELOCATE_INTERVAL_MS, activeOutputWindowMs: Long = DEFAULT_ACTIVE_OUTPUT_WINDOW_MS, screensaverWindowBrightness: Float = DEFAULT_SCREENSAVER_WINDOW_BRIGHTNESS )</ID>
+    <ID>LongParameterList:OledScreensaverOverlay.kt$( clockText: String, sessionTitle: String?, connectionState: ConnectionState?, lastTerminalOutputRealtimeMs: Long?, nowRealtimeMs: Long, activeOutputWindowMs: Long = DEFAULT_ACTIVE_OUTPUT_WINDOW_MS )</ID>
+    <ID>LongParameterList:QuickShelfPanel.kt$( entries: List&lt;QuickShelfEntry&gt;, onTriggerTextCommand: (text: String, pressEnter: Boolean) -&gt; Unit, onSendControlBytes: (bytes: ByteArray) -&gt; Unit, onClearScreen: () -&gt; Unit, onInsertShelfText: (text: String) -&gt; Unit, onMarkInteraction: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>LoopWithTooManyJumpStatements:BookReaderParser.kt$AgentTranscriptCleaner$while</ID>
+    <ID>LoopWithTooManyJumpStatements:BookReaderParser.kt$BookDocument$for</ID>
+    <ID>LoopWithTooManyJumpStatements:BookReaderParser.kt$EmulatorCaptureHelper$for</ID>
+    <ID>LoopWithTooManyJumpStatements:BookReaderParser.kt$PlainTextCleaner$for</ID>
+    <ID>LoopWithTooManyJumpStatements:BookReaderParser.kt$ProtectedBlockParser$while</ID>
+    <ID>LoopWithTooManyJumpStatements:BookReaderParser.kt$ReaderBlockParser$while</ID>
+    <ID>LoopWithTooManyJumpStatements:BookReaderParser.kt$while</ID>
+    <ID>LoopWithTooManyJumpStatements:CalciferHearthSimulator.kt$CalciferHearthSimulator$for</ID>
+    <ID>LoopWithTooManyJumpStatements:EinkBookReaderOverlay.kt$while</ID>
+    <ID>LoopWithTooManyJumpStatements:HerdrBoardClient.kt$for</ID>
+    <ID>LoopWithTooManyJumpStatements:HerdrConnectReaderClient.kt$while</ID>
+    <ID>LoopWithTooManyJumpStatements:HostTelemetry.kt$for</ID>
+    <ID>LoopWithTooManyJumpStatements:LofiStudySimulator.kt$LofiStudySimulator$for</ID>
+    <ID>LoopWithTooManyJumpStatements:MagicalStarSimulator.kt$MagicalStarSimulator$for</ID>
+    <ID>LoopWithTooManyJumpStatements:OrbitalDefenseSimulator.kt$OrbitalDefenseSimulator$for</ID>
+    <ID>LoopWithTooManyJumpStatements:PolyphonicKeyAudioMixer.kt$StreamingKeyAudioDriver$while</ID>
+    <ID>LoopWithTooManyJumpStatements:SketchPhysicsSimulator.kt$SketchPhysicsSimulator$for</ID>
+    <ID>LoopWithTooManyJumpStatements:SkySakuraSimulator.kt$SkySakuraSimulator$for</ID>
+    <ID>LoopWithTooManyJumpStatements:SshFileDownload.kt$while</ID>
+    <ID>LoopWithTooManyJumpStatements:SshFileUpload.kt$while</ID>
+    <ID>LoopWithTooManyJumpStatements:SshRemoteSyncEngine.kt$JschChannelSftpBrowser$for</ID>
+    <ID>LoopWithTooManyJumpStatements:SshRemoteSyncEngine.kt$JschChannelSftpBrowser$while</ID>
+    <ID>LoopWithTooManyJumpStatements:TrackpadStrip.kt$while</ID>
+    <ID>MatchingDeclarationName:GamepadStickRadarOverlay.kt$GamepadStickRadarStyle</ID>
+    <ID>MatchingDeclarationName:HerdrBoardFontLock.kt$ResolvedTerminalFontSize</ID>
+    <ID>MatchingDeclarationName:DuoShellOverlays.kt$BookReaderSpanHostBinding</ID>
+    <ID>MatchingDeclarationName:T9SyllableVerticalColumn.kt$T9SyllableRailVisuals</ID>
+    <ID>MatchingDeclarationName:TrackpadStrip.kt$TrackpadPointerBindings</ID>
+    <ID>MatchingDeclarationName:UnifiedWhiteboardPanel.kt$WhiteboardSurfaceBindings</ID>
+    <ID>NestedBlockDepth:BattleChoreography.kt$EmergentBoutSimulator$private fun integrateFighterPhysics( self: FighterRuntime, opp: FighterRuntime, dt: Float, intensity: BattleIntensity )</ID>
+    <ID>NestedBlockDepth:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun dispatchSingleChar( sink: DeckTerminalSink, baseCh: Char, isCtrl: Boolean, isAlt: Boolean, isShift: Boolean, isSuper: Boolean, fromSwipeReplace: Boolean )</ID>
+    <ID>NestedBlockDepth:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun executeActionString(action: String, fromSwipeReplace: Boolean)</ID>
+    <ID>NestedBlockDepth:MultiTouchDeckGrid.kt$internal fun resolveKeycapColors( spec: KeySpec, isPressed: Boolean, modifiers: ModifierIndicatorState, visualTheme: DeckVisualTheme = DeckVisualTheme.CLASSIC_CHARCOAL, neonGlassIntensity: Float = AppSettings.DEFAULT_NEON_GLASS_INTENSITY ): ResolvedKeycapColors</ID>
+    <ID>RethrowCaughtException:HerdrBoardLiveStream.kt$throw ce</ID>
+    <ID>RethrowCaughtException:RemoteFileDownloadCoordinator.kt$RemoteFileDownloadCoordinator$throw e</ID>
+    <ID>ReturnCount:AppSettingsRepository.kt$AppSettings$fun migratedIntegratedDuoImeDefault(rawSettingsJson: String? = null): AppSettings</ID>
+    <ID>ReturnCount:AppSettingsRepository.kt$AppSettingsRepository$private fun load(): AppSettings</ID>
+    <ID>ReturnCount:AppSettingsRepository.kt$fun resolveEffectiveLanguage(appLanguage: AppLanguage, locale: Locale = Locale.getDefault()): AppLanguage</ID>
+    <ID>ReturnCount:AppSettingsRepository.kt$internal fun applyFirstRunEinkMigration(settings: AppSettings, isEinkDevice: Boolean): AppSettings</ID>
+    <ID>ReturnCount:BattleChoreography.kt$EmergentBoutSimulator$fun step(deltaSec: Float, snapshot: BattleTempoSnapshot, phaseSec: Float): EmergentBoutSnapshot</ID>
+    <ID>ReturnCount:BattleChoreography.kt$EmergentBoutSimulator$private fun checkSingleAttack(attacker: FighterRuntime, defender: FighterRuntime, intensity: BattleIntensity)</ID>
+    <ID>ReturnCount:BattleChoreography.kt$EmergentBoutSimulator$private fun sampleWeightedCandidate(count: Int): EmergentActionKind</ID>
+    <ID>ReturnCount:BattleChoreography.kt$EmergentBoutSimulator$private fun updateFighterStateMachine(self: FighterRuntime, opp: FighterRuntime, intensity: BattleIntensity)</ID>
+    <ID>ReturnCount:BattleChoreography.kt$private fun computeWukongCloudHoverBias( matchup: TheaterMatchup, intensity: BattleIntensity, phaseSec: Float, rawElevFrac: Float ): Float</ID>
+    <ID>ReturnCount:BattleStageEvolution.kt$BattleStageEvolution$fun step(deltaSec: Float, snapshot: BattleTempoSnapshot, bout: EmergentBoutSnapshot): ArenaStageState</ID>
+    <ID>ReturnCount:BattleStageEvolution.kt$BattleStageEvolution$private fun evaluateSignatureSpecial(dt: Float, intensity: BattleIntensity, bout: EmergentBoutSnapshot)</ID>
+    <ID>ReturnCount:BattleTempoEngine.kt$internal fun safeMonotonicElapsed(now: Long, since: Long): Long</ID>
+    <ID>ReturnCount:BookReaderLoader.kt$BookReaderLoader$private suspend fun tryLoadStyledRemote( focus: HerdrReaderFocus, fallbackTitle: String, handlers: BookReaderRemoteHandlers ): BookDocument?</ID>
+    <ID>ReturnCount:BookReaderLoader.kt$BookReaderLoader$suspend fun loadWithStyledFallback( focus: HerdrReaderFocus?, fallbackTitle: String, handlers: BookReaderRemoteHandlers?, extractLocalFallback: () -&gt; BookDocument ): BookDocument</ID>
+    <ID>ReturnCount:BookReaderParser.kt$AgentProcessStyleHelper$fun hasUnquotedProcessHint(content: String): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$AgentProcessStyleHelper$fun isLeadingNonBrailleSpinnerLine(content: String): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$AgentProcessStyleHelper$private fun hasMutedArgumentTail(runs: List&lt;BookTextSpan&gt;, rawText: String): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$AgentProcessStyleHelper$private fun hasMutedParentheticalTail(runs: List&lt;BookTextSpan&gt;, rawText: String): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$AgentProcessStyleHelper$private fun isItalicMarkedProcessLine(runs: List&lt;BookTextSpan&gt;, content: String): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$AgentTranscriptCleaner$private fun isTrailingAgentChrome(trimmed: String): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$BookReaderParser$fun parseStyledAnsiStream( ansiBytes: ByteArray, cols: Int, rows: Int, title: String, contentKindHint: BookContentKind? = null ): BookDocument?</ID>
+    <ID>ReturnCount:BookReaderParser.kt$EmulatorCaptureHelper$fun cleanLogicalSpansWithMeta(raw: List&lt;BookTextSpan&gt;): CleanedLogicalLine?</ID>
+    <ID>ReturnCount:BookReaderParser.kt$EmulatorCaptureHelper$fun isLikelyHctBottomRow(text: String): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$EmulatorCaptureHelper$private fun findLastNonEmptyColumn(row: TerminalRow, cols: Int): Int</ID>
+    <ID>ReturnCount:BookReaderParser.kt$EmulatorCaptureHelper$private fun flushPhysicalLogicalLine( pending: PendingLogicalRow, pendingHorizontalRule: Boolean, joined: MutableList&lt;RawReaderLine&gt; ): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$EmulatorCaptureHelper$private fun isAccentIndexedColor(idx: Int): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$EmulatorCaptureHelper$private fun isPromptAccentFgToken(fgToken: Int, flag: Int, palette: TerminalPaletteSpec): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$EmulatorCaptureHelper$private fun stripHctChromeRows(snapshot: EmulatorSnapshot): List&lt;CapturedRow&gt;</ID>
+    <ID>ReturnCount:BookReaderParser.kt$PlainTextCleaner$fun preparePlainRawLines( rawText: String, contentKindHint: BookContentKind?, maxHistoryLines: Int ): List&lt;RawReaderLine&gt;</ID>
+    <ID>ReturnCount:BookReaderParser.kt$PlainTextCleaner$private fun processPlainLine(line: String, state: FenceCleanState): RawReaderLine?</ID>
+    <ID>ReturnCount:BookReaderParser.kt$PlainTextCleaner$private fun stripOptionalHctChrome(lines: List&lt;String&gt;): List&lt;String&gt;</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ProtectedBlockParser$fun tryParseProtectedBlock(lines: List&lt;Pair&lt;Int, RawReaderLine&gt;&gt;, idx: Int): Pair&lt;BookBlock.CodeBlock, Int&gt;?</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ProtectedBlockParser$private fun areConsecutiveAlignedTableRows(lineA: String, lineB: String): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ProtectedBlockParser$private fun classifyBlankDiffAction( lines: List&lt;Pair&lt;Int, RawReaderLine&gt;&gt;, cursor: Int, sawHunk: Boolean ): BlankDiffAction?</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ProtectedBlockParser$private fun continuesUnfencedHunkAfterBlank(lines: List&lt;Pair&lt;Int, RawReaderLine&gt;&gt;, startIdx: Int): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ProtectedBlockParser$private fun isAlignedTableCandidateLine(rawLine: String): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ProtectedBlockParser$private fun matchesAlignedTableContinuation(rawLine: String, anchorCols: List&lt;Pair&lt;Int, String&gt;&gt;): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ProtectedBlockParser$private fun startsTableBlock(lines: List&lt;Pair&lt;Int, RawReaderLine&gt;&gt;, idx: Int): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ProtectedBlockParser$private fun startsUnfencedDiffBlock(lines: List&lt;Pair&lt;Int, RawReaderLine&gt;&gt;, idx: Int): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ReaderBlockParser$private fun canMergeContinuationLine( candidate: RawReaderLine, trimmed: String, prevText: String, hasWideLine: Boolean, rule: ProseMergeRule ): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ReaderBlockParser$private fun canMergeStyledPromptLine( candidate: RawReaderLine, trimmed: String, accentFg: Int?, scanCtx: BlockScanContext ): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ReaderBlockParser$private fun classifyLineRole( line: RawReaderLine, trimmed: String, scanCtx: BlockScanContext, isFirstLine: Boolean ): ParsedBlockRole</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ReaderBlockParser$private fun isLineProcessForKind( line: RawReaderLine, trimmed: String, isAgent: Boolean, inProcessContinuation: Boolean ): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ReaderBlockParser$private fun looksLikeStructuralLineStart( line: RawReaderLine, trimmed: String, isAgent: Boolean, promptCtx: PromptDetectContext ): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ReaderBlockParser$private fun matchesContinuationRole(candidate: RawReaderLine, trimmed: String, rule: ProseMergeRule): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ReaderBlockParser$private fun matchesWrapGeometry( candidate: RawReaderLine, trimmed: String, prevText: String, hasWideLine: Boolean, rule: ProseMergeRule ): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ReaderBlockParser$private fun tryBridgeStyledPromptBlankLine( lines: List&lt;Pair&lt;Int, RawReaderLine&gt;&gt;, blankIdx: Int, accentFg: Int?, scanCtx: BlockScanContext ): RawReaderLine?</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ReaderBlockParser$private fun tryParseStructuredOrBulletEntry( lines: List&lt;Pair&lt;Int, RawReaderLine&gt;&gt;, startIdx: Int, scanCtx: BlockScanContext ): Pair&lt;ParsedBlockEntry, Int&gt;?</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ReaderClassifierHelper$fun isAgentProcessLine(runs: List&lt;BookTextSpan&gt;, trimmed: String, rawText: String = trimmed): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ReaderClassifierHelper$fun isAgentUserPromptLine( line: RawReaderLine, trimmed: String, context: PromptDetectContext, isFirstLine: Boolean ): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ReaderClassifierHelper$fun isLineNumberedCodeLine(rawLine: String): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ReaderClassifierHelper$fun isModerateAgentToolLine(trimmed: String): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ReaderClassifierHelper$fun isStandaloneBoldHeading(runs: List&lt;BookTextSpan&gt;, trimmed: String, isMutedLine: Boolean): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ReaderClassifierHelper$fun isStrongAgentSignal(trimmed: String): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ReaderTurnSegmenter$private fun isNonDialogueSlashTurn(turn: BookTurn): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$ReaderTurnSegmenter$private fun isRedrawDuplicateOfNext(cur: BookTurn, next: BookTurn): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$fun classifyBookCalloutKind(block: BookBlock): BookCalloutKind</ID>
+    <ID>ReturnCount:BookReaderParser.kt$fun classifyDiffLineKind(line: String): BookDiffLineKind?</ID>
+    <ID>ReturnCount:BookReaderParser.kt$fun isDiffCodeBlock(language: String, lines: List&lt;String&gt;): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$private fun needsSpaceJoin(prevTrimmed: String, nextTrimmed: String): Boolean</ID>
+    <ID>ReturnCount:BookReaderParser.kt$private fun shouldJoinProseLines(prevTrimmed: String, nextTrimmed: String): Boolean</ID>
+    <ID>ReturnCount:BookReaderSpanComponents.kt$internal fun computeSpanScrollPercent(offsetDp: Float, maxOffsetDp: Float): Int</ID>
+    <ID>ReturnCount:BookReaderSpanComponents.kt$private fun dispatchSpanTurnStep(delta: Int, ctx: SpanKeyDispatchContext): Boolean</ID>
+    <ID>ReturnCount:BookReaderTurnComponents.kt$private fun buildCombinedPromptSpans(promptBlocks: List&lt;BookBlock&gt;): Pair&lt;String, List&lt;BookTextSpan&gt;&gt;?</ID>
+    <ID>ReturnCount:CandidateBarControls.kt$@Suppress("LongParameterList") internal fun resolveCandidateCellLayoutSpec( text: String, isPrimary: Boolean, showBadge: Boolean, typographyScale: Float, cellWidthDp: Float, fontScale: Float = 1f ): CandidateCellLayoutSpec</ID>
+    <ID>ReturnCount:CandidateBarControls.kt$internal fun resolveCandidateSlotHitWeights( slotWeights: List&lt;Float&gt;, visualWidthDp: Float, startEdgeHitPadDp: Float, endEdgeHitPadDp: Float ): List&lt;Float&gt;</ID>
+    <ID>ReturnCount:CyberTheaterPanel.kt$private fun resolveRevealedPoetryText(poem: ResolvedEinkPoem, scroll: EinkPoetryScrollSnapshot): String</ID>
+    <ID>ReturnCount:DeckBayModule.kt$TheaterRotationMode$fun nextInPool(current: TheaterMatchup, allEntries: List&lt;TheaterMatchup&gt; = TheaterMatchup.entries): TheaterMatchup</ID>
+    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$fun handleGamepadImeAction(action: GamepadTerminalAction): Boolean</ID>
+    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$fun onKeyFlick(spec: KeySpec, direction: FlickDirection, pressToken: Any? = null)</ID>
+    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$fun toggleImeCandidateExpanded(): Boolean</ID>
+    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun dispatchGamepadSpecialKeyToIme(eng: LiteLocalEngine, key: SpecialKey): Boolean</ID>
+    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun dispatchModifiedChar( sink: DeckTerminalSink, baseCh: Char, effectiveCh: Char, isShift: Boolean, isAlt: Boolean, isCtrl: Boolean, isSuper: Boolean )</ID>
+    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun dispatchSingleChar( sink: DeckTerminalSink, baseCh: Char, isCtrl: Boolean, isAlt: Boolean, isShift: Boolean, isSuper: Boolean, fromSwipeReplace: Boolean )</ID>
+    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun executeActionString(action: String, fromSwipeReplace: Boolean)</ID>
+    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun handleEnglishSingleChar(sink: DeckTerminalSink, effectiveChar: Char, fromSwipeReplace: Boolean)</ID>
+    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun isChinesePreEditContext(spec: KeySpec): Boolean</ID>
+    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun isEnglishHiddenPromptActive(sink: DeckTerminalSink?): Boolean</ID>
+    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun isTaintedPromptStillActive(emu: TerminalEmulator, currentTrimmedLine: String): Boolean</ID>
+    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun isTerminalBufferVerifiedForShadow(sink: DeckTerminalSink, expectedSuffix: String): Boolean</ID>
+    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun reconcilePendingRemoteEcho(sink: DeckTerminalSink?)</ID>
+    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun removePendingDeferredTap(spec: KeySpec, pressToken: Any?): PendingDeferredTap?</ID>
+    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun resolveEffectiveFlickAction(spec: KeySpec, direction: FlickDirection): String</ID>
+    <ID>ReturnCount:DeckProportionConstraints.kt$DeckProportionConstraints$fun maxKeypadHeightDp( screenHeightDp: Float, bottomPaddingDp: Float, bottomDockHeightDp: Float = BOTTOM_DOCK_HEIGHT_DP ): Float</ID>
+    <ID>ReturnCount:DeckProportionConstraints.kt$DeckProportionConstraints$fun resolveEffectiveWidths( leftWidthDp: Float, rightWidthDp: Float, symmetric: Boolean, screenWidthDp: Float, splitterTotalWidthDp: Float ): Pair&lt;Float, Float&gt;</ID>
+    <ID>ReturnCount:DeckProportionConstraints.kt$DeckProportionConstraints$fun resolveOneHandedSideRailWidthDp( enabled: Boolean, collapsed: Boolean, screenWidthDp: Float = 0f, splitterWidthDp: Float = 24f, desiredWidthDp: Float = SIDE_RAIL_EXPANDED_WIDTH_DP ): Float</ID>
+    <ID>ReturnCount:DeckProportionConstraints.kt$DeckProportionConstraints$private fun resolveDesiredDualScreenAuxDp( request: DualScreenDeckBudgetRequest, availableForDeckDp: Float, initialExtras: Float ): Float</ID>
+    <ID>ReturnCount:DeckVisibilityState.kt$internal fun resolveOverlayCursorPanPx( overlayVisible: Boolean, overlayHeightPx: Int, viewportHeightPx: Int, cursorAnchor: TerminalCursorAnchor?, clearancePx: Int = 12 ): Float</ID>
+    <ID>ReturnCount:DeckVisibilityState.kt$internal fun resolveSecondaryPresentationEnabled( dualScreenActive: Boolean, role: DualScreenRole, dualScreenDeckHidden: Boolean, systemImeModalOpen: Boolean = false, bookReaderSpanActive: Boolean = false ): Boolean</ID>
+    <ID>ReturnCount:DualScreenDeckPane.kt$internal fun resolveDualScreenCandidateStripWidthFraction(topAuxRow: List&lt;KeySpec&gt;): Float</ID>
+    <ID>ReturnCount:DualScreenDeckPane.kt$private fun handleSecondaryWakePointerEvent( event: PointerEvent, isActiveNow: Boolean, wasAbsorbing: Boolean, wakeDispatched: MutableState&lt;Boolean&gt;, onWake: () -&gt; Unit ): Boolean</ID>
+    <ID>ReturnCount:DualScreenPresentationHost.kt$private fun resolvePrimaryDisplayId(context: Context): Int</ID>
+    <ID>ReturnCount:EinkBookReaderOverlay.kt$BookHorizontalScrollRegistry$fun resolveTarget(visibleKeys: List&lt;Int&gt;): ScrollState?</ID>
+    <ID>ReturnCount:EinkBookReaderOverlay.kt$internal fun computeReaderScrollPercent( firstVisibleIndex: Int, firstVisibleOffsetPx: Int, totalItems: Int, canScrollForward: Boolean, canScrollBackward: Boolean ): Int</ID>
+    <ID>ReturnCount:EinkBookReaderOverlay.kt$internal fun resolveBookReaderHorizontalSwipeAction(input: BookHorizontalSwipeInput): BookReaderKeyAction?</ID>
+    <ID>ReturnCount:EinkBookReaderOverlay.kt$internal fun stripUserPromptDisplayPrefix(spans: List&lt;BookTextSpan&gt;): List&lt;BookTextSpan&gt;</ID>
+    <ID>ReturnCount:EinkBookReaderOverlay.kt$private fun dispatchTurnStepAction(delta: Int, context: BookActionContext): Boolean</ID>
+    <ID>ReturnCount:EinkBookReaderOverlay.kt$private fun isDiffFileHeaderLine(lines: List&lt;String&gt;, idx: Int, line: String, inHunk: Boolean): Boolean</ID>
+    <ID>ReturnCount:EinkTheaterSimulator.kt$EinkDiscreteThrottle$fun onEvent(nowMs: Long): EinkThrottleDecision</ID>
+    <ID>ReturnCount:EinkTheaterSimulator.kt$EinkDiscreteThrottle$fun tryConsumePending(nowMs: Long): Long</ID>
+    <ID>ReturnCount:EncryptedSshStore.kt$EncryptedSshStore.Companion$fun normalizeSshReferencePath(rawPath: String): String?</ID>
+    <ID>ReturnCount:EncryptedSshStore.kt$EncryptedSshStore.Companion$private fun isPrivateKeyCandidate(logicalPath: String, content: ByteArray?): Boolean</ID>
+    <ID>ReturnCount:EncryptedSshStore.kt$internal fun initAesGcmCipher(mode: Int, key: SecretKey, spec: GCMParameterSpec? = null): Cipher</ID>
+    <ID>ReturnCount:EncryptedSshStore.kt$private fun buildBasePrivateKeyPath(preferredName: String?, fallbackSlug: String, shortHash: String): String</ID>
+    <ID>ReturnCount:EncryptedSshStore.kt$private fun resolveNonCollidingPrivateKeyPath( preferredName: String?, fallbackSlug: String, sha256Hex: String, existingPaths: Set&lt;String&gt; ): String</ID>
+    <ID>ReturnCount:EnglishRapidStreakTracker.kt$EnglishRapidStreakTracker$fun onBackspace(nowMs: Long): String</ID>
+    <ID>ReturnCount:FloatingCandidateGeometry.kt$CandidatePageGrid$@Suppress("LongParameterList") fun buildExpandedFourRowSlots( snapshot: LiteEngineSnapshot, availableWidthDp: Float = Float.POSITIVE_INFINITY, typographyScale: Float = 1f, fontScale: Float = 1f, showBadges: Boolean = snapshot.mode != dev.duoime.engine.lite.LiteSchemaMode.T9_PINYIN ): List&lt;List&lt;CandidateCellSlot&gt;&gt;</ID>
+    <ID>ReturnCount:FloatingCandidateGeometry.kt$CandidatePageGrid$@Suppress("LongParameterList") fun buildSingleRowSlots( snapshot: LiteEngineSnapshot, availableWidthDp: Float = Float.POSITIVE_INFINITY, typographyScale: Float = 1f, fontScale: Float = 1f, showBadges: Boolean = snapshot.mode != dev.duoime.engine.lite.LiteSchemaMode.T9_PINYIN ): List&lt;CandidateCellSlot&gt;</ID>
+    <ID>ReturnCount:FloatingCandidateGeometry.kt$FloatingCandidatePlacement$@Suppress("LongParameterList") fun resolveCandidateBarLayoutMetrics( containerHeightPx: Int, density: Float, activeCursorAnchor: TerminalCursorAnchor?, paneTopPx: Int, marginPx: Int, verticalGapPx: Int, hasT9Syllables: Boolean, rowCount: Int = 1 ): CandidateBarLayoutMetrics</ID>
+    <ID>ReturnCount:FloatingCandidateGeometry.kt$private fun avoidBarCollision( spec: TerminalDockPlacementSpec, dockLeft: Int, baseDockTop: Int, rawDockTop: Int, maxAllowedDockTop: Int ): Int</ID>
+    <ID>ReturnCount:FloatingCandidateGeometry.kt$private fun isBetterDockScore(candidate: DockCandidateScore, current: DockCandidateScore): Boolean</ID>
+    <ID>ReturnCount:FloatingCandidateGeometry.kt$private fun resolveSafeTerminalDockOffset(spec: TerminalDockPlacementSpec): IntOffset</ID>
+    <ID>ReturnCount:GamepadAnalogScroll.kt$GamepadLeftStickScrollState$fun advance(dtSeconds: Float, remoteWheelActive: Boolean, l1Turbo: Boolean): AnalogScrollStep?</ID>
+    <ID>ReturnCount:GamepadAnalogScroll.kt$GamepadLeftStickScrollState$fun advanceHorizontalTmux(dtSeconds: Float): LeftStickTmuxWindowDirection?</ID>
+    <ID>ReturnCount:GamepadAnalogScroll.kt$GamepadLeftStickScrollState$fun buildRadarSnapshot(nowMs: Long): GamepadStickRadarSnapshot?</ID>
+    <ID>ReturnCount:GamepadAnalogScroll.kt$GamepadLeftStickScrollState$private fun resolveCandidateActionFromSample( hatActive: Boolean, sample: LeftStickSample, horizontalCandidateNav: Boolean ): LeftStickCandidateAction?</ID>
+    <ID>ReturnCount:GamepadAnalogScroll.kt$GamepadLeftStickScrollState$private fun updateVerticalScrollFromSample( hatActive: Boolean, axisY: Float, effectiveDeadY: Float ): AnalogScrollStep?</ID>
+    <ID>ReturnCount:GamepadAnalogScroll.kt$GamepadRightStickZoomState$fun advance(dtSeconds: Float): Int</ID>
+    <ID>ReturnCount:GamepadAnalogScroll.kt$GamepadRightStickZoomState$fun advanceHorizontalModule(dtSeconds: Float): RightStickModuleDirection?</ID>
+    <ID>ReturnCount:GamepadAnalogScroll.kt$GamepadRightStickZoomState$private fun resolveRadarState(nowMs: Long): Triple&lt;StickRadarZoneStatus, Float, String&gt;</ID>
+    <ID>ReturnCount:GamepadKeyFeedback.kt$internal fun resolveGamepadVisualFeedback( action: GamepadTerminalAction, isActionVisible: (String) -&gt; Boolean, scrollLabels: GamepadScrollPillLabels ): GamepadFeedbackResolution</ID>
+    <ID>ReturnCount:GamepadTerminalMapper.kt$GamepadModifierState$fun updateDigitalL2(isDown: Boolean, repeatCount: Int): Boolean</ID>
+    <ID>ReturnCount:GamepadTerminalMapper.kt$GamepadModifierState$fun updateDigitalR2(isDown: Boolean, repeatCount: Int): Boolean</ID>
+    <ID>ReturnCount:GamepadTerminalMapper.kt$fun mapGamepadKeyEvent( keyCode: Int, isKeyDown: Boolean, repeatCount: Int, modifierState: GamepadModifierState ): GamepadTerminalAction?</ID>
+    <ID>ReturnCount:GamepadTerminalMapper.kt$private fun mapGamepadKeyDown(keyCode: Int, l1Held: Boolean, repeatCount: Int): GamepadTerminalAction?</ID>
+    <ID>ReturnCount:HerdrBoardClient.kt$internal fun classifyHerdrLineTone(line: String): HerdrLineTone</ID>
+    <ID>ReturnCount:HerdrBoardClient.kt$internal fun isHerdrAgentTerminal(entry: HerdrTerminalEntry): Boolean</ID>
+    <ID>ReturnCount:HerdrBoardClient.kt$internal fun parseHerdrReadText(readJson: String): String?</ID>
+    <ID>ReturnCount:HerdrBoardClient.kt$internal fun parseHerdrTerminalDetail(getJson: String): HerdrTerminalEntry?</ID>
+    <ID>ReturnCount:HerdrBoardClient.kt$internal fun parseHerdrTerminals(lsJson: String): List&lt;HerdrTerminalEntry&gt;</ID>
+    <ID>ReturnCount:HerdrBoardClient.kt$internal fun resolveHerdrTarget( terminals: List&lt;HerdrTerminalEntry&gt;, configuredTarget: String, hint: String ): HerdrTerminalEntry?</ID>
+    <ID>ReturnCount:HerdrBoardClient.kt$internal suspend fun fetchHerdrReaderPayload( target: String, session: String? = null, lines: Int = HERDR_READER_DEFAULT_LINES, execCommand: suspend (String) -&gt; Result&lt;String&gt; ): Result&lt;HerdrReaderPayload&gt;</ID>
+    <ID>ReturnCount:HerdrBoardClient.kt$internal suspend fun probeHerdrBoard( request: HerdrProbeRequest, execCommand: suspend (String) -&gt; Result&lt;String&gt; ): Result&lt;HerdrBoardSnapshot&gt;</ID>
+    <ID>ReturnCount:HerdrBoardClient.kt$private fun JsonObject.extractStatusInfo(): HerdrStatusInfo</ID>
+    <ID>ReturnCount:HerdrBoardClient.kt$private fun JsonObject.toHerdrTerminalEntry(requireLive: Boolean): HerdrTerminalEntry?</ID>
+    <ID>ReturnCount:HerdrBoardClient.kt$private fun extractWatchOrCmdLabel(title: String, fgArgv: String): String?</ID>
+    <ID>ReturnCount:HerdrBoardClient.kt$private fun tokenMatchesKnownAgent(token: String): Boolean</ID>
+    <ID>ReturnCount:HerdrBoardClient.kt$private suspend fun fetchHerdrResolvedScreen( probeSections: Map&lt;String, String&gt;, resolved: HerdrTerminalEntry, execCommand: suspend (String) -&gt; Result&lt;String&gt; ): Result&lt;HerdrResolvedScreen&gt;</ID>
+    <ID>ReturnCount:HerdrBoardFontLock.kt$internal fun applySelectHerdrBoardTargetSettings( current: AppSettings, targetAddress: String, targetHint: String, focusedHerdrTerminal: String?, currentBoardSnapshot: HerdrBoardSnapshot? ): AppSettings</ID>
+    <ID>ReturnCount:HerdrBoardFontLock.kt$internal fun isFocusedHerdrTerminalBoardTarget( focusedHerdrTerminal: String?, configuredTarget: String, boardSnapshot: HerdrBoardSnapshot? ): Boolean</ID>
+    <ID>ReturnCount:HerdrBoardFontLock.kt$private fun matchesSelectedBoardTarget( focusedHerdrTerminal: String?, cleanTarget: String, boardSnapshot: HerdrBoardSnapshot? ): Boolean</ID>
+    <ID>ReturnCount:HerdrBoardFontLock.kt$private fun matchesSnapshotEntry( cleanFocused: String, effectiveTarget: String, boardSnapshot: HerdrBoardSnapshot? ): Boolean</ID>
+    <ID>ReturnCount:HerdrBoardPanel.kt$HerdrBoardState$fun liveEmulatorFor(sessionId: String?, targetAddress: String?): TerminalEmulator?</ID>
+    <ID>ReturnCount:HerdrConnectReaderClient.kt$internal suspend fun fetchHerdrStyledHistory( target: String, session: String? = null, options: HerdrStyledFetchOptions = HerdrStyledFetchOptions(), runInteractive: suspend ( command: String, timeoutMs: Long, block: suspend (BidirectionalExecChannel) -&gt; Result&lt;HerdrStyledHistoryPayload&gt; ) -&gt; Result&lt;HerdrStyledHistoryPayload&gt; ): Result&lt;HerdrStyledHistoryPayload&gt;</ID>
+    <ID>ReturnCount:HerdrConnectReaderClient.kt$private fun buildStyledHistoryResult(state: HerdrAttachPumpState): Result&lt;HerdrStyledHistoryPayload&gt;</ID>
+    <ID>ReturnCount:HerdrConnectReaderClient.kt$private fun handleControlChannelData(state: HerdrAttachPumpState, payload: ByteArray): Boolean</ID>
+    <ID>ReturnCount:HerdrConnectReaderClient.kt$private fun handleStreamDataFrame( channel: BidirectionalExecChannel, state: HerdrAttachPumpState, streamChannel: Int, payload: ByteArray ): Boolean</ID>
+    <ID>ReturnCount:HerdrConnectReaderClient.kt$private fun parseAttachResponseMeta(resultObj: JsonObject?, target: String): AttachResponseMeta?</ID>
+    <ID>ReturnCount:HerdrConnectReaderClient.kt$private fun processIncomingWireFrame( channel: BidirectionalExecChannel, state: HerdrAttachPumpState, frame: HerdrWireFrame ): Boolean</ID>
+    <ID>ReturnCount:HostTelemetry.kt$HostTelemetryTracker$private fun computeNextCpuPercent(state: SessionTelemetryState, current: CpuCounters?, cap: Int): Float?</ID>
+    <ID>ReturnCount:HostTelemetry.kt$HostTelemetryTracker$private fun computeNextNetRates( state: SessionTelemetryState, current: NetCounters?, timestampMs: Long, cap: Int ): Pair&lt;Double?, Double?&gt;</ID>
+    <ID>ReturnCount:HostTelemetry.kt$internal fun parseDarwinNetstatIbn(text: String): NetCounters?</ID>
+    <ID>ReturnCount:HostTelemetry.kt$internal fun parseDarwinVmStat(text: String, hwMemSizeBytes: Long?): MemoryStats?</ID>
+    <ID>ReturnCount:HostTelemetry.kt$internal fun parseDfKilobytesOutput(text: String): DiskStats?</ID>
+    <ID>ReturnCount:HostTelemetry.kt$internal fun parseLoadAverage(text: String): LoadAverage?</ID>
+    <ID>ReturnCount:HostTelemetry.kt$internal fun parseProcMeminfo(text: String): MemoryStats?</ID>
+    <ID>ReturnCount:HostTelemetry.kt$internal fun parseProcStatCpuLine(text: String): CpuCounters?</ID>
+    <ID>ReturnCount:HostTelemetry.kt$private fun classifyCpuTemperatureTier(labelLower: String): Int?</ID>
+    <ID>ReturnCount:HostTelemetry.kt$private fun parseCpuTemperatureLine(rawLine: String): Pair&lt;String, Float&gt;?</ID>
+    <ID>ReturnCount:HostTelemetryPanel.kt$internal fun resolveTelemetryLayoutMode(maxHeightDp: Float): TelemetryLayoutMode</ID>
+    <ID>ReturnCount:KeySoundPitchRouter.kt$KeySoundPitchRouter$private fun resolveLetterDegree(ch: Char, scale: KeyMusicalScale): Int</ID>
+    <ID>ReturnCount:KeySoundSynthesizer.kt$KeySoundSynthesizer$internal fun decodeWavPcm16OrNull(file: File): ShortArray?</ID>
+    <ID>ReturnCount:KeySoundSynthesizer.kt$KeySoundSynthesizer$internal fun isValidCachedWavFile(file: File): Boolean</ID>
+    <ID>ReturnCount:LaptopTrackpadGestureEngine.kt$LaptopTrackpadGestureEngine$fun startGesture( pointers: List&lt;TrackpadPointerSample&gt;, eventTimeMs: Long, dragLockActive: Boolean ): List&lt;TrackpadGestureAction&gt;</ID>
+    <ID>ReturnCount:LaptopTrackpadGestureEngine.kt$LaptopTrackpadGestureEngine$private fun handleTwoFingerPhaseUpdate(pointers: List&lt;TrackpadPointerSample&gt;): List&lt;TrackpadGestureAction&gt;</ID>
+    <ID>ReturnCount:LiquidGlassEffects.kt$private fun isAmbientMotionAllowed(context: Context): Boolean</ID>
+    <ID>ReturnCount:MultiTouchDeckGrid.kt$FlickGesturePhysics$@Suppress("LongParameterList", "CyclomaticComplexMethod") fun evaluateMove( dxPx: Float, dyPx: Float, deadzonePx: Float, thresholdPx: Float, hasUpAction: Boolean, hasDownAction: Boolean, invertDirection: Boolean, currentLocked: FlickDirection?, flickEverLocked: Boolean ): FlickDragEvaluation</ID>
+    <ID>ReturnCount:MultiTouchDeckGrid.kt$internal fun KeySpec.defersPrimaryToTapRelease( swipeUpEnabled: Boolean, spacebarScrubEnabled: Boolean = false, isChinesePreEditMode: Boolean = false ): Boolean</ID>
+    <ID>ReturnCount:MultiTouchDeckGrid.kt$internal fun KeySpec.effectiveSwipeDownAction( isChineseQwertyMode: Boolean, chineseSwipeDownEnglishEnabled: Boolean, hasChinesePreEdit: Boolean = true ): String</ID>
+    <ID>ReturnCount:MultiTouchDeckGrid.kt$internal fun KeySpec.effectiveSwipeDownPreviewLabel( modifiers: ModifierIndicatorState, isChineseQwertyMode: Boolean, chineseSwipeDownEnglishEnabled: Boolean, strings: AppStrings? ): String</ID>
+    <ID>ReturnCount:MultiTouchDeckGrid.kt$internal fun isKeyPulseMotionAllowed( context: Context, motionSuppressed: Boolean = false, forceOverride: Boolean? = null ): Boolean</ID>
+    <ID>ReturnCount:MultiTouchDeckGrid.kt$internal fun resolveKeycapColors( spec: KeySpec, isPressed: Boolean, modifiers: ModifierIndicatorState, visualTheme: DeckVisualTheme = DeckVisualTheme.CLASSIC_CHARCOAL, neonGlassIntensity: Float = AppSettings.DEFAULT_NEON_GLASS_INTENSITY ): ResolvedKeycapColors</ID>
+    <ID>ReturnCount:MultiTouchDeckGrid.kt$internal fun resolveSpacebarRowHeightWeights( rows: List&lt;List&lt;KeySpec&gt;&gt;, spacebarRowWeight: Float = DUAL_SCREEN_SPACEBAR_ROW_WEIGHT ): List&lt;Float&gt;</ID>
+    <ID>ReturnCount:MultiTouchDeckGrid.kt$private fun resolveAnimatedKeycapColors( cell: HitCell, state: KeycapCellState, pulseDecay: Float ): ResolvedKeycapColors</ID>
+    <ID>ReturnCount:OledBurnInProtection.kt$fun resolveIdleProtectionStage( idleElapsedMs: Long, manualScreensaverActive: Boolean, deckAutoDimSeconds: Int, oledScreensaverSeconds: Int, modalOrVoiceActive: Boolean ): IdleProtectionStage</ID>
+    <ID>ReturnCount:OledScreensaverOverlay.kt$fun formatQuietDuration(quietMs: Long): String</ID>
+    <ID>ReturnCount:OpenSshConfigParser.kt$OpenSshConfigParser.ParserState$private fun resolveIncludePaths(rawPattern: String): List&lt;String&gt;</ID>
+    <ID>ReturnCount:OpenSshConfigParser.kt$private fun matchPathGlob(pattern: String, candidate: String): Boolean</ID>
+    <ID>ReturnCount:OpenSshConfigParser.kt$private fun normalizeIncludePattern(rawPattern: String): String?</ID>
+    <ID>ReturnCount:OpenSshConfigParser.kt$private fun parseDirectiveLine(rawLine: String): SshConfigDirective?</ID>
+    <ID>ReturnCount:PolyphonicKeyAudioMixer.kt$PolyphonicVoiceEngine$fun mixFrames(outPcm: ShortArray, frameCount: Int): Boolean</ID>
+    <ID>ReturnCount:PolyphonicKeyAudioMixer.kt$PolyphonicVoiceEngine$private fun mixSlotIntoAccum(slot: VoiceSlot, count: Int): Boolean</ID>
+    <ID>ReturnCount:PolyphonicKeyAudioMixer.kt$StreamingKeyAudioDriver$private fun ensureTrack(session: AudioStreamSession): AudioTrack?</ID>
+    <ID>ReturnCount:PolyphonicKeyAudioMixer.kt$StreamingKeyAudioDriver$private fun primeAndStartTrack(track: AudioTrack, session: AudioStreamSession): Boolean</ID>
+    <ID>ReturnCount:PolyphonicKeyAudioMixer.kt$StreamingKeyAudioDriver$private fun readStartThresholdFrames(track: AudioTrack, fallbackFrames: Int): Int</ID>
+    <ID>ReturnCount:PolyphonicKeyAudioMixer.kt$StreamingKeyAudioDriver$private fun stepActivePlayback(session: AudioStreamSession): Boolean</ID>
+    <ID>ReturnCount:QuickShelfPanel.kt$QuickShelfLogic$fun formatEntryPreview(text: String, kind: QuickShelfEntryKind, maxChars: Int = 34): String</ID>
+    <ID>ReturnCount:QuickShelfPanel.kt$QuickShelfLogic$fun shouldRecordClipboardText(text: String, isPasswordPromptActive: Boolean): Boolean</ID>
+    <ID>ReturnCount:RemoteFileDownloadCoordinator.kt$RemoteFileDownloadCoordinator$fun onOpenDocumentResult(requestId: Long, opened: Boolean)</ID>
+    <ID>ReturnCount:RemoteFileDownloadCoordinator.kt$RemoteFileDownloadCoordinator$fun onRemoteDownloadSignal(session: ShellSession, remotePath: String)</ID>
+    <ID>ReturnCount:RemoteFileDownloadCoordinator.kt$RemoteFileDownloadCoordinator$fun onSaveDestinationPicked(requestId: Long, destination: DownloadTargetRef?)</ID>
+    <ID>ReturnCount:RemoteFileDownloadCoordinator.kt$RemoteFileDownloadCoordinator$fun retryInspect(requestId: Long)</ID>
+    <ID>ReturnCount:RemoteFileDownloadCoordinator.kt$RemoteFileDownloadCoordinator$private fun updateDownloadProgress(requestId: Long, transferred: Long, total: Long?)</ID>
+    <ID>ReturnCount:RimeUserDictMigrator.kt$RimeUserDictMigrator$suspend fun migrateIfNeeded( sourceFile: File, markerFile: File, activeRuntime: ActiveEngineRuntime, importEntries: suspend (List&lt;RimeUserDictEntry&gt;) -&gt; RimeUserDictImportResult ): RimeMigrationOutcome</ID>
+    <ID>ReturnCount:SettingsCommonControls.kt$private fun shouldEmitSteplessDragPreview( prevValue: Int, nextValue: Int, lastPreviewValue: Int, nowMs: Long, lastPreviewMs: Long ): Boolean</ID>
+    <ID>ReturnCount:SettingsNavigation.kt$private fun resolveBayTheaterSummary( settings: AppSettings, strings: AppStrings, dualScreenActive: Boolean = false, isPortraitLayout: Boolean = false ): String</ID>
+    <ID>ReturnCount:SettingsNavigation.kt$private fun resolveLayoutSummary( settings: AppSettings, strings: AppStrings, dualScreenActive: Boolean = false, isPortraitLayout: Boolean = false ): String</ID>
+    <ID>ReturnCount:DuoShellActions.kt$internal fun cycleDeckBayModule(current: DeckBayModule, step: Int): DeckBayModule</ID>
+    <ID>ReturnCount:DuoShellDuoOnlineCapabilities.kt$DuoShellVoiceDownloadCoordinator$override fun startDownload(modelId: String, licenseConsentAccepted: Boolean)</ID>
+    <ID>ReturnCount:DuoShellScreen.kt$private fun dispatchGamepadTerminalAction(action: GamepadTerminalAction, env: GamepadDispatchEnv)</ID>
+    <ID>ReturnCount:DuoShellScreen.kt$private fun handlePreImeGamepadKeyEvent( native: KeyEvent, enabled: Boolean, gamepadState: RootGamepadState, dispatchEnv: GamepadDispatchEnv, stickScrollBridge: GamepadStickScrollBridge? ): Boolean</ID>
+    <ID>ReturnCount:DuoShellScreenHelpers.kt$private fun resolveCloudTerminalBoundsPx( settings: AppSettings, anchors: DeckOverlayAnchorState, metrics: DeckViewportMetrics, density: Density ): Pair&lt;Int, Int&gt;</ID>
+    <ID>ReturnCount:DuoShellTerminalInputSink.kt$DuoShellTerminalInputSink$override fun sendKey(keyCode: Int, metaState: Int)</ID>
+    <ID>ReturnCount:DuoShellTerminalInputSink.kt$TerminalSinkKeyEncoder$fun encodeBackspace(emulator: TerminalEmulator, count: Int): ByteArray</ID>
+    <ID>ReturnCount:DuoShellTerminalInputSink.kt$TerminalSinkKeyEncoder$fun encodeKey(emulator: TerminalEmulator, keyCode: Int, metaState: Int): ByteArray?</ID>
+    <ID>ReturnCount:DuoShellTerminalInputSink.kt$TerminalSinkKeyEncoder$private fun encodePrintableKey( emulator: TerminalEmulator, baseChar: Char, shift: Boolean, alt: Boolean, ctrl: Boolean ): ByteArray</ID>
+    <ID>ReturnCount:DuoShellUiState.kt$DeckSketchController$fun sendToTheater(onAppliedScene: (String) -&gt; Unit): Boolean</ID>
+    <ID>ReturnCount:DuoShellUiState.kt$internal fun isLiveBoardSlotVisible( settings: AppSettings, isPortraitLayout: Boolean = false, dualScreenActive: Boolean = false, deckVisible: Boolean = true, boardActive: Boolean = false ): Boolean</ID>
+    <ID>ReturnCount:DuoShellUiState.kt$internal fun isTelemetrySlotVisible( settings: AppSettings, isPortraitLayout: Boolean = false, dualScreenActive: Boolean = false, deckVisible: Boolean = true, boardActive: Boolean = false ): Boolean</ID>
+    <ID>ReturnCount:SketchPhysicsSceneCodec.kt$PhysicsScenePacker$private fun compressToSegmentBudget( rawStrokes: List&lt;Pair&lt;Int, List&lt;SketchPhysicsPoint&gt;&gt;&gt;, maxSegments: Int ): List&lt;SketchPhysicsSegment&gt;</ID>
+    <ID>ReturnCount:SketchPhysicsSceneCodec.kt$fun decodeSketchPhysicsScene(rawJson: String): SketchPhysicsScene?</ID>
+    <ID>ReturnCount:SshCliParser.kt$SshCliParser$fun parse(commandLine: String): SshCliParseResult</ID>
+    <ID>ReturnCount:SshCliParser.kt$SshCliParser$private fun buildSuccessOrError(state: CliParseState): SshCliParseResult</ID>
+    <ID>ReturnCount:SshCliParser.kt$SshCliParser$private fun consumeGenericArgFlag( tokens: List&lt;String&gt;, index: Int, state: CliParseState, includeGenericArgFlags: Boolean ): Int?</ID>
+    <ID>ReturnCount:SshCliParser.kt$SshCliParser$private fun consumePortFlag(tokens: List&lt;String&gt;, index: Int, state: CliParseState): Int?</ID>
+    <ID>ReturnCount:SshCliParser.kt$SshCliParser$private fun consumeUserFlag(tokens: List&lt;String&gt;, index: Int, state: CliParseState): Int</ID>
+    <ID>ReturnCount:SshCliParser.kt$SshCliParser$private fun splitHostAndPort(hostPort: String): Pair&lt;String, Int?&gt;?</ID>
+    <ID>ReturnCount:SshCliParser.kt$SshCliParser$private fun stepToken(tokens: List&lt;String&gt;, index: Int, state: CliParseState): Int</ID>
+    <ID>ReturnCount:SshEndpointFailover.kt$internal fun &lt;T&gt; connectEndpointWithFailover( candidates: List&lt;HostEndpoint&gt;, hooks: FailoverHooks&lt;T&gt; ): FailoverConnectResult&lt;T&gt;</ID>
+    <ID>ReturnCount:SshEndpointFailover.kt$internal fun classifySshConnectFailure( error: Throwable, isAborted: Boolean, authAttempted: Boolean = false ): SshFailureKind</ID>
+    <ID>ReturnCount:SshEndpointFailover.kt$internal fun isDuplicateFallbackEntry( rawEntry: String, primaryHost: String, primaryPort: Int, previousEntries: List&lt;String&gt; ): Boolean</ID>
+    <ID>ReturnCount:SshEndpointFailover.kt$internal fun probeTcpEndpoint( endpoint: HostEndpoint, config: SocketConnectConfig = SocketConnectConfig() ): EndpointProbeResult</ID>
+    <ID>ReturnCount:SshEndpointFailover.kt$private fun &lt;T&gt; connectMultipleCandidatesSequentially( candidates: List&lt;HostEndpoint&gt;, hooks: FailoverHooks&lt;T&gt; ): FailoverConnectResult&lt;T&gt;</ID>
+    <ID>ReturnCount:SshEndpointFailover.kt$private fun parseBracketedIpv6Spec(spec: String): EndpointParseResult</ID>
+    <ID>ReturnCount:SshEndpointFailover.kt$private fun parseUnbracketedSpec(spec: String): EndpointParseResult</ID>
+    <ID>ReturnCount:SshFileDownload.kt$internal fun resolveDownloadMimeType( fileName: String, platformResolver: (String) -&gt; String? = ::resolveAndroidMimeTypeFromExtension ): String</ID>
+    <ID>ReturnCount:SshFileDownload.kt$internal fun validateRemoteDownloadPath(rawPath: String): String?</ID>
+    <ID>ReturnCount:SshFileUpload.kt$internal fun resolveExtensionForMimeType(mimeType: String?): String?</ID>
+    <ID>ReturnCount:SshFileUpload.kt$private fun splitRawNameAndExtension(rawBaseName: String): Pair&lt;String, String&gt;</ID>
+    <ID>ReturnCount:SshFileUpload.kt$private suspend fun runExecUploadIo( exec: ChannelExec, stdinSource: InputStream, options: StreamExecOptions, state: StreamWatchdogState ): Result&lt;String&gt;</ID>
+    <ID>ReturnCount:SshKeepAliveService.kt$SshKeepAliveService$override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int</ID>
+    <ID>ReturnCount:SshRemoteSyncEngine.kt$internal fun validateSyncRelativePath(rawPath: String): SyncPathValidation</ID>
+    <ID>ReturnCount:SshRemoteSyncEngine.kt$private fun isSameRetainedPrivateKey( store: EncryptedSshStore, configVaultKeyPath: String?, resolvedVaultKeyPath: String?, existing: HostProfile, priorSecret: HostSecret ): Boolean</ID>
+    <ID>ReturnCount:SshRemoteSyncEngine.kt$private fun resolveImportedVaultKeyPath( store: EncryptedSshStore, configVaultKeyPath: String?, existing: HostProfile?, priorSecret: HostSecret ): String?</ID>
+    <ID>ReturnCount:SshVaultDialogs.kt$private fun formatHostSyncSummaryLine(outcome: OneWaySshSyncOutcome, strings: AppStrings): String</ID>
+    <ID>ReturnCount:SystemImeCommandBar.kt$TerminalImeInputView$override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean</ID>
+    <ID>ReturnCount:T9LeftSymbolScrollColumn.kt$internal fun resolveT9TopThreeRowsFraction(rowHeightWeights: List&lt;Float&gt;): Float</ID>
+    <ID>ReturnCount:TerminalSystemImeProcessor.kt$TerminalSystemImeProcessor$fun onAndroidKeyDown(keyCode: Int, unicodeChar: Int, metaState: Int): Boolean</ID>
+    <ID>ReturnCount:TerminalSystemImeProcessor.kt$TerminalSystemImeProcessor$fun onCommitText(text: String)</ID>
+    <ID>ReturnCount:TerminalSystemImeProcessor.kt$TerminalSystemImeProcessor$private fun encodeAndroidKeyBytes( emulator: TerminalEmulator, keyCode: Int, unicodeChar: Int, metaState: Int ): ByteArray?</ID>
+    <ID>ReturnCount:TerminalSystemImeProcessor.kt$TerminalSystemImeProcessor.Companion$internal fun encodeDirectCodePoint( emulator: TerminalEmulator, codePoint: Int, shift: Boolean, alt: Boolean, ctrl: Boolean ): ByteArray</ID>
+    <ID>ReturnCount:TheaterCartridgeCoordinator.kt$TheaterCartridgeHub$fun stepActive( matchup: TheaterMatchup, deltaSec: Float, snapshot: BattleTempoSnapshot, current: TheaterCartridgeState, isDiscreteEink: Boolean = false ): TheaterCartridgeState</ID>
+    <ID>SpreadOperator:SshVaultDialogs.kt$(*Array(prompt.prompts.size) { "" })</ID>
+    <ID>SwallowedException:SshEndpointFailover.kt$e: ExecutionException</ID>
+    <ID>ThrowsCount:EncryptedSshStore.kt$EncryptedSshStore$fun restoreBackupSnapshot(snapshotId: String): Int</ID>
+    <ID>ThrowsCount:EncryptedSshStore.kt$EncryptedSshStore$private fun createBackupSnapshotLocked(manifest: VaultManifest, reason: String): SshVaultSnapshotInfo</ID>
+    <ID>ThrowsCount:HerdrConnectReaderClient.kt$internal fun readHerdrWireFrame( input: InputStream, maxPayloadBytes: Int = HERDR_READER_MAX_OUTPUT_BYTES ): HerdrWireFrame?</ID>
+    <ID>ThrowsCount:HerdrConnectReaderClient.kt$private fun performHelloHandshake(channel: BidirectionalExecChannel)</ID>
+    <ID>ThrowsCount:SshEndpointFailover.kt$private fun connectTcpAddresses( addresses: Array&lt;InetAddress&gt;, port: Int, deadlineNs: Long, config: SocketConnectConfig ): Socket</ID>
+    <ID>ThrowsCount:SshEndpointFailover.kt$private fun resolveHostAddressesWithTimeout( host: String, deadlineNs: Long, config: SocketConnectConfig ): Array&lt;InetAddress&gt;</ID>
+    <ID>ThrowsCount:SshFileDownload.kt$private fun executeDownloadTransfer( spec: DownloadTransferSpec, state: DownloadWatchdogState, onProgress: (Long, Long?) -&gt; Unit ): Result&lt;RemoteFileDownloadResult&gt;</ID>
+    <ID>ThrowsCount:SshFileDownload.kt$private fun openDownloadStreams( transport: SftpDownloadTransport, validPath: String, openOutputStream: () -&gt; OutputStream?, handles: DownloadTransferHandles ): Pair&lt;InputStream, OutputStream&gt;</ID>
+    <ID>ThrowsCount:SshFileDownload.kt$private fun resolveRegularRemoteFile(transport: SftpDownloadTransport, remotePath: String): RemoteFileMetadata</ID>
+    <ID>ThrowsCount:SshRemoteSyncEngine.kt$SshRemoteSyncEngine$private fun scanRemoteSshTree(browser: RemoteSshBrowser): ScanRemoteResult</ID>
+    <ID>TooGenericExceptionCaught:EncryptedSshStore.kt$EncryptedSshStore$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:EncryptedSshStore.kt$EncryptedSshStore.SshVaultStagingTransaction$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:EncryptedSshStore.kt$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:HerdrBoardClient.kt$err: Throwable</ID>
+    <ID>TooGenericExceptionCaught:HerdrConnectReaderClient.kt$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DuoShellRuntime.kt$DuoShellRuntime$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:DuoShellUiState.kt$DeckSketchController$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SshEndpointFailover.kt$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:SshFileDownload.kt$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SshFileDownload.kt$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:SshFileUpload.kt$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SshFileUpload.kt$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:SshKeepAliveService.kt$SshKeepAliveService.Companion$e: RuntimeException</ID>
+    <ID>TooGenericExceptionCaught:SshRemoteSyncEngine.kt$PreparedSshSync$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:SshRemoteSyncEngine.kt$SshRemoteSyncEngine$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:SshVaultDialogs.kt$err: Throwable</ID>
+    <ID>TooManyFunctions:AppSettingsRepository.kt$AppSettings</ID>
+    <ID>TooManyFunctions:AppStrings.kt$AppStrings</ID>
+    <ID>TooManyFunctions:BattleArenaOverlayRenderer.kt$dev.duoshell.app.ui.components.BattleArenaOverlayRenderer.kt</ID>
+    <ID>TooManyFunctions:BattleChoreography.kt$EmergentBoutSimulator</ID>
+    <ID>TooManyFunctions:BattleStageEvolution.kt$BattleStageEvolution</ID>
+    <ID>TooManyFunctions:BattleTempoEngine.kt$BattleFrameCoordinator</ID>
+    <ID>TooManyFunctions:BookReaderParser.kt$AgentProcessStyleHelper</ID>
+    <ID>TooManyFunctions:BookReaderParser.kt$EmulatorCaptureHelper</ID>
+    <ID>TooManyFunctions:BookReaderParser.kt$ProtectedBlockParser</ID>
+    <ID>TooManyFunctions:BookReaderParser.kt$ReaderBlockParser</ID>
+    <ID>TooManyFunctions:BookReaderParser.kt$ReaderClassifierHelper</ID>
+    <ID>TooManyFunctions:BookReaderParser.kt$ReaderTurnSegmenter</ID>
+    <ID>TooManyFunctions:BookReaderParser.kt$dev.duoshell.app.ui.components.BookReaderParser.kt</ID>
+    <ID>TooManyFunctions:BookReaderSpanComponents.kt$BookReaderSpanSessionState</ID>
+    <ID>TooManyFunctions:BookReaderSpanComponents.kt$dev.duoshell.app.ui.components.BookReaderSpanComponents.kt</ID>
+    <ID>TooManyFunctions:BookReaderTurnComponents.kt$dev.duoshell.app.ui.components.BookReaderTurnComponents.kt</ID>
+    <ID>TooManyFunctions:CalciferHearthSimulator.kt$CalciferHearthSimulator</ID>
+    <ID>TooManyFunctions:CandidateBarControls.kt$dev.duoshell.app.ui.components.CandidateBarControls.kt</ID>
+    <ID>TooManyFunctions:CenterTerminalPane.kt$dev.duoshell.app.ui.CenterTerminalPane.kt</ID>
+    <ID>TooManyFunctions:CyberTheaterPanel.kt$dev.duoshell.app.ui.components.CyberTheaterPanel.kt</ID>
+    <ID>TooManyFunctions:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher</ID>
+    <ID>TooManyFunctions:DeckLayoutConfig.kt$DeckLayoutConfig$Companion</ID>
+    <ID>TooManyFunctions:DeckModuleBay.kt$dev.duoshell.app.ui.components.DeckModuleBay.kt</ID>
+    <ID>TooManyFunctions:DeckProportionConstraints.kt$DeckProportionConstraints</ID>
+    <ID>TooManyFunctions:Dialogs.kt$dev.duoshell.app.ui.Dialogs.kt</ID>
+    <ID>TooManyFunctions:DockedDeckCandidateBar.kt$dev.duoshell.app.ui.components.DockedDeckCandidateBar.kt</ID>
+    <ID>TooManyFunctions:DualScreenDeckPane.kt$dev.duoshell.app.ui.DualScreenDeckPane.kt</ID>
+    <ID>TooManyFunctions:DualScreenDisplayPolicy.kt$dev.duoshell.app.display.DualScreenDisplayPolicy.kt</ID>
+    <ID>TooManyFunctions:DungeonRogueRenderer.kt$dev.duoshell.app.ui.components.DungeonRogueRenderer.kt</ID>
+    <ID>TooManyFunctions:DungeonRogueSimulator.kt$DungeonRogueSimulator</ID>
+    <ID>TooManyFunctions:EinkBookReaderOverlay.kt$dev.duoshell.app.ui.components.EinkBookReaderOverlay.kt</ID>
+    <ID>TooManyFunctions:EinkTheaterRenderer.kt$dev.duoshell.app.ui.components.EinkTheaterRenderer.kt</ID>
+    <ID>TooManyFunctions:EinkTheaterSimulator.kt$EinkPoetryScrollSimulator</ID>
+    <ID>TooManyFunctions:EncryptedSshStore.kt$EncryptedSshStore</ID>
+    <ID>TooManyFunctions:EncryptedSshStore.kt$dev.duoshell.app.ssh.EncryptedSshStore.kt</ID>
+    <ID>TooManyFunctions:FingerCloudCandidateBubble.kt$dev.duoshell.app.ui.components.FingerCloudCandidateBubble.kt</ID>
+    <ID>TooManyFunctions:FloatingCandidateBar.kt$dev.duoshell.app.ui.components.FloatingCandidateBar.kt</ID>
+    <ID>TooManyFunctions:FloatingCandidateGeometry.kt$FloatingCandidatePlacement</ID>
+    <ID>TooManyFunctions:FloatingCandidateGeometry.kt$dev.duoshell.app.ui.components.FloatingCandidateGeometry.kt</ID>
+    <ID>TooManyFunctions:GamepadAnalogScroll.kt$GamepadLeftStickScrollState</ID>
+    <ID>TooManyFunctions:GamepadAnalogScroll.kt$GamepadRightStickZoomState</ID>
+    <ID>TooManyFunctions:GhibliMeadowRenderer.kt$dev.duoshell.app.ui.components.GhibliMeadowRenderer.kt</ID>
+    <ID>TooManyFunctions:GhibliMeadowSimulator.kt$GhibliMeadowSimulator</ID>
+    <ID>TooManyFunctions:HapticEffectPlanner.kt$HapticEffectPlanner</ID>
+    <ID>TooManyFunctions:HerdrBoardClient.kt$dev.duoshell.app.ssh.HerdrBoardClient.kt</ID>
+    <ID>TooManyFunctions:HerdrBoardPanel.kt$HerdrBoardState</ID>
+    <ID>TooManyFunctions:HerdrBoardPanel.kt$dev.duoshell.app.ui.components.HerdrBoardPanel.kt</ID>
+    <ID>TooManyFunctions:HerdrConnectReaderClient.kt$dev.duoshell.app.ssh.HerdrConnectReaderClient.kt</ID>
+    <ID>TooManyFunctions:HostTelemetry.kt$dev.duoshell.app.ssh.HostTelemetry.kt</ID>
+    <ID>TooManyFunctions:HostTelemetryPanel.kt$dev.duoshell.app.ui.components.HostTelemetryPanel.kt</ID>
+    <ID>TooManyFunctions:KeyFeedbackController.kt$KeyFeedbackController</ID>
+    <ID>TooManyFunctions:KeySoundPitchRouter.kt$KeySoundPitchRouter</ID>
+    <ID>TooManyFunctions:KeySoundSynthesizer.kt$KeySoundSynthesizer</ID>
+    <ID>TooManyFunctions:LofiStudySimulator.kt$LofiStudySimulator</ID>
+    <ID>TooManyFunctions:MagicalStarRenderer.kt$dev.duoshell.app.ui.components.MagicalStarRenderer.kt</ID>
+    <ID>TooManyFunctions:MagicalStarSimulator.kt$MagicalStarSimulator</ID>
+    <ID>TooManyFunctions:MainActivity.kt$MainActivity : ComponentActivity</ID>
+    <ID>TooManyFunctions:MultiTouchDeckGrid.kt$dev.duoshell.app.ui.components.MultiTouchDeckGrid.kt</ID>
+    <ID>TooManyFunctions:MusicalInstrumentDsp.kt$MusicalInstrumentDsp</ID>
+    <ID>TooManyFunctions:OledScreensaverOverlay.kt$dev.duoshell.app.ui.components.OledScreensaverOverlay.kt</ID>
+    <ID>TooManyFunctions:OledScreensaverState.kt$OledScreensaverState</ID>
+    <ID>TooManyFunctions:OneHandedSideRail.kt$dev.duoshell.app.ui.components.OneHandedSideRail.kt</ID>
+    <ID>TooManyFunctions:OpenSshConfigParser.kt$dev.duoshell.app.ssh.OpenSshConfigParser.kt</ID>
+    <ID>TooManyFunctions:OrbitalDefenseSimulator.kt$OrbitalDefenseSimulator</ID>
+    <ID>TooManyFunctions:PachinkoReactorSimulator.kt$PachinkoReactorSimulator</ID>
+    <ID>TooManyFunctions:PolyphonicKeyAudioMixer.kt$StreamingKeyAudioDriver : KeyAudioNoteBackend</ID>
+    <ID>TooManyFunctions:RemoteFileDownloadCoordinator.kt$RemoteFileDownloadCoordinator</ID>
+    <ID>TooManyFunctions:SettingsCategoryPagesA.kt$dev.duoshell.app.ui.settings.SettingsCategoryPagesA.kt</ID>
+    <ID>TooManyFunctions:SettingsCategoryPagesB.kt$dev.duoshell.app.ui.settings.SettingsCategoryPagesB.kt</ID>
+    <ID>TooManyFunctions:SettingsCommonControls.kt$dev.duoshell.app.ui.settings.SettingsCommonControls.kt</ID>
+    <ID>TooManyFunctions:SettingsNavigation.kt$dev.duoshell.app.ui.settings.SettingsNavigation.kt</ID>
+    <ID>TooManyFunctions:DuoShellActions.kt$dev.duoshell.app.ui.DuoShellActions.kt</ID>
+    <ID>TooManyFunctions:DuoShellDialogState.kt$DuoShellDialogState</ID>
+    <ID>TooManyFunctions:DuoShellDuoImeHost.kt$DuoShellDuoImeHost : AutoCloseable</ID>
+    <ID>TooManyFunctions:DuoShellPaneBindings.kt$dev.duoshell.app.ui.DuoShellPaneBindings.kt</ID>
+    <ID>TooManyFunctions:DuoShellScreen.kt$dev.duoshell.app.ui.DuoShellScreen.kt</ID>
+    <ID>TooManyFunctions:DuoShellScreenHelpers.kt$dev.duoshell.app.ui.DuoShellScreenHelpers.kt</ID>
+    <ID>TooManyFunctions:DuoShellUiState.kt$DeckSketchController</ID>
+    <ID>TooManyFunctions:SketchPhysicsSimulator.kt$SketchPhysicsSimulator</ID>
+    <ID>TooManyFunctions:SkySakuraSimulator.kt$SkySakuraSimulator</ID>
+    <ID>TooManyFunctions:SshCliParser.kt$SshCliParser</ID>
+    <ID>TooManyFunctions:SshEndpointFailover.kt$dev.duoshell.app.ssh.SshEndpointFailover.kt</ID>
+    <ID>TooManyFunctions:SshFileDownload.kt$dev.duoshell.app.ssh.SshFileDownload.kt</ID>
+    <ID>TooManyFunctions:SshFileUpload.kt$dev.duoshell.app.ssh.SshFileUpload.kt</ID>
+    <ID>TooManyFunctions:SshKeepAliveService.kt$SshKeepAliveService : Service</ID>
+    <ID>TooManyFunctions:SshRemoteSyncEngine.kt$dev.duoshell.app.ssh.SshRemoteSyncEngine.kt</ID>
+    <ID>TooManyFunctions:SshSessionManager.kt$ShellSession</ID>
+    <ID>TooManyFunctions:SshSessionManager.kt$SshSessionManager</ID>
+    <ID>TooManyFunctions:SshVaultDialogs.kt$dev.duoshell.app.ui.components.SshVaultDialogs.kt</ID>
+    <ID>TooManyFunctions:SystemImeCommandBar.kt$TerminalImeInputView : View</ID>
+    <ID>TooManyFunctions:T9SymbolPanel.kt$dev.duoshell.app.ui.components.T9SymbolPanel.kt</ID>
+    <ID>TooManyFunctions:TerminalSystemImeProcessor.kt$TerminalSystemImeProcessor</ID>
+    <ID>TooManyFunctions:TheaterCartridgeCoordinator.kt$TheaterCartridgeHub</ID>
+    <ID>TooManyFunctions:TrackpadStrip.kt$dev.duoshell.app.ui.components.TrackpadStrip.kt</ID>
+    <ID>UnusedParameter:MagicalStarRenderer.kt$h: Float</ID>
+    <ID>UnusedParameter:MagicalStarRenderer.kt$w: Float</ID>
+    <ID>UseCheckOrError:HerdrConnectReaderClient.kt$throw IllegalStateException("hc connect hello error: ${obj["error"]}")</ID>
+    <ID>UseCheckOrError:HostTelemetry.kt$throw IllegalStateException("未解析到监控指标")</ID>
+    <ID>UseCheckOrError:HostTelemetry.kt$throw IllegalStateException("远端未返回监控数据")</ID>
+    <ID>UseCheckOrError:SshRemoteSyncEngine.kt$JschChannelSftpBrowser$throw IllegalStateException( "Remote file $remoteFullPath exceeds $maxBytes byte sync cap" )</ID>
+    <ID>UseCheckOrError:SshRemoteSyncEngine.kt$SshRemoteSyncEngine$throw IllegalStateException( "Entry ${entry.relativePath} exceeded $MAX_SYNC_SINGLE_FILE_BYTES bytes during transfer" )</ID>
+    <ID>UseCheckOrError:SshRemoteSyncEngine.kt$SshRemoteSyncEngine$throw IllegalStateException( "Total synced payload exceeded $MAX_SYNC_TOTAL_BYTES bytes during transfer" )</ID>
+    <ID>UseCheckOrError:SshRemoteSyncEngine.kt$SshRemoteSyncEngine$throw IllegalStateException("Remote $sshDir is not a directory")</ID>
+    <ID>UseCheckOrError:SshRemoteSyncEngine.kt$SshRemoteSyncEngine$throw IllegalStateException("Remote ~/.ssh directory not found at $sshDir")</ID>
+    <ID>UseCheckOrError:SshRemoteSyncEngine.kt$SshRemoteSyncEngine$throw IllegalStateException("Remote ~/.ssh symlink target not found at $sshDir")</ID>
+  </CurrentIssues>
+</SmellBaseline>

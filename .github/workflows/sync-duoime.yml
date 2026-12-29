@@ -1,0 +1,185 @@
+name: Sync DuoIME SDK
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_version:
+        description: "Optional explicit DuoIME SemVer (leave blank for latest release)"
+        required: false
+        default: ""
+        type: string
+  schedule:
+    # Daily 03:00 UTC check against public DuoIME static Maven repository.
+    - cron: "0 3 * * *"
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: sync-duoime-sdk
+  cancel-in-progress: false
+
+jobs:
+  sync-duoime:
+    name: Sync DuoIME Modular SDK Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check upstream DuoIME Maven metadata and bump catalog
+        id: sync
+        env:
+          INPUT_TARGET_VERSION: ${{ inputs.target_version }}
+        run: |
+          ARGS=(--apply)
+          if [[ -n "${INPUT_TARGET_VERSION:-}" ]]; then
+            ARGS+=(--target-version "$INPUT_TARGET_VERSION")
+          fi
+          bash .github/scripts/sync_duoime.sh "${ARGS[@]}"
+
+      - name: Create or update DuoIME upgrade PR and trigger CI
+        id: pr
+        if: steps.sync.outputs.needs_update == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CURRENT_VERSION: ${{ steps.sync.outputs.current_version }}
+          TARGET_VERSION: ${{ steps.sync.outputs.target_version }}
+        run: |
+          BRANCH="deps/duoime-${TARGET_VERSION}"
+          TITLE="build(deps): bump DuoIME SDK to v${TARGET_VERSION}"
+
+          EXISTING_PR_JSON=$(gh pr list --base main --head "$BRANCH" --state open --json number,author)
+          EXISTING_PR=$(printf '%s' "$EXISTING_PR_JSON" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d[0]["number"] if d else "")')
+          EXISTING_AUTHOR=$(printf '%s' "$EXISTING_PR_JSON" | python3 -c 'import json,sys; d=json.load(sys.stdin); print((d[0].get("author") or {}).get("login","") if d else "")')
+
+          if [[ -n "$EXISTING_PR" && "$EXISTING_AUTHOR" != "app/github-actions" && "$EXISTING_AUTHOR" != "github-actions[bot]" ]]; then
+            echo "::warning::Open PR #${EXISTING_PR} on ${BRANCH} is authored by '${EXISTING_AUTHOR}'; skipping automated overwrite."
+            echo "active_pr=${EXISTING_PR}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if git rev-parse --verify "refs/remotes/origin/${BRANCH}" >/dev/null 2>&1; then
+            NON_BOT_COMMITS=$(git log --format='%ae' "HEAD..refs/remotes/origin/${BRANCH}" | grep -Fxv '41898282+github-actions[bot]@users.noreply.github.com' || true)
+            if [[ -n "$NON_BOT_COMMITS" ]]; then
+              echo "::warning::Branch ${BRANCH} contains manual non-bot commits; skipping force-push to preserve manual changes."
+              if [[ -n "$EXISTING_PR" ]]; then
+                echo "active_pr=${EXISTING_PR}" >> "$GITHUB_OUTPUT"
+              fi
+              exit 0
+            fi
+          fi
+
+          if [[ -n "$EXISTING_PR" ]] && git rev-parse --verify "refs/remotes/origin/${BRANCH}" >/dev/null 2>&1; then
+            REMOTE_PARENT=$(git rev-parse "refs/remotes/origin/${BRANCH}^" 2>/dev/null || true)
+            HEAD_SHA=$(git rev-parse HEAD)
+            if [[ "$REMOTE_PARENT" == "$HEAD_SHA" ]] && git diff --quiet "refs/remotes/origin/${BRANCH}" -- gradle/libs.versions.toml; then
+              REMOTE_SHA=$(git rev-parse "refs/remotes/origin/${BRANCH}")
+              CI_RUN_COUNT=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${REMOTE_SHA}&per_page=1" --jq '.total_count // 0')
+              if [[ "${CI_RUN_COUNT:-0}" -eq 0 ]]; then
+                echo "No CI run found for ${BRANCH} (${REMOTE_SHA}); dispatching ci.yml."
+                gh workflow run ci.yml --ref "$BRANCH"
+              fi
+              echo "PR #${EXISTING_PR} on ${BRANCH} is already up to date with main and v${TARGET_VERSION}; skipping redundant push."
+              echo "active_pr=${EXISTING_PR}" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B "$BRANCH"
+          git add gradle/libs.versions.toml
+          git commit -m "$TITLE"
+          git push --force-with-lease origin "$BRANCH"
+
+          BODY=$(cat <<EOF
+          Automated upstream DuoIME SDK sync from the public static Maven repository (\`https://xxb.github.io/duoime-maven\`).
+
+          - **Current version**: \`${CURRENT_VERSION}\`
+          - **New version**: \`${TARGET_VERSION}\`
+          - **Verified artifacts (11/11)**: \`core\`, \`model-download\`, \`engine-lite\`, \`engine-rime\`, \`engine-handwriting\`, \`engine-voice-offline\`, \`engine-voice-online\`, \`keyboard-ui\`, \`duoime-embed\`, \`duoime-runtime\`, \`duoime-settings\`
+          - **Lockstep device upgrade**: After merging and releasing DuoShell, run \`bash scripts/sync_device_duoime.sh --device <adb-serial> --install\` so standalone \`dev.duoime.app\` stays on \`v${TARGET_VERSION}\` in lockstep with embedded DuoIME.
+
+          This workflow runs with zero external secrets and triggers \`ci.yml\` (\`workflow_dispatch\`, including R8 \`assembleRelease\` and \`scripts/verify_release_apk.sh\`) on branch \`${BRANCH}\`.
+          EOF
+          )
+
+          if [[ -n "$EXISTING_PR" ]]; then
+            gh pr edit "$EXISTING_PR" --title "$TITLE" --body "$BODY"
+            ACTIVE_PR="$EXISTING_PR"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$TITLE" --body "$BODY" --label "dependencies" || \
+              gh pr create --base main --head "$BRANCH" --title "$TITLE" --body "$BODY"
+            ACTIVE_PR=$(gh pr list --base main --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          fi
+
+          echo "active_pr=${ACTIVE_PR}" >> "$GITHUB_OUTPUT"
+          gh workflow run ci.yml --ref "$BRANCH"
+
+      - name: Close superseded DuoIME upgrade PRs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEEDS_UPDATE: ${{ steps.sync.outputs.needs_update }}
+          CURRENT_VERSION: ${{ steps.sync.outputs.current_version }}
+          TARGET_VERSION: ${{ steps.sync.outputs.target_version }}
+          ACTIVE_PR: ${{ steps.pr.outputs.active_pr }}
+        run: |
+          OPEN_PRS_JSON="$(gh pr list --base main --state open --limit 50 --json number,headRefName,author)"
+
+          while IFS=$'\t' read -r OLD_NUM OLD_BRANCH CLOSE_REASON; do
+            [[ -n "$OLD_NUM" ]] || continue
+            echo "Closing superseded PR #${OLD_NUM} (${OLD_BRANCH}): ${CLOSE_REASON}"
+            gh pr close "$OLD_NUM" --comment "$CLOSE_REASON"
+            git push origin --delete "$OLD_BRANCH" || true
+          done < <(
+            OPEN_PRS_JSON="$OPEN_PRS_JSON" python3 - <<'PY'
+          import json
+          import os
+          import re
+
+          prs = json.loads(os.environ["OPEN_PRS_JSON"])
+          needs_update = os.environ.get("NEEDS_UPDATE", "") == "true"
+          cur_raw = os.environ.get("CURRENT_VERSION", "").strip()
+          tgt_raw = os.environ.get("TARGET_VERSION", "").strip()
+          if not cur_raw or not tgt_raw:
+              raise SystemExit(0)
+          cur_ver = tuple(int(x) for x in cur_raw.split("."))
+          tgt_ver = tuple(int(x) for x in tgt_raw.split("."))
+          active_pr = os.environ.get("ACTIVE_PR", "").strip()
+
+          allowed_authors = {"app/github-actions", "github-actions[bot]"}
+          branch_re = re.compile(r"^deps/duoime-([0-9]+\.[0-9]+\.[0-9]+)$")
+
+          for pr in prs:
+              num = str(pr.get("number", "")).strip()
+              head = pr.get("headRefName", "")
+              author_obj = pr.get("author") or {}
+              login = author_obj.get("login", "")
+              match = branch_re.match(head)
+              if not match or not num:
+                  continue
+              if login not in allowed_authors:
+                  continue
+              pr_ver = tuple(int(x) for x in match.group(1).split("."))
+              if needs_update:
+                  if active_pr and num == active_pr:
+                      continue
+                  if pr_ver < tgt_ver:
+                      if active_pr:
+                          reason = f"Superseded by #{active_pr} (DuoIME SDK v{os.environ['TARGET_VERSION']})."
+                      else:
+                          reason = f"Superseded by DuoIME SDK v{os.environ['TARGET_VERSION']}."
+                      print(f"{num}\t{head}\t{reason}")
+              else:
+                  if pr_ver <= cur_ver:
+                      reason = f"Obsolete: main is already on DuoIME SDK v{os.environ['CURRENT_VERSION']}."
+                      print(f"{num}\t{head}\t{reason}")
+          PY
+          )

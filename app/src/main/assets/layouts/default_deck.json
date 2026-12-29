@@ -1,0 +1,198 @@
+{
+  "name": "DuoShell Cyberdeck Ergonomic Agent Deck",
+  "version": 9,
+  "leftAux": [
+    [
+      { "label": "ESC", "subLabel": "Cancel", "action": "SPECIAL:ESCAPE", "style": "function", "span": 1 },
+      { "label": "PgUp", "subLabel": "上翻", "action": "SPECIAL:PAGE_UP", "style": "function", "span": 1, "repeatable": true },
+      { "label": "\uf0ea", "subLabel": "^V", "action": "PASTE_CLIPBOARD", "swipeUpLabel": "^V", "swipeUpAction": "CTRL_CHAR:v", "style": "function", "span": 1 }
+    ],
+    [
+      { "label": "Tab", "subLabel": "⇧Tab", "action": "SPECIAL:TAB", "swipeUpLabel": "⇧Tab", "swipeUpAction": "SPECIAL:SHIFT_TAB", "style": "function", "span": 1 },
+      { "label": "PgDn", "subLabel": "下翻", "action": "SPECIAL:PAGE_DOWN", "style": "function", "span": 1, "repeatable": true },
+      { "label": "^B", "subLabel": "tmux", "action": "CTRL_CHAR:b", "style": "function", "span": 1 }
+    ]
+  ],
+  "rightAux": [
+    [
+      { "label": "中/英", "subLabel": "全/雙", "action": "TOGGLE_LANG", "swipeUpLabel": "全/雙", "swipeUpAction": "CYCLE_CN_SCHEME", "swipeDownLabel": "简/繁", "swipeDownAction": "TOGGLE_CN_VARIANT", "style": "function", "span": 1 },
+      { "label": "↑", "action": "SPECIAL:UP", "style": "arrow", "span": 1, "repeatable": true },
+      { "label": "NL", "subLabel": "^J", "action": "SOFT_NEWLINE", "style": "function", "span": 1, "repeatable": true }
+    ],
+    [
+      { "label": "←", "action": "SPECIAL:LEFT", "style": "arrow", "span": 1, "repeatable": true },
+      { "label": "↓", "action": "SPECIAL:DOWN", "style": "arrow", "span": 1, "repeatable": true },
+      { "label": "→", "action": "SPECIAL:RIGHT", "style": "arrow", "span": 1, "repeatable": true }
+    ]
+  ],
+  "leftBase": [
+    [
+      { "label": "~", "subLabel": "α", "action": "RAW:~", "swipeUpLabel": "α", "swipeUpAction": "RAW:α" },
+      { "label": "@", "subLabel": "β", "action": "RAW:@", "swipeUpLabel": "β", "swipeUpAction": "RAW:β" },
+      { "label": "/", "subLabel": "γ", "action": "RAW:/", "swipeUpLabel": "γ", "swipeUpAction": "RAW:γ" },
+      { "label": "-", "subLabel": "δ", "action": "RAW:-", "swipeUpLabel": "δ", "swipeUpAction": "RAW:δ" },
+      { "label": "_", "subLabel": "ε", "action": "RAW:_", "swipeUpLabel": "ε", "swipeUpAction": "RAW:ε" }
+    ],
+    [
+      { "label": "1", "subLabel": "①", "action": "RAW:1", "swipeUpLabel": "①", "swipeUpAction": "RAW:①", "style": "numpad" },
+      { "label": "2", "subLabel": "②", "action": "RAW:2", "swipeUpLabel": "②", "swipeUpAction": "RAW:②", "style": "numpad" },
+      { "label": "3", "subLabel": "③", "action": "RAW:3", "swipeUpLabel": "③", "swipeUpAction": "RAW:③", "style": "numpad" },
+      { "label": "4", "subLabel": "④", "action": "RAW:4", "swipeUpLabel": "④", "swipeUpAction": "RAW:④", "style": "numpad" },
+      { "label": "5", "subLabel": "⑤", "action": "RAW:5", "swipeUpLabel": "⑤", "swipeUpAction": "RAW:⑤", "style": "numpad" }
+    ],
+    [
+      { "label": "Q", "subLabel": "!", "action": "CHAR:q", "swipeUpLabel": "!", "swipeUpAction": "RAW:!" },
+      { "label": "W", "subLabel": "@", "action": "CHAR:w", "swipeUpLabel": "@", "swipeUpAction": "RAW:@" },
+      { "label": "E", "subLabel": "#", "action": "CHAR:e", "swipeUpLabel": "#", "swipeUpAction": "RAW:#" },
+      { "label": "R", "subLabel": "$", "action": "CHAR:r", "swipeUpLabel": "$", "swipeUpAction": "RAW:$" },
+      { "label": "T", "subLabel": "%", "action": "CHAR:t", "swipeUpLabel": "%", "swipeUpAction": "RAW:%" }
+    ],
+    [
+      { "label": "A", "subLabel": "~", "action": "CHAR:a", "swipeUpLabel": "~", "swipeUpAction": "RAW:~" },
+      { "label": "S", "subLabel": "-", "action": "CHAR:s", "swipeUpLabel": "-", "swipeUpAction": "RAW:-" },
+      { "label": "D", "subLabel": "_", "action": "CHAR:d", "swipeUpLabel": "_", "swipeUpAction": "RAW:_" },
+      { "label": "F", "subLabel": "=", "action": "CHAR:f", "swipeUpLabel": "=", "swipeUpAction": "RAW:=", "homing": true },
+      { "label": "G", "subLabel": "+", "action": "CHAR:g", "swipeUpLabel": "+", "swipeUpAction": "RAW:+" }
+    ],
+    [
+      { "label": "Shift", "subLabel": "⇧", "action": "MOD_SHIFT", "style": "modifier", "span": 1 },
+      { "label": "Z", "subLabel": "`", "action": "CHAR:z", "swipeUpLabel": "`", "swipeUpAction": "RAW:`" },
+      { "label": "X", "subLabel": "\\", "action": "CHAR:x", "swipeUpLabel": "\\", "swipeUpAction": "RAW:\\" },
+      { "label": "C", "subLabel": "/", "action": "CHAR:c", "swipeUpLabel": "/", "swipeUpAction": "RAW:/" },
+      { "label": "V", "subLabel": "|", "action": "CHAR:v", "swipeUpLabel": "|", "swipeUpAction": "RAW:|" }
+    ],
+    [
+      { "label": "Ctrl", "subLabel": "⌃", "action": "MOD_CTRL", "style": "modifier", "span": 1 },
+      { "label": "Fn", "subLabel": "F/符", "action": "TOGGLE_FN", "style": "layer", "span": 1 },
+      { "label": "Alt", "subLabel": "⌥", "action": "MOD_ALT", "style": "modifier", "span": 1 },
+      { "label": "SPACE", "action": "SPACE", "style": "space", "span": 2, "repeatable": true }
+    ]
+  ],
+  "leftFn": [
+    [
+      { "label": "F1", "action": "SPECIAL:F1", "style": "function" },
+      { "label": "F2", "action": "SPECIAL:F2", "style": "function" },
+      { "label": "F3", "action": "SPECIAL:F3", "style": "function" },
+      { "label": "F4", "action": "SPECIAL:F4", "style": "function" },
+      { "label": "F5", "action": "SPECIAL:F5", "style": "function" }
+    ],
+    [
+      { "label": "1", "subLabel": "!", "action": "RAW:1", "swipeUpLabel": "!", "swipeUpAction": "RAW:!", "style": "numpad" },
+      { "label": "2", "subLabel": "@", "action": "RAW:2", "swipeUpLabel": "@", "swipeUpAction": "RAW:@", "style": "numpad" },
+      { "label": "3", "subLabel": "#", "action": "RAW:3", "swipeUpLabel": "#", "swipeUpAction": "RAW:#", "style": "numpad" },
+      { "label": "4", "subLabel": "$", "action": "RAW:4", "swipeUpLabel": "$", "swipeUpAction": "RAW:$", "style": "numpad" },
+      { "label": "5", "subLabel": "%", "action": "RAW:5", "swipeUpLabel": "%", "swipeUpAction": "RAW:%", "style": "numpad" }
+    ],
+    [
+      { "label": "`", "subLabel": "“", "action": "RAW:`", "swipeUpLabel": "“", "swipeUpAction": "RAW:“" },
+      { "label": "~", "subLabel": "”", "action": "RAW:~", "swipeUpLabel": "”", "swipeUpAction": "RAW:”" },
+      { "label": "@", "subLabel": "‘", "action": "RAW:@", "swipeUpLabel": "‘", "swipeUpAction": "RAW:‘" },
+      { "label": "/", "subLabel": "’", "action": "RAW:/", "swipeUpLabel": "’", "swipeUpAction": "RAW:’" },
+      { "label": "\\", "subLabel": "、", "action": "RAW:\\", "swipeUpLabel": "、", "swipeUpAction": "RAW:、" }
+    ],
+    [
+      { "label": "-", "subLabel": "「", "action": "RAW:-", "swipeUpLabel": "「", "swipeUpAction": "RAW:「" },
+      { "label": "_", "subLabel": "」", "action": "RAW:_", "swipeUpLabel": "」", "swipeUpAction": "RAW:」", "homing": true },
+      { "label": "=", "subLabel": "±", "action": "RAW:=", "swipeUpLabel": "±", "swipeUpAction": "RAW:±" },
+      { "label": "+", "subLabel": "*", "action": "RAW:+", "swipeUpLabel": "*", "swipeUpAction": "RAW:*" },
+      { "label": "|", "subLabel": "&", "action": "RAW:|", "swipeUpLabel": "&", "swipeUpAction": "RAW:&" }
+    ],
+    [
+      { "label": "Shift", "subLabel": "⇧", "action": "MOD_SHIFT", "style": "modifier", "span": 1 },
+      { "label": "(", "subLabel": "<", "action": "RAW:(", "swipeUpLabel": "<", "swipeUpAction": "RAW:<" },
+      { "label": ")", "subLabel": ">", "action": "RAW:)", "swipeUpLabel": ">", "swipeUpAction": "RAW:>" },
+      { "label": "<", "subLabel": "{", "action": "RAW:<", "swipeUpLabel": "{", "swipeUpAction": "RAW:{" },
+      { "label": ">", "subLabel": "}", "action": "RAW:>", "swipeUpLabel": "}", "swipeUpAction": "RAW:}" }
+    ],
+    [
+      { "label": "Ctrl", "subLabel": "⌃", "action": "MOD_CTRL", "style": "modifier", "span": 1 },
+      { "label": "Fn", "subLabel": "F/符", "action": "TOGGLE_FN", "style": "layer", "span": 1 },
+      { "label": "Alt", "subLabel": "⌥", "action": "MOD_ALT", "style": "modifier", "span": 1 },
+      { "label": "SPACE", "action": "SPACE", "style": "space", "span": 2, "repeatable": true }
+    ]
+  ],
+  "rightBase": [
+    [
+      { "label": "=", "subLabel": "θ", "action": "RAW:=", "swipeUpLabel": "θ", "swipeUpAction": "RAW:θ" },
+      { "label": "|", "subLabel": "λ", "action": "RAW:|", "swipeUpLabel": "λ", "swipeUpAction": "RAW:λ" },
+      { "label": ";", "subLabel": "μ", "action": "RAW:;", "swipeUpLabel": "μ", "swipeUpAction": "RAW:μ" },
+      { "label": "'", "subLabel": "π", "action": "RAW:'", "swipeUpLabel": "π", "swipeUpAction": "RAW:π" },
+      { "label": "\"", "subLabel": "ω", "action": "RAW:\"", "swipeUpLabel": "ω", "swipeUpAction": "RAW:ω" }
+    ],
+    [
+      { "label": "6", "subLabel": "⑥", "action": "RAW:6", "swipeUpLabel": "⑥", "swipeUpAction": "RAW:⑥", "style": "numpad" },
+      { "label": "7", "subLabel": "⑦", "action": "RAW:7", "swipeUpLabel": "⑦", "swipeUpAction": "RAW:⑦", "style": "numpad" },
+      { "label": "8", "subLabel": "⑧", "action": "RAW:8", "swipeUpLabel": "⑧", "swipeUpAction": "RAW:⑧", "style": "numpad" },
+      { "label": "9", "subLabel": "⑨", "action": "RAW:9", "swipeUpLabel": "⑨", "swipeUpAction": "RAW:⑨", "style": "numpad" },
+      { "label": "0", "subLabel": "⑩", "action": "RAW:0", "swipeUpLabel": "⑩", "swipeUpAction": "RAW:⑩", "style": "numpad" }
+    ],
+    [
+      { "label": "Y", "subLabel": "^", "action": "CHAR:y", "swipeUpLabel": "^", "swipeUpAction": "RAW:^" },
+      { "label": "U", "subLabel": "&", "action": "CHAR:u", "swipeUpLabel": "&", "swipeUpAction": "RAW:&" },
+      { "label": "I", "subLabel": "*", "action": "CHAR:i", "swipeUpLabel": "*", "swipeUpAction": "RAW:*" },
+      { "label": "O", "subLabel": "(", "action": "CHAR:o", "swipeUpLabel": "(", "swipeUpAction": "RAW:(" },
+      { "label": "P", "subLabel": ")", "action": "CHAR:p", "swipeUpLabel": ")", "swipeUpAction": "RAW:)" }
+    ],
+    [
+      { "label": "H", "subLabel": "'", "action": "CHAR:h", "swipeUpLabel": "'", "swipeUpAction": "RAW:'" },
+      { "label": "J", "subLabel": "\"", "action": "CHAR:j", "swipeUpLabel": "\"", "swipeUpAction": "RAW:\"", "homing": true },
+      { "label": "K", "subLabel": "[", "action": "CHAR:k", "swipeUpLabel": "[", "swipeUpAction": "RAW:[" },
+      { "label": "L", "subLabel": "]", "action": "CHAR:l", "swipeUpLabel": "]", "swipeUpAction": "RAW:]" },
+      { "label": ":", "subLabel": ";", "action": "RAW::", "swipeUpLabel": ";", "swipeUpAction": "RAW:;", "swipeDownLabel": "、", "swipeDownAction": "RAW:、" }
+    ],
+    [
+      { "label": "B", "subLabel": "?", "action": "CHAR:b", "swipeUpLabel": "?", "swipeUpAction": "RAW:?" },
+      { "label": "N", "subLabel": "{", "action": "CHAR:n", "swipeUpLabel": "{", "swipeUpAction": "RAW:{" },
+      { "label": "M", "subLabel": "}", "action": "CHAR:m", "swipeUpLabel": "}", "swipeUpAction": "RAW:}" },
+      { "label": ",", "subLabel": "<", "action": "CHAR:,", "swipeUpLabel": "<", "swipeUpAction": "RAW:<", "swipeDownLabel": ":", "swipeDownAction": "CHAR::" },
+      { "label": ".", "subLabel": ">", "action": "CHAR:.", "swipeUpLabel": ">", "swipeUpAction": "RAW:>", "swipeDownLabel": ".", "swipeDownAction": "ASCII_SYMBOL:." }
+    ],
+    [
+      { "label": "SPACE", "action": "SPACE", "style": "space", "span": 2, "repeatable": true },
+      { "label": "⌫", "subLabel": "Del", "action": "BACKSPACE", "swipeUpLabel": "Del", "swipeUpAction": "SPECIAL:DELETE", "swipeDownLabel": "重输", "swipeDownAction": "CLEAR_PREEDIT", "style": "function", "span": 1, "repeatable": true },
+      { "label": "⏎", "subLabel": "NL", "action": "ENTER", "swipeUpLabel": "NL", "swipeUpAction": "SOFT_NEWLINE", "style": "enter", "span": 2 }
+    ]
+  ],
+  "rightFn": [
+    [
+      { "label": "F6", "subLabel": "F11", "action": "SPECIAL:F6", "swipeUpLabel": "F11", "swipeUpAction": "SPECIAL:F11", "style": "function" },
+      { "label": "F7", "subLabel": "F12", "action": "SPECIAL:F7", "swipeUpLabel": "F12", "swipeUpAction": "SPECIAL:F12", "style": "function" },
+      { "label": "F8", "action": "SPECIAL:F8", "style": "function" },
+      { "label": "F9", "action": "SPECIAL:F9", "style": "function" },
+      { "label": "F10", "action": "SPECIAL:F10", "style": "function" }
+    ],
+    [
+      { "label": "6", "subLabel": "^", "action": "RAW:6", "swipeUpLabel": "^", "swipeUpAction": "RAW:^", "style": "numpad" },
+      { "label": "7", "subLabel": "&", "action": "RAW:7", "swipeUpLabel": "&", "swipeUpAction": "RAW:&", "style": "numpad" },
+      { "label": "8", "subLabel": "*", "action": "RAW:8", "swipeUpLabel": "*", "swipeUpAction": "RAW:*", "style": "numpad" },
+      { "label": "9", "subLabel": "(", "action": "RAW:9", "swipeUpLabel": "(", "swipeUpAction": "RAW:(", "style": "numpad" },
+      { "label": "0", "subLabel": ")", "action": "RAW:0", "swipeUpLabel": ")", "swipeUpAction": "RAW:)", "style": "numpad" }
+    ],
+    [
+      { "label": "[", "subLabel": "Ins", "action": "RAW:[", "swipeUpLabel": "Ins", "swipeUpAction": "SPECIAL:INSERT" },
+      { "label": "]", "subLabel": "≠", "action": "RAW:]", "swipeUpLabel": "≠", "swipeUpAction": "RAW:≠" },
+      { "label": "'", "subLabel": ":", "action": "RAW:'", "swipeUpLabel": ":", "swipeUpAction": "RAW::" },
+      { "label": "Home", "action": "SPECIAL:HOME", "style": "function" },
+      { "label": "End", "action": "SPECIAL:END", "style": "function" }
+    ],
+    [
+      { "label": "{", "subLabel": "【", "action": "RAW:{", "swipeUpLabel": "【", "swipeUpAction": "RAW:【" },
+      { "label": "}", "subLabel": "】", "action": "RAW:}", "swipeUpLabel": "】", "swipeUpAction": "RAW:】", "homing": true },
+      { "label": "\"", "subLabel": "?", "action": "RAW:\"", "swipeUpLabel": "?", "swipeUpAction": "RAW:?" },
+      { "label": "PgUp", "action": "SPECIAL:PAGE_UP", "style": "function", "repeatable": true },
+      { "label": "PgDn", "action": "SPECIAL:PAGE_DOWN", "style": "function", "repeatable": true }
+    ],
+    [
+      { "label": "%", "subLabel": "^", "action": "RAW:%", "swipeUpLabel": "^", "swipeUpAction": "RAW:^" },
+      { "label": ",", "subLabel": "!", "action": "RAW:,", "swipeUpLabel": "!", "swipeUpAction": "RAW:!" },
+      { "label": ".", "subLabel": "#", "action": "RAW:.", "swipeUpLabel": "#", "swipeUpAction": "RAW:#" },
+      { "label": ";", "subLabel": "$", "action": "RAW:;", "swipeUpLabel": "$", "swipeUpAction": "RAW:$" },
+      { "label": "Del", "action": "SPECIAL:DELETE", "style": "function", "repeatable": true }
+    ],
+    [
+      { "label": "SPACE", "action": "SPACE", "style": "space", "span": 2, "repeatable": true },
+      { "label": "⌫", "subLabel": "Del", "action": "BACKSPACE", "swipeUpLabel": "Del", "swipeUpAction": "SPECIAL:DELETE", "swipeDownLabel": "重输", "swipeDownAction": "CLEAR_PREEDIT", "style": "function", "span": 1, "repeatable": true },
+      { "label": "⏎", "subLabel": "NL", "action": "ENTER", "swipeUpLabel": "NL", "swipeUpAction": "SOFT_NEWLINE", "style": "enter", "span": 2 }
+    ]
+  ]
+}

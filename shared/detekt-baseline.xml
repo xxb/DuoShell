@@ -1,0 +1,53 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>ComplexCondition:AppSettingsRepository.kt$AppSettings$cleanIntensity == neonGlassIntensity &amp;&amp; cleanBottom == bottomPaddingDp &amp;&amp; cleanSideRailWidthDp == oneHandedSideRailWidthDp &amp;&amp; cleanScheme == preferredChineseScheme &amp;&amp; !candidateCompactSingleRow &amp;&amp; cleanAutoDimSeconds == deckAutoDimSeconds &amp;&amp; cleanScreensaverSeconds == oledScreensaverSeconds &amp;&amp; cleanKeepAliveMinutes == longKeepAliveMinutes &amp;&amp; cleanBandLetter == bandLetterInstrument &amp;&amp; cleanBandNumber == bandNumberInstrument &amp;&amp; cleanBandSymbol == bandSymbolInstrument &amp;&amp; cleanBandFunction == bandFunctionInstrument &amp;&amp; deckBayMigrated &amp;&amp; telemetryDefaultApplied &amp;&amp; migratedPrimaryBay == primaryBayModule &amp;&amp; migratedLeftSplitBay == leftSplitBayModule &amp;&amp; syncedTrackpadEnabled == trackpadEnabled</ID>
+    <ID>ComplexCondition:DeckLayoutConfig.kt$DeckLayoutConfig.Companion$coalesceAdjacentSpace &amp;&amp; lRow.isNotEmpty() &amp;&amp; rRow.isNotEmpty() &amp;&amp; lRow.last().action == "SPACE" &amp;&amp; rRow.first().action == "SPACE" &amp;&amp; lRow.last().style == "space" &amp;&amp; rRow.first().style == "space"</ID>
+    <ID>ComplexCondition:DeckVisibilityState.kt$!overlayVisible || overlayHeightPx &lt;= 0 || viewportHeightPx &lt;= 0 || cursorAnchor == null || !cursorAnchor.cursorVisible || cursorAnchor.scrolledUp</ID>
+    <ID>ComplexCondition:OpenSshConfigParser.kt$(first == '"' &amp;&amp; last == '"') || (first == '\'' &amp;&amp; last == '\'')</ID>
+    <ID>ComplexCondition:SshCliParser.kt$SshCliParser$!inDouble || next == '"' || next == '\\' || next == '$' || next == '`'</ID>
+    <ID>CyclomaticComplexMethod:AppSettingsRepository.kt$AppSettings$fun migratedToCurrentRowLayout(): AppSettings</ID>
+    <ID>CyclomaticComplexMethod:SshCliParser.kt$SshCliParser$fun tokenizeShellWords(input: String): List&lt;String&gt;</ID>
+    <ID>LongMethod:DeckLayoutConfig.kt$DeckLayoutConfig.Companion$fun buildOneHandedChineseT9Grid(): List&lt;List&lt;KeySpec&gt;&gt;</ID>
+    <ID>LongMethod:DuoShellIosRootViewController.kt$@Composable fun DuoShellIosRootComposable( sessionController: IosDuoShellSessionController, settingsRepo: AppSettingsRepository, feedbackBridge: IosHostFeedbackBridge = DefaultIosHostFeedbackBridge() )</ID>
+    <ID>ReturnCount:AppSettingsRepository.kt$AppSettings$fun migratedIntegratedDuoImeDefault(rawSettingsJson: String? = null): AppSettings</ID>
+    <ID>ReturnCount:AppSettingsRepository.kt$AppSettingsRepository$private fun load(): AppSettings</ID>
+    <ID>ReturnCount:AppSettingsRepository.kt$fun applyFirstRunEinkMigration(settings: AppSettings, isEinkDevice: Boolean): AppSettings</ID>
+    <ID>ReturnCount:DeckBayModule.kt$TheaterRotationMode$fun nextInPool(current: TheaterMatchup, allEntries: List&lt;TheaterMatchup&gt; = TheaterMatchup.entries): TheaterMatchup</ID>
+    <ID>ReturnCount:DeckProportionConstraints.kt$DeckProportionConstraints$fun maxKeypadHeightDp( screenHeightDp: Float, bottomPaddingDp: Float, bottomDockHeightDp: Float = BOTTOM_DOCK_HEIGHT_DP ): Float</ID>
+    <ID>ReturnCount:DeckProportionConstraints.kt$DeckProportionConstraints$fun resolveEffectiveWidths( leftWidthDp: Float, rightWidthDp: Float, symmetric: Boolean, screenWidthDp: Float, splitterTotalWidthDp: Float ): Pair&lt;Float, Float&gt;</ID>
+    <ID>ReturnCount:DeckProportionConstraints.kt$DeckProportionConstraints$fun resolveOneHandedSideRailWidthDp( enabled: Boolean, collapsed: Boolean, screenWidthDp: Float = 0f, splitterWidthDp: Float = 24f, desiredWidthDp: Float = SIDE_RAIL_EXPANDED_WIDTH_DP ): Float</ID>
+    <ID>ReturnCount:DeckProportionConstraints.kt$DeckProportionConstraints$private fun resolveDesiredDualScreenAuxDp( request: DualScreenDeckBudgetRequest, availableForDeckDp: Float, initialExtras: Float ): Float</ID>
+    <ID>ReturnCount:DeckVisibilityState.kt$fun resolveOverlayCursorPanPx( overlayVisible: Boolean, overlayHeightPx: Int, viewportHeightPx: Int, cursorAnchor: TerminalCursorAnchor?, clearancePx: Int = 12 ): Float</ID>
+    <ID>ReturnCount:DeckVisibilityState.kt$fun resolveSecondaryPresentationEnabled( dualScreenActive: Boolean, role: DualScreenRole, dualScreenDeckHidden: Boolean, systemImeModalOpen: Boolean = false, bookReaderSpanActive: Boolean = false ): Boolean</ID>
+    <ID>ReturnCount:EnglishRapidStreakTracker.kt$EnglishRapidStreakTracker$fun onBackspace(nowMs: Long): String</ID>
+    <ID>ReturnCount:KeySoundPitchRouter.kt$KeySoundPitchRouter$private fun resolveLetterDegree(ch: Char, scale: KeyMusicalScale): Int</ID>
+    <ID>ReturnCount:OledBurnInProtection.kt$fun resolveIdleProtectionStage( idleElapsedMs: Long, manualScreensaverActive: Boolean, deckAutoDimSeconds: Int, oledScreensaverSeconds: Int, modalOrVoiceActive: Boolean ): IdleProtectionStage</ID>
+    <ID>ReturnCount:OpenSshConfigParser.kt$OpenSshConfigParser.ParserState$private fun resolveIncludePaths(rawPattern: String): List&lt;String&gt;</ID>
+    <ID>ReturnCount:OpenSshConfigParser.kt$private fun matchPathGlob(pattern: String, candidate: String): Boolean</ID>
+    <ID>ReturnCount:OpenSshConfigParser.kt$private fun normalizeIncludePattern(rawPattern: String): String?</ID>
+    <ID>ReturnCount:OpenSshConfigParser.kt$private fun parseDirectiveLine(rawLine: String): SshConfigDirective?</ID>
+    <ID>ReturnCount:DuoShellTerminalInputSink.kt$DuoShellTerminalInputSink$override fun sendKey(keyCode: Int, metaState: Int)</ID>
+    <ID>ReturnCount:DuoShellTerminalInputSink.kt$TerminalSinkKeyEncoder$fun encodeBackspace(emulator: TerminalEmulator, count: Int): ByteArray</ID>
+    <ID>ReturnCount:DuoShellTerminalInputSink.kt$TerminalSinkKeyEncoder$fun encodeKey(emulator: TerminalEmulator, keyCode: Int, metaState: Int): ByteArray?</ID>
+    <ID>ReturnCount:DuoShellTerminalInputSink.kt$TerminalSinkKeyEncoder$private fun encodePrintableKey( emulator: TerminalEmulator, baseChar: Char, shift: Boolean, alt: Boolean, ctrl: Boolean ): ByteArray</ID>
+    <ID>ReturnCount:SshCliParser.kt$SshCliParser$fun parse(commandLine: String): SshCliParseResult</ID>
+    <ID>ReturnCount:SshCliParser.kt$SshCliParser$private fun buildSuccessOrError(state: CliParseState): SshCliParseResult</ID>
+    <ID>ReturnCount:SshCliParser.kt$SshCliParser$private fun consumeGenericArgFlag( tokens: List&lt;String&gt;, index: Int, state: CliParseState, includeGenericArgFlags: Boolean ): Int?</ID>
+    <ID>ReturnCount:SshCliParser.kt$SshCliParser$private fun consumePortFlag(tokens: List&lt;String&gt;, index: Int, state: CliParseState): Int?</ID>
+    <ID>ReturnCount:SshCliParser.kt$SshCliParser$private fun consumeUserFlag(tokens: List&lt;String&gt;, index: Int, state: CliParseState): Int</ID>
+    <ID>ReturnCount:SshCliParser.kt$SshCliParser$private fun splitHostAndPort(hostPort: String): Pair&lt;String, Int?&gt;?</ID>
+    <ID>ReturnCount:SshCliParser.kt$SshCliParser$private fun stepToken(tokens: List&lt;String&gt;, index: Int, state: CliParseState): Int</ID>
+    <ID>TooManyFunctions:AppSettingsRepository.kt$AppSettings</ID>
+    <ID>TooManyFunctions:DeckLayoutConfig.kt$DeckLayoutConfig$Companion</ID>
+    <ID>TooManyFunctions:DeckProportionConstraints.kt$DeckProportionConstraints</ID>
+    <ID>TooManyFunctions:DualScreenDisplayPolicy.kt$dev.duoshell.app.display.DualScreenDisplayPolicy.kt</ID>
+    <ID>TooManyFunctions:HapticEffectPlanner.kt$HapticEffectPlanner</ID>
+    <ID>TooManyFunctions:KeySoundPitchRouter.kt$KeySoundPitchRouter</ID>
+    <ID>TooManyFunctions:MusicalInstrumentDsp.kt$MusicalInstrumentDsp</ID>
+    <ID>TooManyFunctions:OpenSshConfigParser.kt$dev.duoshell.app.ssh.OpenSshConfigParser.kt</ID>
+    <ID>TooManyFunctions:SshCliParser.kt$SshCliParser</ID>
+    <ID>TooManyFunctions:TerminalInputTrackers.kt$SinkLineTracker</ID>
+  </CurrentIssues>
+</SmellBaseline>
