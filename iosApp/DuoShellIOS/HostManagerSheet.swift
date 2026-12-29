@@ -20,6 +20,7 @@ struct HostManagerSheet: View {
     @State private var editingProfile: HostProfile?
     @State private var editingSecret: HostSecret?
     @State private var showingEditor = false
+    @State private var showingImporter = false
     @State private var trustedHosts: [String: String] = [:]
     @State private var subscription: (any IosBridgeSubscription)?
 
@@ -28,7 +29,7 @@ struct HostManagerSheet: View {
             List {
                 Section("Saved SSH Hosts") {
                     if profiles.isEmpty {
-                        Text("No saved hosts yet. Tap + to add an SSH server.")
+                        Text("No saved hosts yet. Tap + to add an SSH server or import ~/.ssh/config.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     } else {
@@ -72,7 +73,14 @@ struct HostManagerSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done", action: onDismiss)
                 }
-                ToolbarItem(placement: .primaryAction) {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button {
+                        showingImporter = true
+                    } label: {
+                        Image(systemName: "square.and.arrow.down")
+                    }
+                    .accessibilityLabel("Import SSH Config")
+
                     Button {
                         editingProfile = nil
                         editingSecret = nil
@@ -80,6 +88,7 @@ struct HostManagerSheet: View {
                     } label: {
                         Image(systemName: "plus")
                     }
+                    .accessibilityLabel("Add Host")
                 }
             }
             .onAppear {
@@ -99,6 +108,12 @@ struct HostManagerSheet: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: TofuHostKeyStore.didChangeNotification, object: tofuStore)) { _ in
                 reloadTrustedHosts()
+            }
+            .sheet(isPresented: $showingImporter, onDismiss: reloadProfiles) {
+                OpenSshImportSheet(
+                    sessionController: sessionController,
+                    onImported: { reloadProfiles() }
+                )
             }
             .sheet(isPresented: $showingEditor, onDismiss: reloadProfiles) {
                 HostEditorSheet(

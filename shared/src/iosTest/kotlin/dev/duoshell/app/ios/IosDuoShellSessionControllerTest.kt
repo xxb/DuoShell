@@ -239,4 +239,145 @@ class IosDuoShellSessionControllerTest {
             controller.dispose()
         }
     }
+
+    @Test
+    fun multiTabIsolationUnreadOutputCloseAndDisposeAllTabs() {
+        val handlesByHost = mutableMapOf<String, MutableList<Pair<String, (ByteArray) -> Unit>>>()
+        val stateCallbacksByHost = mutableMapOf<String, (IosSshConnectionState, String?) -> Unit>()
+        val sentByHost = mutableMapOf<String, MutableList<ByteArray>>()
+        var closedHandles = 0
+        val factory = object : IosSshTransportFactory {
+            override fun connect(
+                profile: HostProfile,
+                secret: HostSecret?,
+                initialCols: Int,
+                initialRows: Int,
+                onBytesReceived: (ByteArray) -> Unit,
+                onStateChanged: (IosSshConnectionState, String?) -> Unit
+            ): IosSshConnectionHandle {
+                handlesByHost.getOrPut(profile.alias) { mutableListOf() }.add(profile.alias to onBytesReceived)
+                stateCallbacksByHost[profile.alias] = onStateChanged
+                onStateChanged(IosSshConnectionState.CONNECTED, profile.displayTitle)
+                return object : IosSshConnectionHandle {
+                    override fun sendBytes(bytes: ByteArray) {
+                        sentByHost.getOrPut(profile.alias) { mutableListOf() }.add(bytes)
+                    }
+                    override fun resizePty(cols: Int, rows: Int) = Unit
+                    override fun disconnect() {
+                        closedHandles++
+                    }
+                }
+            }
+        }
+
+        val controller = IosDuoShellSessionController(
+            transportFactory = factory,
+            profileStore = InMemorySettingsKeyValueStore()
+        )
+        assertEquals(1, controller.tabs.value.size)
+
+        val hostA = HostProfile(alias = "host-a", host = "192.0.2.10", username = "alice")
+        val hostB = HostProfile(alias = "host-b", host = "192.0.2.20", username = "bob")
+        controller.connect(hostA)
+        assertEquals(1, controller.tabs.value.size)
+        val tabAId = controller.activeTabId.value
+        val emuA = controller.emulator
+
+        // Connecting host-b while host-a is active opens a new tab instead of tearing down host-a
+        controller.connect(hostB)
+        assertEquals(2, controller.tabs.value.size)
+        val tabBId = controller.activeTabId.value
+        val emuB = controller.emulator
+        assertTrue(tabAId != tabBId)
+        assertTrue(emuA !== emuB)
+
+        // clearActiveTerminal on a live SSH tab sends Ctrl+L (0x0C) to the remote shell
+        controller.clearActiveTerminal()
+        assertEquals(1, sentByHost.getValue("host-b").size)
+        assertEquals(0x0C.toByte(), sentByHost.getValue("host-b").single().single())
+
+        // Incoming bytes on background tab A write into emuA and flag unread
+        val deliverToA = handlesByHost.getValue("host-a").single().second
+        deliverToA("BG-TOKEN-ALPHA\r\n".encodeToByteArray())
+        assertTrue(controller.tabs.value.first { it.id == tabAId }.hasUnreadOutput)
+        assertTrue(emuA.activeBuffer.dumpVisibleText().contains("BG-TOKEN-ALPHA"))
+        assertTrue(!emuB.activeBuffer.dumpVisibleText().contains("BG-TOKEN-ALPHA"))
+
+        // Switching back to tab A clears unread flag and restores activeEmulator
+        controller.selectTab(tabAId)
+        assertEquals(tabAId, controller.activeTabId.value)
+        assertTrue(controller.emulator === emuA)
+        assertTrue(!controller.tabs.value.first { it.id == tabAId }.hasUnreadOutput)
+
+        // Background SSH error/disconnect on tab B flags unread on tab B
+        stateCallbacksByHost.getValue("host-b").invoke(IosSshConnectionState.ERROR, "Connection reset")
+        assertTrue(controller.tabs.value.first { it.id == tabBId }.hasUnreadOutput)
+
+        // Local tab + clearActiveTerminal
+        val localTabId = controller.createLocalTab("Scratch")
+        assertEquals(3, controller.tabs.value.size)
+        assertEquals(localTabId, controller.activeTabId.value)
+        controller.sendInputBytes("hello-tab\r".encodeToByteArray())
+        controller.clearActiveTerminal()
+
+        // Closing background tab B (already errored/disconnected -> handle null) and tab A (still connected)
+        controller.closeTab(tabBId)
+        assertEquals(2, controller.tabs.value.size)
+        assertEquals(0, closedHandles)
+
+        // Closing active local tab switches back to tab A; closing tab A disconnects A's handle
+        controller.closeActiveTab()
+        controller.closeActiveTab()
+        assertEquals(1, controller.tabs.value.size)
+        assertEquals(IosSshConnectionState.DISCONNECTED, controller.connectionState.value)
+        assertEquals(1, closedHandles)
+
+        // Dispose disconnects all remaining connected tabs
+        controller.connectInNewTab(hostA)
+        controller.dispose()
+        assertEquals(2, closedHandles)
+    }
+
+    @Test
+    fun parsesOpenSshConfigAndDeduplicatesImport() {
+        val sampleConfig = """
+            Host *
+                ServerAliveInterval 60
+
+            Host devbox
+                HostName 198.51.100.10
+                User developer
+                Port 2222
+                IdentityFile ~/.ssh/id_ed25519
+
+            Host jump-target
+                HostName 203.0.113.5
+                ProxyJump bastion
+        """.trimIndent()
+
+        val parsed = parseIosOpenSshConfig(sampleConfig)
+        assertEquals(2, parsed.profiles.size)
+        assertEquals("devbox", parsed.profiles[0].alias)
+        assertEquals("198.51.100.10", parsed.profiles[0].host)
+        assertEquals(2222, parsed.profiles[0].port)
+        assertEquals("developer", parsed.profiles[0].username)
+        assertTrue(parsed.warnings.any { it.contains("ProxyJump") })
+        assertTrue(parsed.warnings.any { it.contains("IdentityFile") })
+
+        val controller = IosDuoShellSessionController(profileStore = InMemorySettingsKeyValueStore())
+        val first = importIosProfilesDeduplicated(controller, parsed.profiles)
+        assertEquals(2, first.importedCount)
+        assertEquals(0, first.skippedDuplicateCount)
+
+        val second = importIosProfilesDeduplicated(controller, parsed.profiles)
+        assertEquals(0, second.importedCount)
+        assertEquals(2, second.skippedDuplicateCount)
+
+        // Username case is preserved: distinct alias with 'Developer' on same host/port is distinct
+        val upperUser = HostProfile(alias = "devbox-admin", host = "198.51.100.10", port = 2222, username = "Developer")
+        val third = importIosProfilesDeduplicated(controller, listOf(upperUser))
+        assertEquals(1, third.importedCount)
+        assertEquals(0, third.skippedDuplicateCount)
+        controller.dispose()
+    }
 }

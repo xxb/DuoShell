@@ -31,25 +31,61 @@ final class DuoShellSharedServices {
     }
 }
 
-/// Window-scoped runtime owning an independent Kotlin `IosDuoShellSessionController`, live
-/// `IosHostFeedbackAdapter` (synchronized with shared `AppSettingsRepository`), sheet state,
-/// and `GamepadControllerBridge`, with zero view-capture retain cycles and deterministic teardown.
+/// Focused-window command actions routed strictly to the active iPadOS Stage Manager window via
+/// UIKit `UIKeyCommand` responder chain and SwiftUI `@FocusedValue` (capturing `[weak runtime]`
+/// to avoid any retain cycle).
+struct DuoShellWindowActions {
+    let newTab: () -> Void
+    let closeTab: () -> Void
+    let selectTabIndex: (Int) -> Void
+    let openHosts: () -> Void
+    let openSettings: () -> Void
+    let clearTerminal: () -> Void
+    let fontSizeUp: () -> Void
+    let fontSizeDown: () -> Void
+    let fontSizeReset: () -> Void
+}
+
+private struct DuoShellWindowActionsKey: FocusedValueKey {
+    typealias Value = DuoShellWindowActions
+}
+
+extension FocusedValues {
+    var duoShellWindowActions: DuoShellWindowActions? {
+        get { self[DuoShellWindowActionsKey.self] }
+        set { self[DuoShellWindowActionsKey.self] = newValue }
+    }
+}
+
+/// Window-scoped runtime owning an independent multi-tab `IosDuoShellSessionController`, live
+/// `IosHostFeedbackAdapter`, `IosDeckVisibilityController`, `HardwareKeyboardPresenceMonitor`,
+/// sheet state, and `GamepadControllerBridge`, with zero view-capture retain cycles.
 final class DuoShellIosHostRuntime: ObservableObject {
+    // Weak fallback pointing to the most recently active iPadOS window so SwiftUI `.commands`
+    // menu items remain enabled even while UIKit first-responder holds focus inside the representable.
+    weak static var activeSceneRuntime: DuoShellIosHostRuntime?
+
     @Published var showHostManager: Bool = false
     @Published var showSettings: Bool = false
 
     let services: DuoShellSharedServices
     let feedbackBridge: IosHostFeedbackAdapter
     let sessionController: IosDuoShellSessionController
+    let deckVisibilityController: IosDeckVisibilityController
     private(set) var gamepadBridge: GamepadControllerBridge!
+    private(set) var keyboardMonitor: HardwareKeyboardPresenceMonitor!
 
     private var settingsSubscription: (any IosBridgeSubscription)?
+    private var hwKbPrefSubscription: (any IosBridgeSubscription)?
 
     var isModalPresented: Bool {
         showHostManager || showSettings
     }
 
-    init(services: DuoShellSharedServices = .shared) {
+    init(
+        services: DuoShellSharedServices = .shared,
+        hardwareKeyboardBackend: any HardwareKeyboardBackend = SystemHardwareKeyboardBackend()
+    ) {
         self.services = services
         let initialSettings = IosSettingsBridgeKt.currentAppSettings(repo: services.settingsRepo)
         let feedback = IosHostFeedbackAdapter(
@@ -61,11 +97,11 @@ final class DuoShellIosHostRuntime: ObservableObject {
             credentialStore: services.credentialStore,
             profileStore: services.settingsStore
         )
+        let deckVisibility = IosDeckVisibilityController()
         self.feedbackBridge = feedback
         self.sessionController = controller
+        self.deckVisibilityController = deckVisibility
 
-        // Start disabled so inactive newly-opened Stage Manager windows never steal GCController
-        // ownership before scenePhase becomes .active.
         let sink = IosSessionGamepadSink(
             sessionController: controller,
             settingsRepo: services.settingsRepo,
@@ -77,12 +113,49 @@ final class DuoShellIosHostRuntime: ObservableObject {
         )
         self.gamepadBridge = GamepadControllerBridge(sink: sink, initiallyEnabled: false)
 
+        let autoHidePref = IosSettingsBridgeKt.getIosAutoHideHardwareKeyboard(store: services.settingsStore)
+        self.keyboardMonitor = HardwareKeyboardPresenceMonitor(
+            backend: hardwareKeyboardBackend,
+            autoHidePreferenceEnabled: autoHidePref
+        ) { [weak deckVisibility] autoHideActive in
+            deckVisibility?.setHardwareKeyboardAutoHide(autoHideActive: autoHideActive)
+        }
+
         self.settingsSubscription = IosSettingsBridgeKt.observeSettings(repo: services.settingsRepo) { [weak feedback] updated in
             feedback?.updatePreferences(
                 hapticsEnabled: updated.hapticEnabled,
                 keyClickAudioEnabled: updated.soundEnabled
             )
         }
+        let storeRef = services.settingsStore
+        self.hwKbPrefSubscription = IosSettingsBridgeKt.observeIosAutoHideHardwareKeyboard { [weak self] in
+            let enabled = IosSettingsBridgeKt.getIosAutoHideHardwareKeyboard(store: storeRef)
+            self?.keyboardMonitor.setAutoHidePreferenceEnabled(enabled)
+        }
+    }
+
+    func makeFocusedActions() -> DuoShellWindowActions {
+        DuoShellWindowActions(
+            newTab: { [weak self] in _ = self?.sessionController.createLocalTab(title: nil) },
+            closeTab: { [weak self] in self?.sessionController.closeActiveTab() },
+            selectTabIndex: { [weak self] idx in self?.sessionController.selectTabAtIndex(index: Int32(idx)) },
+            openHosts: { [weak self] in self?.openHostManager() },
+            openSettings: { [weak self] in self?.openSettings() },
+            clearTerminal: { [weak self] in self?.sessionController.clearActiveTerminal() },
+            fontSizeUp: { [weak self] in self?.adjustFontSize(deltaSp: 1.0) },
+            fontSizeDown: { [weak self] in self?.adjustFontSize(deltaSp: -1.0) },
+            fontSizeReset: { [weak self] in self?.resetFontSize() }
+        )
+    }
+
+    func adjustFontSize(deltaSp: Float) {
+        let current = IosSettingsBridgeKt.currentAppSettings(repo: services.settingsRepo).terminalFontSizeSp
+        IosSettingsBridgeKt.setIosTerminalFontSizeSp(repo: services.settingsRepo, fontSizeSp: current + deltaSp)
+    }
+
+    func resetFontSize() {
+        let defaultSp = IosSettingsBridgeKt.iosSettingsBounds().defaultFontSizeSp
+        IosSettingsBridgeKt.setIosTerminalFontSizeSp(repo: services.settingsRepo, fontSizeSp: defaultSp)
     }
 
     func openHostManager() {
@@ -102,9 +175,64 @@ final class DuoShellIosHostRuntime: ObservableObject {
     }
 
     deinit {
+        if Self.activeSceneRuntime === self {
+            Self.activeSceneRuntime = nil
+        }
         settingsSubscription?.cancel()
+        hwKbPrefSubscription?.cancel()
+        keyboardMonitor?.stop()
         gamepadBridge?.stopObservingControllers()
         sessionController.dispose()
+    }
+}
+
+private struct DuoShellWindowCommands: Commands {
+    @FocusedValue(\.duoShellWindowActions) private var focusedActions
+
+    private var resolvedActions: DuoShellWindowActions? {
+        focusedActions ?? DuoShellIosHostRuntime.activeSceneRuntime?.makeFocusedActions()
+    }
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("New Tab") { resolvedActions?.newTab() }
+                .keyboardShortcut("t", modifiers: .command)
+                .disabled(resolvedActions == nil)
+            Button("Close Tab") { resolvedActions?.closeTab() }
+                .keyboardShortcut("w", modifiers: .command)
+                .disabled(resolvedActions == nil)
+        }
+
+        CommandGroup(replacing: .appSettings) {
+            Button("Settings...") { resolvedActions?.openSettings() }
+                .keyboardShortcut(",", modifiers: .command)
+                .disabled(resolvedActions == nil)
+        }
+
+        CommandMenu("Session") {
+            Button("SSH Hosts...") { resolvedActions?.openHosts() }
+                .keyboardShortcut("k", modifiers: .command)
+                .disabled(resolvedActions == nil)
+            Button("Clear Terminal") { resolvedActions?.clearTerminal() }
+                .keyboardShortcut("l", modifiers: .command)
+                .disabled(resolvedActions == nil)
+            Divider()
+            Button("Increase Font Size") { resolvedActions?.fontSizeUp() }
+                .keyboardShortcut("=", modifiers: .command)
+                .disabled(resolvedActions == nil)
+            Button("Decrease Font Size") { resolvedActions?.fontSizeDown() }
+                .keyboardShortcut("-", modifiers: .command)
+                .disabled(resolvedActions == nil)
+            Button("Reset Font Size") { resolvedActions?.fontSizeReset() }
+                .keyboardShortcut("0", modifiers: .command)
+                .disabled(resolvedActions == nil)
+            Divider()
+            ForEach(1...9, id: \.self) { number in
+                Button("Select Tab \(number)") { resolvedActions?.selectTabIndex(number - 1) }
+                    .keyboardShortcut(KeyEquivalent(Character("\(number)")), modifiers: .command)
+                    .disabled(resolvedActions == nil)
+            }
+        }
     }
 }
 
@@ -117,43 +245,39 @@ private struct DuoShellWindowRootView: View {
     }
 
     var body: some View {
-        ZStack {
-            DuoShellContainerView(
-                sessionController: runtime.sessionController,
-                settingsRepo: runtime.services.settingsRepo,
-                transportFactory: runtime.services.transportFactory,
-                credentialStore: runtime.services.credentialStore,
-                feedbackBridge: runtime.feedbackBridge,
-                settingsStore: runtime.services.settingsStore,
-                isModalPresented: runtime.isModalPresented,
-                onOpenHostManager: { [weak runtime] in
-                    runtime?.openHostManager()
-                },
-                onOpenSettings: { [weak runtime] in
-                    runtime?.openSettings()
-                }
-            )
-            .ignoresSafeArea()
-
-            // Hidden hardware-keyboard shortcut buttons (Cmd+K Hosts, Cmd+, Settings)
-            HStack {
-                Button("Hosts") {
-                    runtime.openHostManager()
-                }
-                .keyboardShortcut("k", modifiers: .command)
-                Button("Settings") {
-                    runtime.openSettings()
-                }
-                .keyboardShortcut(",", modifiers: .command)
+        let actions = runtime.makeFocusedActions()
+        DuoShellContainerView(
+            sessionController: runtime.sessionController,
+            settingsRepo: runtime.services.settingsRepo,
+            deckVisibilityController: runtime.deckVisibilityController,
+            windowActions: actions,
+            transportFactory: runtime.services.transportFactory,
+            credentialStore: runtime.services.credentialStore,
+            feedbackBridge: runtime.feedbackBridge,
+            settingsStore: runtime.services.settingsStore,
+            isModalPresented: runtime.isModalPresented,
+            onOpenHostManager: { [weak runtime] in
+                runtime?.openHostManager()
+            },
+            onOpenSettings: { [weak runtime] in
+                runtime?.openSettings()
             }
-            .frame(width: 0, height: 0)
-            .opacity(0)
-            .accessibilityHidden(true)
-        }
+        )
+        .ignoresSafeArea()
         .preferredColorScheme(.dark)
+        .focusedSceneValue(\.duoShellWindowActions, actions)
         .onAppear {
+            if scenePhase == .active {
+                DuoShellIosHostRuntime.activeSceneRuntime = runtime
+            }
             runtime.gamepadBridge.setEnabled(isGamepadActive)
             runtime.gamepadBridge.startObservingControllers()
+            runtime.keyboardMonitor.start()
+        }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active {
+                DuoShellIosHostRuntime.activeSceneRuntime = runtime
+            }
         }
         .onChange(of: isGamepadActive) { active in
             runtime.gamepadBridge.setEnabled(active)
@@ -169,6 +293,7 @@ private struct DuoShellWindowRootView: View {
         .sheet(isPresented: $runtime.showSettings) {
             IosSettingsSheet(
                 settingsRepo: runtime.services.settingsRepo,
+                settingsStore: runtime.services.settingsStore,
                 onDismiss: { runtime.showSettings = false }
             )
         }
@@ -180,6 +305,9 @@ struct DuoShellApp: App {
     var body: some Scene {
         WindowGroup {
             DuoShellWindowRootView()
+        }
+        .commands {
+            DuoShellWindowCommands()
         }
     }
 }

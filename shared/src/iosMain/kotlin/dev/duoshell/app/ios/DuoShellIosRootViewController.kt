@@ -40,7 +40,20 @@ import dev.duoshell.terminal.TerminalPaletteSpec
 import dev.duoshell.terminal.defaultMonospaceTypeface
 import platform.UIKit.UIViewController
 
-private val IosSurfaceBg = Color(0xFF0B0E14)
+internal val IosSurfaceBg = Color(0xFF0B0E14)
+
+/**
+ * Swift-callable controller synchronizing physical hardware-keyboard presence (`GCKeyboard`) with
+ * the Compose on-screen DuoIME deck's auto-collapse state while preserving 1-tap manual override.
+ */
+class IosDeckVisibilityController {
+    private val _hardwareKeyboardAutoHide = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val hardwareKeyboardAutoHide: kotlinx.coroutines.flow.StateFlow<Boolean> = _hardwareKeyboardAutoHide
+
+    fun setHardwareKeyboardAutoHide(autoHideActive: Boolean) {
+        _hardwareKeyboardAutoHide.value = autoHideActive
+    }
+}
 
 /**
  * Primary Swift-callable `UIViewController` entrypoint exported by `DuoShellShared.framework`.
@@ -55,11 +68,15 @@ fun DuoShellIosRootViewController(
     settingsStore: SettingsKeyValueStore = NSUserDefaultsSettingsStore(),
     sessionController: IosDuoShellSessionController? = null,
     settingsRepo: AppSettingsRepository? = null,
+    deckVisibilityController: IosDeckVisibilityController? = null,
     onOpenHostManager: (() -> Unit)? = null,
     onOpenSettings: (() -> Unit)? = null
 ): UIViewController = ComposeUIViewController {
     val resolvedSettingsRepo = remember(settingsRepo, settingsStore) {
         settingsRepo ?: AppSettingsRepository(store = settingsStore, isEinkDevice = false)
+    }
+    val resolvedDeckVisibility = remember(deckVisibilityController) {
+        deckVisibilityController ?: IosDeckVisibilityController()
     }
     val ownsController = sessionController == null
     val resolvedController = remember(sessionController, transportFactory, credentialStore, settingsStore) {
@@ -80,6 +97,7 @@ fun DuoShellIosRootViewController(
         sessionController = resolvedController,
         settingsRepo = resolvedSettingsRepo,
         feedbackBridge = feedbackBridge,
+        deckVisibilityController = resolvedDeckVisibility,
         onOpenHostManager = onOpenHostManager,
         onOpenSettings = onOpenSettings
     )
@@ -89,11 +107,13 @@ fun DuoShellIosRootViewController(
  * Unified iOS Compose root consuming the exact same layout shells and [DeckProportionConstraints]
  * as Android.
  */
+@Suppress("LongMethod", "LongParameterList", "CyclomaticComplexMethod")
 @Composable
 fun DuoShellIosRootComposable(
     sessionController: IosDuoShellSessionController,
     settingsRepo: AppSettingsRepository,
     feedbackBridge: IosHostFeedbackBridge = DefaultIosHostFeedbackBridge(),
+    deckVisibilityController: IosDeckVisibilityController = remember { IosDeckVisibilityController() },
     onOpenHostManager: (() -> Unit)? = null,
     onOpenSettings: (() -> Unit)? = null
 ) {
@@ -101,12 +121,35 @@ fun DuoShellIosRootComposable(
     val connectionState by sessionController.connectionState.collectAsState()
     val statusMessage by sessionController.statusMessage.collectAsState()
     val profiles by sessionController.profiles.collectAsState()
+    val tabs by sessionController.tabs.collectAsState()
+    val activeEmulator by sessionController.activeEmulator.collectAsState()
+    val hwKeyboardAutoHide by deckVisibilityController.hardwareKeyboardAutoHide.collectAsState()
 
     var preferOverlay by remember { mutableStateOf(false) }
     var overlayKeyboardVisible by remember { mutableStateOf(true) }
     var landscapeKeyboardVisible by remember { mutableStateOf(true) }
+    var savedPreAutoHideState by remember { mutableStateOf<Triple<Boolean, Boolean, Boolean>?>(null) }
     var activeViewportMode by remember { mutableStateOf(DuoShellViewportMode.PORTRAIT_SINGLE_SCREEN) }
     var terminalCursorAnchor by remember { mutableStateOf<TerminalCursorAnchor?>(null) }
+
+    LaunchedEffect(hwKeyboardAutoHide) {
+        if (hwKeyboardAutoHide) {
+            if (savedPreAutoHideState == null) {
+                savedPreAutoHideState = Triple(preferOverlay, overlayKeyboardVisible, landscapeKeyboardVisible)
+            }
+            preferOverlay = true
+            overlayKeyboardVisible = false
+            landscapeKeyboardVisible = false
+        } else {
+            val prev = savedPreAutoHideState
+            if (prev != null) {
+                preferOverlay = prev.first
+                overlayKeyboardVisible = prev.second
+                landscapeKeyboardVisible = prev.third
+                savedPreAutoHideState = null
+            }
+        }
+    }
 
     val duoImeState = rememberDuoImeState(
         hostCallbacks = createIosKeyboardHostCallbacks(feedbackBridge) {
@@ -120,6 +163,9 @@ fun DuoShellIosRootComposable(
             }
         }
     )
+    LaunchedEffect(activeEmulator) {
+        terminalCursorAnchor = null
+    }
     LaunchedEffect(duoImeState, settings.imeQuickInputs) {
         duoImeState.controller.updateEditorContext(
             DuoShellTerminalExtensionSpec.buildEditorContext(quickInputs = settings.imeQuickInputs)
@@ -146,13 +192,15 @@ fun DuoShellIosRootComposable(
                 screenHeightDp = heightDp,
                 lowerContentHeightDp = DeckProportionConstraints.MIN_INTEGRATED_DUOIME_HEIGHT_DP,
                 effectiveBottomPaddingDp = 0f,
-                effectiveBottomDockHeightDp = IOS_TOP_STATUS_BAR_HEIGHT_DP
+                effectiveBottomDockHeightDp = IOS_TOP_STATUS_BAR_HEIGHT_DP + IOS_TAB_STRIP_HEIGHT_DP
             )
 
             val renderTerminal: @Composable (Modifier, Float, ((Int) -> Unit)?) -> Unit =
                 { terminalMod, panPx, onTerminalHeightPx ->
                     IosTerminalColumn(
                         sessionController = sessionController,
+                        activeEmulator = activeEmulator,
+                        tabs = tabs,
                         connectionState = connectionState,
                         statusMessage = statusMessage,
                         profiles = profiles,
@@ -165,7 +213,9 @@ fun DuoShellIosRootComposable(
                             if (preferOverlay) overlayKeyboardVisible = true
                         },
                         onTapTerminal = {
-                            if (preferOverlay && !overlayKeyboardVisible) overlayKeyboardVisible = true
+                            if (preferOverlay && !overlayKeyboardVisible && !hwKeyboardAutoHide) {
+                                overlayKeyboardVisible = true
+                            }
                         },
                         onFontSizeChange = { nextSp -> setIosTerminalFontSizeSp(settingsRepo, nextSp) },
                         onCursorAnchorChanged = { anchor -> terminalCursorAnchor = anchor },
@@ -186,7 +236,10 @@ fun DuoShellIosRootComposable(
                 )
                 DuoShellViewportMode.SINGLE_SCREEN_OVERLAY -> IosOverlayDeckView(
                     overlayKeyboardVisible = overlayKeyboardVisible,
-                    onToggleOverlayKeyboard = { overlayKeyboardVisible = !overlayKeyboardVisible },
+                    onToggleOverlayKeyboard = {
+                        if (hwKeyboardAutoHide) savedPreAutoHideState = null
+                        overlayKeyboardVisible = !overlayKeyboardVisible
+                    },
                     cursorAnchor = terminalCursorAnchor,
                     portraitImeHeightDp = portraitImeHeightDp,
                     duoImeState = duoImeState,
@@ -197,7 +250,10 @@ fun DuoShellIosRootComposable(
                 DuoShellViewportMode.LANDSCAPE_SPLIT_DECK -> IosLandscapeSplitDeckView(
                     heightDp = heightDp,
                     landscapeKeyboardVisible = landscapeKeyboardVisible,
-                    onToggleLandscapeKeyboard = { landscapeKeyboardVisible = !landscapeKeyboardVisible },
+                    onToggleLandscapeKeyboard = {
+                        if (hwKeyboardAutoHide) savedPreAutoHideState = null
+                        landscapeKeyboardVisible = !landscapeKeyboardVisible
+                    },
                     duoImeState = duoImeState,
                     terminalSink = terminalSink,
                     chromePolicy = chromePolicy,
