@@ -90,8 +90,10 @@ final class IosSessionGamepadSink: GamepadActionSink {
 }
 
 private final class WeakGamepadBridgeBox {
+    let ownerId: ObjectIdentifier
     weak var bridge: GamepadControllerBridge?
     init(_ bridge: GamepadControllerBridge) {
+        self.ownerId = ObjectIdentifier(bridge)
         self.bridge = bridge
     }
 }
@@ -390,8 +392,9 @@ final class GamepadControllerBridge {
 
     private func clearHandlersIfOwned(controller: GCController) {
         let controllerId = ObjectIdentifier(controller)
+        let selfId = ObjectIdentifier(self)
         Self.ownershipLock.lock()
-        let isOwner = Self.ownerByControllerId[controllerId]?.bridge === self
+        let isOwner = Self.ownerByControllerId[controllerId]?.ownerId == selfId
         if isOwner {
             Self.ownerByControllerId.removeValue(forKey: controllerId)
         }
@@ -428,8 +431,9 @@ final class GamepadControllerBridge {
     }
 
     private func pruneDeadOwnershipEntries() {
+        let selfId = ObjectIdentifier(self)
         Self.ownershipLock.lock()
-        Self.ownerByControllerId = Self.ownerByControllerId.filter { $0.value.bridge != nil && $0.value.bridge !== self }
+        Self.ownerByControllerId = Self.ownerByControllerId.filter { $0.value.bridge != nil && $0.value.ownerId != selfId }
         Self.ownershipLock.unlock()
     }
 

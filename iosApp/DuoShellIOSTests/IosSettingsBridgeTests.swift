@@ -31,7 +31,7 @@ private final class RecordingTransportFactory: IosSshTransportFactory {
 
 final class IosSettingsBridgeTests: XCTestCase {
     func testPaletteCatalogFontClampingQuickInputsAndLiveFeedbackToggles() {
-        let store = InMemorySettingsKeyValueStore()
+        let store = InMemorySettingsKeyValueStore(initialValues: [:])
         let repo = IosSettingsBridgeKt.createIosAppSettingsRepository(store: store)
         let bounds = IosSettingsBridgeKt.iosSettingsBounds()
 
@@ -90,13 +90,13 @@ final class IosSettingsBridgeTests: XCTestCase {
         let controller = IosDuoShellSessionController(
             transportFactory: factory,
             credentialStore: InMemoryIosCredentialStoreBridge(),
-            profileStore: InMemorySettingsKeyValueStore()
+            profileStore: InMemorySettingsKeyValueStore(initialValues: [:])
         )
         defer { controller.dispose() }
 
         // Local primary scrollback
         for idx in 1...60 {
-            controller.emulator.processText("line-\(idx)\r\n")
+            controller.emulator.processText(text: "line-\(idx)\r\n")
         }
         XCTAssertEqual(controller.emulator.scrollOffset, 0)
 
@@ -119,7 +119,7 @@ final class IosSettingsBridgeTests: XCTestCase {
             vaultKeyPath: nil
         )
         controller.connect(profile: profile)
-        controller.emulator.processText("\u{1B}[?1000h\u{1B}[?1006h")
+        controller.emulator.processText(text: "\u{1B}[?1000h\u{1B}[?1006h")
         XCTAssertTrue(IosSshBridgesKt.isRemoteWheelActive(controller: controller))
 
         IosSshBridgesKt.scrollTerminalLines(controller: controller, deltaLines: 2)
@@ -130,8 +130,10 @@ final class IosSettingsBridgeTests: XCTestCase {
 
         // Kitty keyboard disambiguation (ESC[>1u) + DECCKM (ESC[?1h) via live IosSessionGamepadSink
         factory.handle.sentPayloads.removeAll()
-        controller.emulator.processText("\u{1B}[?1h\u{1B}[>1u")
-        let settingsRepo = IosSettingsBridgeKt.createIosAppSettingsRepository(store: InMemorySettingsKeyValueStore())
+        controller.emulator.processText(text: "\u{1B}[?1h\u{1B}[>1u")
+        let settingsRepo = IosSettingsBridgeKt.createIosAppSettingsRepository(
+            store: InMemorySettingsKeyValueStore(initialValues: [:])
+        )
         let sink = IosSessionGamepadSink(sessionController: controller, settingsRepo: settingsRepo, onQuickMenu: {})
         let bridge = GamepadControllerBridge(sink: sink)
         bridge.handleButton(.buttonB, pressed: true)
