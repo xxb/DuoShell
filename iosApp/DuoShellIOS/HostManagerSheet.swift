@@ -6,6 +6,12 @@ import DuoShellShared
 import SwiftUI
 import UIKit
 
+private struct HostEditorContext: Identifiable {
+    let id = UUID()
+    let profile: HostProfile?
+    let secret: HostSecret?
+}
+
 /// Native SwiftUI Host Manager sheet for adding, editing, deleting, connecting, and managing
 /// Keychain secrets, CryptoKit Ed25519 keys, and TOFU host key fingerprints.
 struct HostManagerSheet: View {
@@ -17,9 +23,7 @@ struct HostManagerSheet: View {
     @State private var profiles: [HostProfile] = []
     @State private var activeProfileId: String?
     @State private var connectionState: IosSshConnectionState = .disconnected
-    @State private var editingProfile: HostProfile?
-    @State private var editingSecret: HostSecret?
-    @State private var showingEditor = false
+    @State private var editorContext: HostEditorContext?
     @State private var showingImporter = false
     @State private var trustedHosts: [String: String] = [:]
     @State private var subscription: (any IosBridgeSubscription)?
@@ -82,9 +86,7 @@ struct HostManagerSheet: View {
                     .accessibilityLabel("Import SSH Config")
 
                     Button {
-                        editingProfile = nil
-                        editingSecret = nil
-                        showingEditor = true
+                        editorContext = HostEditorContext(profile: nil, secret: nil)
                     } label: {
                         Image(systemName: "plus")
                     }
@@ -115,10 +117,10 @@ struct HostManagerSheet: View {
                     onImported: { reloadProfiles() }
                 )
             }
-            .sheet(isPresented: $showingEditor, onDismiss: reloadProfiles) {
+            .sheet(item: $editorContext, onDismiss: reloadProfiles) { context in
                 HostEditorSheet(
-                    existingProfile: editingProfile,
-                    existingSecret: editingSecret,
+                    existingProfile: context.profile,
+                    existingSecret: context.secret,
                     onSave: { profile, secret in
                         let status = credentialStore.saveSecretWithStatus(profileId: profile.id, secret: secret)
                         guard status == errSecSuccess else {
@@ -171,9 +173,10 @@ struct HostManagerSheet: View {
         }
         .contentShape(Rectangle())
         .onTapGesture {
-            editingProfile = profile
-            editingSecret = credentialStore.loadSecret(profileId: profile.id)
-            showingEditor = true
+            editorContext = HostEditorContext(
+                profile: profile,
+                secret: credentialStore.loadSecret(profileId: profile.id)
+            )
         }
     }
 
@@ -224,6 +227,7 @@ private struct HostEditorSheet: View {
     @State private var username: String = ""
     @State private var usePrivateKey: Bool = false
     @State private var password: String = ""
+    @State private var showPassword: Bool = false
     @State private var privateKeyPem: String = ""
     @State private var generatedPublicKey: String = ""
     @State private var copiedNotice: Bool = false
@@ -288,7 +292,23 @@ private struct HostEditorSheet: View {
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                     } else {
-                        SecureField("Password", text: $password)
+                        HStack(spacing: 8) {
+                            if showPassword {
+                                TextField("Password", text: $password)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                            } else {
+                                SecureField("Password", text: $password)
+                            }
+                            Button {
+                                showPassword.toggle()
+                            } label: {
+                                Image(systemName: showPassword ? "eye.slash" : "eye")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(showPassword ? "Hide password" : "Show password")
+                        }
                     }
                 }
 
