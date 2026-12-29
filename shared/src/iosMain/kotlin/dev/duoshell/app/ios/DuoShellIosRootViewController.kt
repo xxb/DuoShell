@@ -30,6 +30,7 @@ import dev.duoime.ui.theme.DuoThemePreset
 import dev.duoshell.app.ime.duo.DuoShellTerminalExtensionSpec
 import dev.duoshell.app.ime.duo.DuoShellTerminalInputSink
 import dev.duoshell.app.ime.duo.rememberIosDuoImeState
+import dev.duoshell.app.platform.NSUserDefaultsSettingsStore
 import dev.duoshell.app.platform.SettingsKeyValueStore
 import dev.duoshell.app.settings.AppSettingsRepository
 import dev.duoshell.app.settings.DeckProportionConstraints
