@@ -33,41 +33,41 @@ private final class MockGamepadActionSink: GamepadActionSink {
 final class GamepadControllerBridgeTests: XCTestCase {
     func testDirectButtonsDecckmArrowsL1ChordsAndQuickMenu() {
         let sink = MockGamepadActionSink()
-        let bridge = GamepadControllerBridge(sink: sink, requireDangerConfirm: false)
+        let bridge = GamepadControllerBridge(sink: sink)
 
         // Normal cursor mode arrows
-        bridge.handleButton(.dpadUp, pressed: true, nowMs: 10)
-        bridge.handleButton(.dpadUp, pressed: false, nowMs: 20)
+        bridge.handleButton(.dpadUp, pressed: true)
+        bridge.handleButton(.dpadUp, pressed: false)
         XCTAssertEqual(sink.sentPayloads.last, Data("\u{1B}[A".utf8))
 
         // DECCKM application cursor mode arrows
         sink.isApplicationCursorKeys = true
-        bridge.handleButton(.dpadDown, pressed: true, nowMs: 30)
-        bridge.handleButton(.dpadDown, pressed: false, nowMs: 40)
+        bridge.handleButton(.dpadDown, pressed: true)
+        bridge.handleButton(.dpadDown, pressed: false)
         XCTAssertEqual(sink.sentPayloads.last, Data("\u{1B}OB".utf8))
 
         // Face buttons & R1 tmux prefix
-        bridge.handleButton(.buttonA, pressed: true, nowMs: 50)
+        bridge.handleButton(.buttonA, pressed: true)
         XCTAssertEqual(sink.sentPayloads.last, Data([0x0D]))
-        bridge.handleButton(.buttonR1, pressed: true, nowMs: 60)
+        bridge.handleButton(.buttonR1, pressed: true)
         XCTAssertEqual(sink.sentPayloads.last, Data([0x02]))
 
         // L1 chord layer -> Ctrl+C on B, Home on Left (DECCKM -> ESC O H)
-        bridge.handleButton(.buttonL1, pressed: true, nowMs: 70)
-        bridge.handleButton(.buttonB, pressed: true, nowMs: 80)
+        bridge.handleButton(.buttonL1, pressed: true)
+        bridge.handleButton(.buttonB, pressed: true)
         XCTAssertEqual(sink.sentPayloads.last, Data([0x03]))
-        bridge.handleButton(.dpadLeft, pressed: true, nowMs: 90)
+        bridge.handleButton(.dpadLeft, pressed: true)
         XCTAssertEqual(sink.sentPayloads.last, Data("\u{1B}OH".utf8))
-        bridge.handleButton(.buttonL1, pressed: false, nowMs: 100)
+        bridge.handleButton(.buttonL1, pressed: false)
 
         // Start button toggles quick menu
-        bridge.handleButton(.buttonStart, pressed: true, nowMs: 110)
+        bridge.handleButton(.buttonStart, pressed: true)
         XCTAssertEqual(sink.quickMenuCount, 1)
     }
 
     func testAnalogStickDeadzoneScrollRampRightStickZoomAndTriggers() {
         let sink = MockGamepadActionSink()
-        let bridge = GamepadControllerBridge(sink: sink, requireDangerConfirm: false)
+        let bridge = GamepadControllerBridge(sink: sink)
         defer { bridge.stopObservingControllers() }
 
         // Inside deadzone -> zero scroll
@@ -96,25 +96,31 @@ final class GamepadControllerBridgeTests: XCTestCase {
         XCTAssertTrue((sink.scrollDeltas.last ?? 0) > 0)
     }
 
-    func testModalPauseGatingDropsEventsAndResetsHeldModifiers() {
+    func testModalAndInactivePauseGatingDropsEventsAndResetsHeldState() {
         let sink = MockGamepadActionSink()
-        let bridge = GamepadControllerBridge(sink: sink, requireDangerConfirm: false)
+        let bridge = GamepadControllerBridge(sink: sink)
+        defer { bridge.stopObservingControllers() }
 
-        // Hold L1, then pause bridge for modal sheet presentation
-        bridge.handleButton(.buttonL1, pressed: true, nowMs: 10)
+        // Hold L1 + deflect stick, then pause bridge (modal presented or scene loses focus)
+        bridge.handleButton(.buttonL1, pressed: true)
+        bridge.handleAnalogSample(leftX: 0.0, leftY: 0.95, nowMs: 10)
+        let scrollCountBeforePause = sink.scrollDeltas.count
         bridge.setEnabled(false)
         XCTAssertFalse(bridge.isEnabled)
 
-        // Events while paused are ignored completely
-        bridge.handleButton(.buttonA, pressed: true, nowMs: 20)
-        bridge.handleAnalogSample(leftX: 0.0, leftY: 0.95, nowMs: 30)
+        // Events and ticks while paused are ignored completely
+        bridge.handleButton(.buttonA, pressed: true)
+        bridge.handleAnalogSample(leftX: 0.0, leftY: 0.95, nowMs: 20)
+        bridge.tick(dtSeconds: 0.10)
         bridge.tick(dtSeconds: 0.10)
         XCTAssertTrue(sink.sentPayloads.isEmpty)
-        XCTAssertTrue(sink.scrollDeltas.isEmpty)
+        XCTAssertEqual(sink.scrollDeltas.count, scrollCountBeforePause)
 
-        // Re-enabling starts with clean modifier state (A sends Enter 0x0D, NOT L1+A Ctrl+D 0x04)
+        // Re-enabling starts with clean modifier & stick state (no stuck scroll, A sends Enter 0x0D)
         bridge.setEnabled(true)
-        bridge.handleButton(.buttonA, pressed: true, nowMs: 40)
+        bridge.tick(dtSeconds: 0.10)
+        XCTAssertEqual(sink.scrollDeltas.count, scrollCountBeforePause)
+        bridge.handleButton(.buttonA, pressed: true)
         XCTAssertEqual(sink.sentPayloads, [Data([0x0D])])
     }
 }

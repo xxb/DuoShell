@@ -13,7 +13,6 @@ import dev.duoshell.app.settings.AppSettingsRepository
 import dev.duoshell.app.settings.MAX_TERMINAL_FONT_SIZE_SP
 import dev.duoshell.app.settings.MIN_TERMINAL_FONT_SIZE_SP
 import dev.duoshell.app.settings.TerminalColorScheme
-import dev.duoshell.app.settings.clampTerminalFontSizeSp
 import dev.duoshell.terminal.TerminalPaletteRegistry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -98,7 +97,9 @@ fun setIosTerminalColorScheme(repo: AppSettingsRepository, scheme: TerminalColor
 
 /** Updates and clamps `terminalFontSizeSp` in [repo] across all open iOS windows. */
 fun setIosTerminalFontSizeSp(repo: AppSettingsRepository, fontSizeSp: Float) {
-    repo.update { it.copy(terminalFontSizeSp = clampTerminalFontSizeSp(fontSizeSp)) }
+    if (!fontSizeSp.isFinite()) return
+    val clamped = fontSizeSp.coerceIn(MIN_TERMINAL_FONT_SIZE_SP, MAX_TERMINAL_FONT_SIZE_SP)
+    repo.update { it.copy(terminalFontSizeSp = clamped) }
 }
 
 /** Updates `hapticEnabled` in [repo] across all open iOS windows. */

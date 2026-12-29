@@ -64,7 +64,7 @@ final class DuoShellIosHostRuntime: ObservableObject {
             settingsRepo: services.settingsRepo,
             onQuickMenu: { quickMenuRef?() }
         )
-        self.gamepadBridge = GamepadControllerBridge(sink: sink, requireDangerConfirm: false)
+        self.gamepadBridge = GamepadControllerBridge(sink: sink)
         quickMenuRef = { [weak self] in
             self?.onQuickMenuHandler?()
         }
@@ -96,6 +96,10 @@ private struct DuoShellWindowRootView: View {
 
     private var isModalPresented: Bool {
         showHostManager || showSettings
+    }
+
+    private var isGamepadActive: Bool {
+        scenePhase == .active && !isModalPresented
     }
 
     var body: some View {
@@ -147,15 +151,10 @@ private struct DuoShellWindowRootView: View {
                 showHostManager.toggle()
             }
             runtime.gamepadBridge.startObservingControllers()
-            runtime.gamepadBridge.setEnabled(!isModalPresented)
+            runtime.gamepadBridge.setEnabled(isGamepadActive)
         }
-        .onChange(of: isModalPresented) { presented in
-            runtime.gamepadBridge.setEnabled(!presented)
-        }
-        .onChange(of: scenePhase) { phase in
-            if phase == .active {
-                runtime.gamepadBridge.rebindConnectedControllers()
-            }
+        .onChange(of: isGamepadActive) { active in
+            runtime.gamepadBridge.setEnabled(active)
         }
         .sheet(isPresented: $showHostManager) {
             HostManagerSheet(

@@ -11,9 +11,17 @@ protocol GamepadActionSink: AnyObject {
     var isApplicationCursorKeys: Bool { get }
     var isRemoteWheelActive: Bool { get }
     func sendBytes(_ data: Data)
+    func sendKotlinBytes(_ bytes: KotlinByteArray)
     func scrollLines(_ deltaLines: Int)
     func adjustFontSize(deltaSp: Float)
     func onToggleQuickMenu()
+}
+
+extension GamepadActionSink {
+    func sendKotlinBytes(_ bytes: KotlinByteArray) {
+        let data: Data = IosSshBridgesKt.byteArrayToNSData(bytes: bytes)
+        sendBytes(data)
+    }
 }
 
 /// Production `GamepadActionSink` forwarding actions directly into `IosDuoShellSessionController`
@@ -46,6 +54,11 @@ final class IosSessionGamepadSink: GamepadActionSink {
         IosSshBridgesKt.sendInputData(controller: sessionController, data: data)
     }
 
+    func sendKotlinBytes(_ bytes: KotlinByteArray) {
+        guard bytes.size > 0 else { return }
+        sessionController.sendInputBytes(bytes: bytes)
+    }
+
     func scrollLines(_ deltaLines: Int) {
         IosSshBridgesKt.scrollTerminalLines(controller: sessionController, deltaLines: Int32(deltaLines))
     }
@@ -68,11 +81,14 @@ final class GamepadControllerBridge {
     private static let standardTriggerScrollLines = 4
     private static let tickIntervalSec: TimeInterval = 1.0 / 60.0
 
+    // Tracks which bridge instance currently owns callbacks on each singleton GCController so
+    // closing an inactive window never clears handlers already claimed by another active window.
+    private static let ownershipLock = NSLock()
+    private static var ownerByControllerId: [ObjectIdentifier: ObjectIdentifier] = [:]
+
     private let lock = NSLock()
     private let sink: any GamepadActionSink
-    private let requireDangerConfirm: Bool
     private let modifierState = GamepadModifierState()
-    private let dangerGuard = GamepadDangerActionGuard()
     private let leftStickState = GamepadLeftStickScrollState()
     private let rightStickState = GamepadRightStickZoomState()
 
@@ -81,9 +97,8 @@ final class GamepadControllerBridge {
     private var tickTimer: Timer?
     private var connectedObservers: [NSObjectProtocol] = []
 
-    init(sink: any GamepadActionSink, requireDangerConfirm: Bool = false) {
+    init(sink: any GamepadActionSink) {
         self.sink = sink
-        self.requireDangerConfirm = requireDangerConfirm
     }
 
     deinit {
@@ -105,7 +120,7 @@ final class GamepadControllerBridge {
             queue: .main
         ) { [weak self] notification in
             guard let controller = notification.object as? GCController else { return }
-            self?.attach(controller: controller)
+            self?.attachIfEnabled(controller: controller)
         }
         let disconnectObs = center.addObserver(
             forName: .GCControllerDidDisconnect,
@@ -113,14 +128,12 @@ final class GamepadControllerBridge {
             queue: .main
         ) { [weak self] notification in
             guard let controller = notification.object as? GCController else { return }
-            self?.detach(controller: controller)
+            self?.detachIfOwned(controller: controller)
         }
         withLock {
             connectedObservers = [connectObs, disconnectObs]
         }
-        for controller in GCController.controllers() {
-            attach(controller: controller)
-        }
+        rebindConnectedControllers()
     }
 
     func stopObservingControllers() {
@@ -134,12 +147,15 @@ final class GamepadControllerBridge {
         for obs in observers {
             NotificationCenter.default.removeObserver(obs)
         }
+        for controller in GCController.controllers() {
+            clearHandlersIfOwned(controller: controller)
+        }
         stopTickTimer()
     }
 
-    /// Pauses or resumes gamepad terminal injection (e.g. while `HostManagerSheet` or
-    /// `IosSettingsSheet` is presented). Pausing resets held modifiers & stick accumulators;
-    /// resuming re-binds connected `GCController` handlers to this window.
+    /// Pauses or resumes gamepad terminal injection (e.g. while a modal sheet is presented or
+    /// the scene loses active focus). Pausing resets held modifiers & stick accumulators and
+    /// stops the analog tick timer; resuming re-binds connected `GCController` handlers.
     func setEnabled(_ isEnabled: Bool) {
         let (didDisable, shouldRebind): (Bool, Bool) = withLock {
             if enabled == isEnabled { return (false, false) }
@@ -157,8 +173,7 @@ final class GamepadControllerBridge {
         }
     }
 
-    /// Re-attaches `GCController` callbacks to this window (e.g. when an iPadOS Stage Manager /
-    /// Split View scene becomes `.active` and reclaims the shared singleton `GCController`).
+    /// Re-attaches `GCController` callbacks to this window when active and enabled.
     func rebindConnectedControllers() {
         let shouldAttach: Bool = withLock { enabled && observingSystemControllers }
         guard shouldAttach else { return }
@@ -172,7 +187,7 @@ final class GamepadControllerBridge {
     }
 
     /// Deterministic button entrypoint shared by `GCController` callbacks and unit tests.
-    func handleButton(_ button: GamepadButton, pressed: Bool, repeatCount: Int32 = 0, nowMs: Int64 = Self.monotonicNowMs()) {
+    func handleButton(_ button: GamepadButton, pressed: Bool, repeatCount: Int32 = 0) {
         let action: GamepadTerminalAction? = withLock {
             guard enabled else { return nil }
             return GamepadTerminalMapperKt.mapGamepadButton(
@@ -183,7 +198,7 @@ final class GamepadControllerBridge {
             )
         }
         guard let action else { return }
-        dispatch(action: action, nowMs: nowMs)
+        dispatch(action: action)
     }
 
     /// Deterministic analog thumbstick & trigger entrypoint.
@@ -271,23 +286,12 @@ final class GamepadControllerBridge {
         }
     }
 
-    private func dispatch(action: GamepadTerminalAction, nowMs: Int64) {
-        if requireDangerConfirm,
-           let guarded = GamepadTerminalMapperKt.resolveGuardedGamepadAction(action: action) {
-            let decision: GuardedGamepadDecision = withLock {
-                dangerGuard.evaluate(action: guarded, nowMs: nowMs)
-            }
-            if !GamepadTerminalMapperKt.isGuardedGamepadDecisionAllowed(decision: decision) {
-                return
-            }
-        }
-
+    private func dispatch(action: GamepadTerminalAction) {
         if let encoded = GamepadTerminalMapperKt.encodeGamepadActionBytes(
             action: action,
             applicationCursorKeys: sink.isApplicationCursorKeys
         ) {
-            let data: Data = IosSshBridgesKt.byteArrayToNSData(bytes: encoded)
-            sink.sendBytes(data)
+            sink.sendKotlinBytes(encoded)
             return
         }
 
@@ -309,7 +313,18 @@ final class GamepadControllerBridge {
         sink.scrollLines(step.scrollUp ? count : -count)
     }
 
+    private func attachIfEnabled(controller: GCController) {
+        guard withLock({ enabled && observingSystemControllers }) else { return }
+        attach(controller: controller)
+    }
+
     private func attach(controller: GCController) {
+        let controllerId = ObjectIdentifier(controller)
+        let selfId = ObjectIdentifier(self)
+        Self.ownershipLock.lock()
+        Self.ownerByControllerId[controllerId] = selfId
+        Self.ownershipLock.unlock()
+
         if let ext = controller.extendedGamepad {
             wireDpad(ext.dpad)
             wireButton(ext.buttonA, mapped: .buttonA)
@@ -345,7 +360,23 @@ final class GamepadControllerBridge {
         }
     }
 
-    private func detach(controller: GCController) {
+    private func detachIfOwned(controller: GCController) {
+        clearHandlersIfOwned(controller: controller)
+        withLock { resetStateLocked() }
+        stopTickTimer()
+    }
+
+    private func clearHandlersIfOwned(controller: GCController) {
+        let controllerId = ObjectIdentifier(controller)
+        let selfId = ObjectIdentifier(self)
+        Self.ownershipLock.lock()
+        let isOwner = Self.ownerByControllerId[controllerId] == selfId
+        if isOwner {
+            Self.ownerByControllerId.removeValue(forKey: controllerId)
+        }
+        Self.ownershipLock.unlock()
+        guard isOwner else { return }
+
         if let ext = controller.extendedGamepad {
             ext.dpad.up.pressedChangedHandler = nil
             ext.dpad.down.pressedChangedHandler = nil
@@ -373,8 +404,6 @@ final class GamepadControllerBridge {
             micro.buttonX.pressedChangedHandler = nil
             micro.buttonMenu.pressedChangedHandler = nil
         }
-        withLock { resetStateLocked() }
-        stopTickTimer()
     }
 
     private func wireDpad(_ dpad: GCControllerDirectionPad) {
@@ -391,7 +420,12 @@ final class GamepadControllerBridge {
     }
 
     private func ensureTickTimerRunning() {
-        DispatchQueue.main.async { [weak self] in
+        let shouldSchedule: Bool = withLock {
+            enabled && tickTimer == nil && (leftStickState.hasActiveMotion || rightStickState.hasActiveMotion)
+        }
+        guard shouldSchedule else { return }
+
+        let installTimer: () -> Void = { [weak self] in
             guard let self else { return }
             let needsTimer = self.withLock {
                 self.enabled && self.tickTimer == nil && (self.leftStickState.hasActiveMotion || self.rightStickState.hasActiveMotion)
@@ -413,6 +447,12 @@ final class GamepadControllerBridge {
                 timer.invalidate()
             }
         }
+
+        if Thread.isMainThread {
+            installTimer()
+        } else {
+            DispatchQueue.main.async(execute: installTimer)
+        }
     }
 
     private func stopTickTimer() {
@@ -431,7 +471,6 @@ final class GamepadControllerBridge {
 
     private func resetStateLocked() {
         modifierState.reset()
-        dangerGuard.reset()
         leftStickState.reset()
         rightStickState.reset()
     }
