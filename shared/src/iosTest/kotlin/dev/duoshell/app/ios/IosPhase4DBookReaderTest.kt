@@ -111,7 +111,7 @@ class IosPhase4DBookReaderTest {
         val host = IosBookReaderHostState(
             sessionController = controller,
             settingsRepo = settingsRepo,
-            scope = backgroundScope,
+            scope = this,
             mainDispatcher = dispatcher,
             workerDispatcher = dispatcher
         )
