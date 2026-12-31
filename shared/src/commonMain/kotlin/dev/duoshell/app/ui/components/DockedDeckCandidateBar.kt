@@ -18,47 +18,52 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.duoime.engine.lite.CandidateRowLayout
 import dev.duoime.engine.lite.LiteEngineSnapshot
 import dev.duoime.engine.lite.LiteSchemaMode
 import dev.duoshell.app.ui.DeckCandidateActions
-import dev.duoshell.app.ui.DeckKeyGridBindings
 import dev.duoshell.app.ui.i18n.LocalAppStrings
 import dev.duoshell.app.ui.theme.LocalCyberMonoFont
 import dev.duoshell.app.ui.theme.LocalDeckVisualTheme
 import dev.duoshell.app.ui.theme.LocalNeonGlassIntensity
+
+const val DOCKED_STRIP_OUTER_H_PAD_DP = 3f
+const val DOCKED_STRIP_INNER_H_PAD_DP = 5f
+const val DOCKED_STRIP_OUTER_V_PAD_DP = 2f
+const val DOCKED_STRIP_INNER_V_PAD_DP = 2f
 
 /**
  * Routes pre-edit / ASCII-bypass state cleanly to either the expanded header, the single-row
  * 5-slot candidate strip, or the ASCII bypass chip inside a fixed single-row container.
  */
 @Composable
-internal fun DockedCandidateStripSlot(
+fun DockedCandidateStripSlot(
     imeSnapshot: LiteEngineSnapshot,
     modifiers: ModifierIndicatorState,
     callbacks: DeckCandidateActions,
     modifier: Modifier = Modifier,
-    extraBottomHitPadDp: androidx.compose.ui.unit.Dp = 0.dp
+    extraBottomHitPadDp: Dp = 0.dp
 ) {
     if (!imeSnapshot.hasPreEdit && !modifiers.asciiBypassActive) return
     if (!imeSnapshot.hasPreEdit) {
@@ -92,76 +97,12 @@ internal fun DockedCandidateStripSlot(
     }
 }
 
-@Immutable
-internal data class DeckKeypadImeOverlayConfig(
-    val imeSnapshot: LiteEngineSnapshot,
-    val t9ModeActive: Boolean,
-    val rowHeightWeights: List<Float> = emptyList(),
-    val showExpandedGrid: Boolean = true
-)
-
-/**
- * Shared keypad overlay rendering either the one-shot 4-row candidate grid, the highlighted
- * full-height T9 vertical Pinyin selector during composing, or the idle WeChat-style scrollable
- * symbol rail above the bottom-left symbol key.
- */
-@Composable
-internal fun BoxScope.DeckKeypadImeOverlay(
-    config: DeckKeypadImeOverlayConfig,
-    callbacks: DeckCandidateActions,
-    gridBindings: DeckKeyGridBindings
-) {
-    val snap = config.imeSnapshot
-    if (config.showExpandedGrid && snap.hasPreEdit && snap.isExpandedWindow) {
-        CandidateExpandedFourRowGrid(
-            imeSnapshot = snap,
-            callbacks = callbacks,
-            modifier = Modifier.matchParentSize()
-        )
-        return
-    }
-    if (!config.t9ModeActive) return
-    val hasSyllables = snap.hasPreEdit &&
-        (snap.lockedT9Syllables.isNotEmpty() || snap.t9SyllableOptions.isNotEmpty())
-    BoxWithConstraints(modifier = Modifier.matchParentSize()) {
-        val slot = resolveT9LeftColumnSlotDp(
-            totalWidthDp = maxWidth.value,
-            totalHeightDp = maxHeight.value,
-            rowHeightWeights = config.rowHeightWeights,
-            coverRowCount = if (hasSyllables) 4 else 3
-        )
-        if (slot.widthDp <= 0f || slot.heightDp <= 0f) return@BoxWithConstraints
-        val slotModifier = Modifier
-            .offset(x = slot.leftDp.dp, y = slot.topDp.dp)
-            .width(slot.widthDp.dp)
-            .height(slot.heightDp.dp)
-        if (hasSyllables) {
-            T9SyllableVerticalColumn(
-                imeSnapshot = snap,
-                onSelectSyllable = callbacks.onSelectSyllableFilter,
-                onUnlockSyllablesFrom = callbacks.onUnlockSyllablesFrom,
-                modifier = slotModifier
-            )
-        } else {
-            T9LeftSymbolScrollColumn(
-                bindings = gridBindings,
-                modifier = slotModifier
-            )
-        }
-    }
-}
-
-internal const val DOCKED_STRIP_OUTER_H_PAD_DP = 3f
-internal const val DOCKED_STRIP_INNER_H_PAD_DP = 5f
-internal const val DOCKED_STRIP_OUTER_V_PAD_DP = 2f
-internal const val DOCKED_STRIP_INNER_V_PAD_DP = 2f
-
 /**
  * Splits available vertical height around the visual docked candidate chips into top and bottom
  * invisible hit-padding bands so card margins, inter-row slack, and any extra downward overhang
  * become clickable without shifting the visual chips.
  */
-internal fun resolveDockedCandidateVerticalHitPadsDp(
+fun resolveDockedCandidateVerticalHitPadsDp(
     availableHeightDp: Float,
     visualRowHeightDp: Float,
     baseBottomInsetDp: Float = DOCKED_STRIP_OUTER_V_PAD_DP + DOCKED_STRIP_INNER_V_PAD_DP,
@@ -182,12 +123,12 @@ internal fun resolveDockedCandidateVerticalHitPadsDp(
  * so directional arrow keys below it remain 100% uncovered and clickable.
  */
 @Composable
-internal fun DockedCandidateSingleRowStrip(
+fun DockedCandidateSingleRowStrip(
     imeSnapshot: LiteEngineSnapshot,
     modifiers: ModifierIndicatorState,
     callbacks: DeckCandidateActions,
     modifier: Modifier = Modifier,
-    extraBottomHitPadDp: androidx.compose.ui.unit.Dp = 0.dp
+    extraBottomHitPadDp: Dp = 0.dp
 ) {
     val asciiBypassActive = modifiers.asciiBypassActive
     val chineseBadge = modifiers.chineseBadge
@@ -299,7 +240,7 @@ internal fun DockedCandidateSingleRowStrip(
 private fun BoxScope.DockedSingleRowCardBackdrop(
     themeStyle: CandidateBarThemeStyle,
     palette: CandidateBarCardPalette,
-    extraBottomPadDp: androidx.compose.ui.unit.Dp
+    extraBottomPadDp: Dp
 ) {
     Box(
         modifier = Modifier
@@ -331,11 +272,11 @@ private fun BoxScope.DockedSingleRowCardBackdrop(
 @Composable
 private fun DockedSingleRowPinyinHeader(
     formattedPreEdit: String,
-    preEditColor: androidx.compose.ui.graphics.Color,
+    preEditColor: Color,
     compactHeight: Boolean,
-    pinyinStripHeightDp: androidx.compose.ui.unit.Dp,
-    edgeHPadDp: androidx.compose.ui.unit.Dp,
-    edgeVPadDp: androidx.compose.ui.unit.Dp,
+    pinyinStripHeightDp: Dp,
+    edgeHPadDp: Dp,
+    edgeVPadDp: Dp,
     onToggleExpanded: () -> Unit
 ) {
     val preEditScroll = rememberScrollState()
@@ -367,19 +308,19 @@ private fun DockedSingleRowPinyinHeader(
 
 @Immutable
 private data class SingleRowCandidateAreaSpec(
-    val stripRowHeightDp: androidx.compose.ui.unit.Dp,
+    val stripRowHeightDp: Dp,
     val typoScale: Float,
     val showNumberBadges: Boolean,
-    val startEdgeHitPadDp: androidx.compose.ui.unit.Dp,
-    val endEdgeHitPadDp: androidx.compose.ui.unit.Dp,
-    val extraBottomOverhangDp: androidx.compose.ui.unit.Dp
+    val startEdgeHitPadDp: Dp,
+    val endEdgeHitPadDp: Dp,
+    val extraBottomOverhangDp: Dp
 )
 
 @Composable
 private fun RowScope.DockedSingleRowCandidateArea(
     imeSnapshot: LiteEngineSnapshot,
     themeStyle: CandidateBarThemeStyle,
-    swipePaging: androidx.compose.runtime.State<SwipePagingSnapshot>,
+    swipePaging: State<SwipePagingSnapshot>,
     areaSpec: SingleRowCandidateAreaSpec,
     callbacks: DeckCandidateActions
 ) {
@@ -446,10 +387,10 @@ private fun RowScope.DockedSingleRowCandidateArea(
 @Composable
 private fun SingleRowStripActions(
     compactWidth: Boolean,
-    pillHeightDp: androidx.compose.ui.unit.Dp,
-    startHitPadDp: androidx.compose.ui.unit.Dp,
-    endHitPadDp: androidx.compose.ui.unit.Dp,
-    extraBottomOverhangDp: androidx.compose.ui.unit.Dp,
+    pillHeightDp: Dp,
+    startHitPadDp: Dp,
+    endHitPadDp: Dp,
+    extraBottomOverhangDp: Dp,
     themeStyle: CandidateBarThemeStyle,
     callbacks: DeckCandidateActions
 ) {
@@ -486,212 +427,5 @@ private fun SingleRowStripActions(
                 onClick = callbacks.onToggleExpanded
             )
         }
-    }
-}
-
-/**
- * Compact header bar shown in place of [DockedCandidateSingleRowStrip] while the temporary 4-row
- * candidate grid covers the keypad area, exposing page controls, scheme/variant, backspace, collapse, and clear.
- */
-@Composable
-internal fun DockedCandidateExpandedHeader(
-    imeSnapshot: LiteEngineSnapshot,
-    modifiers: ModifierIndicatorState,
-    callbacks: DeckCandidateActions,
-    modifier: Modifier = Modifier
-) {
-    val strings = LocalAppStrings.current
-    val themeStyle = CandidateBarThemeStyle(
-        visualTheme = LocalDeckVisualTheme.current,
-        intensity = LocalNeonGlassIntensity.current
-    )
-    val palette = resolveCandidateBarCardPalette(themeStyle = themeStyle, isDragging = false)
-    val touchSwallow = remember { MutableInteractionSource() }
-    val pageLabel = "${imeSnapshot.candidatePage + 1}/${imeSnapshot.totalPages.coerceAtLeast(1)}"
-    val schemeLabel = strings.localizeChineseBadge(modifiers.chineseBadge)
-    val variantLabel = strings.variantChipLabel(imeSnapshot.variant)
-    val collapseDesc = strings.deck.candidateCollapseContentDesc
-    val backspaceDesc = strings.deck.candidateBackspaceContentDesc
-
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 3.dp, vertical = 2.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .liquidGlassPanel(
-                visualTheme = themeStyle.visualTheme,
-                intensity = themeStyle.intensity,
-                cornerRadius = 10.dp,
-                classicFill = palette.classicFill,
-                classicBorder = palette.classicBorder,
-                glassFill = palette.glassFill,
-                topLeftRim = palette.topLeftRim,
-                bottomRightRim = palette.bottomRightRim,
-                topSheenAlpha = 0.14f,
-                ambientAuroraOverlay = themeStyle.isGlass,
-                strokeWidthDp = 1.1.dp
-            )
-            .clickable(interactionSource = touchSwallow, indication = null, onClick = {})
-            .padding(horizontal = 6.dp, vertical = 2.dp)
-    ) {
-        val compactWidth = maxWidth < 460.dp
-        val pillHeightDp = (maxHeight - 4.dp).coerceIn(24.dp, 34.dp)
-        val expandedPreEditScroll = rememberScrollState()
-        LaunchedEffect(imeSnapshot.formattedPreEdit) {
-            expandedPreEditScroll.scrollTo(expandedPreEditScroll.maxValue)
-        }
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 4.dp)
-                    .horizontalScroll(expandedPreEditScroll)
-            ) {
-                Text(
-                    text = imeSnapshot.formattedPreEdit,
-                    color = palette.preEditColor,
-                    fontSize = if (compactWidth) 12.sp else 13.sp,
-                    lineHeight = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = LocalCyberMonoFont.current,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
-            ExpandedHeaderActionPills(
-                imeSnapshot = imeSnapshot,
-                modifiers = modifiers,
-                compactWidth = compactWidth,
-                pillHeightDp = pillHeightDp,
-                callbacks = callbacks
-            )
-        }
-    }
-}
-
-@Composable
-private fun ExpandedHeaderActionPills(
-    imeSnapshot: LiteEngineSnapshot,
-    modifiers: ModifierIndicatorState,
-    compactWidth: Boolean,
-    pillHeightDp: androidx.compose.ui.unit.Dp,
-    callbacks: DeckCandidateActions
-) {
-    val strings = LocalAppStrings.current
-    val themeStyle = CandidateBarThemeStyle(
-        visualTheme = LocalDeckVisualTheme.current,
-        intensity = LocalNeonGlassIntensity.current
-    )
-    val palette = resolveCandidateBarCardPalette(themeStyle = themeStyle, isDragging = false)
-    val pageLabel = "${imeSnapshot.candidatePage + 1}/${imeSnapshot.totalPages.coerceAtLeast(1)}"
-    val schemeLabel = strings.localizeChineseBadge(modifiers.chineseBadge)
-    val variantLabel = strings.variantChipLabel(imeSnapshot.variant)
-    val collapseDesc = strings.deck.candidateCollapseContentDesc
-    val backspaceDesc = strings.deck.candidateBackspaceContentDesc
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(if (compactWidth) 4.dp else 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = pageLabel,
-            color = palette.pageLabelColor,
-            fontSize = 11.sp,
-            lineHeight = 13.sp,
-            fontFamily = LocalCyberMonoFont.current,
-            modifier = Modifier.padding(horizontal = 2.dp)
-        )
-        if (!compactWidth) {
-            HeaderControlPill(
-                label = schemeLabel,
-                themeStyle = themeStyle,
-                pillHeightDp = pillHeightDp,
-                onClick = callbacks.onToggleScheme
-            )
-            HeaderControlPill(
-                label = variantLabel,
-                themeStyle = themeStyle,
-                pillHeightDp = pillHeightDp,
-                onClick = callbacks.onToggleVariant
-            )
-        }
-        Box(modifier = Modifier.semantics { contentDescription = backspaceDesc }) {
-            HeaderControlPill(
-                label = "⌫",
-                themeStyle = themeStyle,
-                pillStyle = HeaderControlPillStyle(
-                    minWidthDp = 38.dp,
-                    fontSizeSp = 14.sp,
-                    horizontalPaddingDp = 8.dp,
-                    onLongClick = callbacks.onClearPreEdit
-                ),
-                pillHeightDp = pillHeightDp,
-                onClick = callbacks.onBackspacePreEdit
-            )
-        }
-        Box(modifier = Modifier.semantics { contentDescription = collapseDesc }) {
-            HeaderControlPill(
-                label = "▴",
-                themeStyle = themeStyle,
-                pillStyle = HeaderControlPillStyle(
-                    highlighted = true,
-                    minWidthDp = if (compactWidth) 46.dp else 54.dp,
-                    fontSizeSp = 18.sp,
-                    horizontalPaddingDp = 12.dp
-                ),
-                pillHeightDp = pillHeightDp,
-                onClick = callbacks.onToggleExpanded
-            )
-        }
-    }
-}
-
-@Composable
-internal fun DockedAsciiBypassIndicatorChip(
-    chineseBadge: String,
-    compactHeight: Boolean,
-    onCancel: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val strings = LocalAppStrings.current
-    val visualTheme = LocalDeckVisualTheme.current
-    val intensity = LocalNeonGlassIntensity.current
-    val themeStyle = CandidateBarThemeStyle(visualTheme = visualTheme, intensity = intensity)
-    val palette = resolveCandidateBarCardPalette(themeStyle = themeStyle, isDragging = false)
-    val localizedBadge = strings.localizeChineseBadge(chineseBadge)
-    val label = if (localizedBadge.isNotBlank()) "ASCII · $localizedBadge ✕" else "ASCII ✕"
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .padding(top = 2.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .liquidGlassPanel(
-                visualTheme = themeStyle.visualTheme,
-                intensity = themeStyle.intensity,
-                cornerRadius = 10.dp,
-                classicFill = palette.classicFill,
-                classicBorder = palette.classicBorder,
-                glassFill = palette.glassFill,
-                topLeftRim = palette.topLeftRim,
-                bottomRightRim = palette.bottomRightRim,
-                topSheenAlpha = 0.14f,
-                ambientAuroraOverlay = themeStyle.isGlass,
-                strokeWidthDp = 1.dp
-            )
-            .clickable(onClick = onCancel)
-            .padding(horizontal = 10.dp, vertical = if (compactHeight) 3.dp else 4.dp)
-    ) {
-        Text(
-            text = label,
-            color = palette.preEditColor,
-            fontSize = if (compactHeight) 11.sp else 12.sp,
-            lineHeight = 14.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = LocalCyberMonoFont.current,
-            maxLines = 1
-        )
     }
 }

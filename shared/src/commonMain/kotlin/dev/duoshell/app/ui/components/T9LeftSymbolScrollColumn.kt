@@ -20,7 +20,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,14 +43,14 @@ import dev.duoshell.app.ui.theme.NeonGlassColors
 import dev.duoshell.app.ui.theme.ParchmentColors
 import dev.duoshell.app.ui.theme.isEink
 
-internal val T9_LEFT_RAIL_SYMBOLS: List<String> = listOf(
+val T9_LEFT_RAIL_SYMBOLS: List<String> = listOf(
     "，", "。", "？", "！", "、", "：", "；", "“",
     "”", "（", "）", "…", "—", "/", "-", "_",
     ".", "@", "~", ":", "=", "*", "#", "|"
 )
 
 @Immutable
-internal data class T9GridGeometrySpec(
+data class T9GridGeometrySpec(
     val columnCount: Int = 5,
     val rowCount: Int = 4,
     val gapDp: Float = 6.0f,
@@ -59,7 +58,7 @@ internal data class T9GridGeometrySpec(
 )
 
 @Immutable
-internal data class T9LeftColumnSlotDp(
+data class T9LeftColumnSlotDp(
     val leftDp: Float,
     val topDp: Float,
     val widthDp: Float,
@@ -70,20 +69,25 @@ internal data class T9LeftColumnSlotDp(
  * Computes the height fraction of rows 0..2 out of the 4-row T9 matrix so the left scrollable
  * symbol rail stays aligned cleanly above the bottom-left `符号` key (`row 3`).
  */
-internal fun resolveT9TopThreeRowsFraction(rowHeightWeights: List<Float>): Float {
-    if (rowHeightWeights.size < 4) return 0.75f
-    val fourRows = rowHeightWeights.take(4)
-    if (fourRows.any { !it.isFinite() || it <= 0f }) return 0.75f
-    val sumAll = fourRows.sum()
-    if (sumAll <= 0f) return 0.75f
-    return (fourRows[0] + fourRows[1] + fourRows[2]) / sumAll
+fun resolveT9TopThreeRowsFraction(rowHeightWeights: List<Float>): Float {
+    val fourRows = if (rowHeightWeights.size >= 4) rowHeightWeights.take(4) else null
+    val sumAll = if (fourRows != null && fourRows.all { it.isFinite() && it > 0f }) {
+        fourRows.sum()
+    } else {
+        0f
+    }
+    return if (fourRows != null && sumAll > 0f) {
+        (fourRows[0] + fourRows[1] + fourRows[2]) / sumAll
+    } else {
+        0.75f
+    }
 }
 
 /**
  * Matches [buildHitCells]'s 5-column × 4-row ortholinear geometry so left-column T9 overlays
  * align edge-for-edge with underlying keycaps without double borders or inset bleed.
  */
-internal fun resolveT9LeftColumnSlotDp(
+fun resolveT9LeftColumnSlotDp(
     totalWidthDp: Float,
     totalHeightDp: Float,
     rowHeightWeights: List<Float> = emptyList(),
@@ -122,7 +126,7 @@ internal fun resolveT9LeftColumnSlotDp(
     )
 }
 
-internal fun resolveT9HiddenLeftColumnRowCount(t9ModeActive: Boolean, imeSnapshot: LiteEngineSnapshot): Int {
+fun resolveT9HiddenLeftColumnRowCount(t9ModeActive: Boolean, imeSnapshot: LiteEngineSnapshot): Int {
     if (!t9ModeActive) return 0
     val hasSyllables = imeSnapshot.hasPreEdit &&
         (imeSnapshot.lockedT9Syllables.isNotEmpty() || imeSnapshot.t9SyllableOptions.isNotEmpty())
@@ -191,7 +195,7 @@ private fun resolveT9LeftRailVisuals(themeStyle: CandidateBarThemeStyle): T9Left
  * framed by a single keycap-matched border with borderless symbol rows and subtle hairline dividers.
  */
 @Composable
-internal fun T9LeftSymbolScrollColumn(bindings: DeckKeyGridBindings, modifier: Modifier = Modifier) {
+fun T9LeftSymbolScrollColumn(bindings: DeckKeyGridBindings, modifier: Modifier = Modifier) {
     val visualTheme = LocalDeckVisualTheme.current
     val intensity = LocalNeonGlassIntensity.current
     val themeStyle = CandidateBarThemeStyle(visualTheme = visualTheme, intensity = intensity)

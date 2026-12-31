@@ -17,12 +17,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -30,93 +28,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.duoime.engine.lite.LiteEngineSnapshot
 import dev.duoshell.app.settings.DeckVisualTheme
-import dev.duoshell.app.ui.theme.CyberColors
-import dev.duoshell.app.ui.theme.EinkMonochromeColors
 import dev.duoshell.app.ui.theme.LocalCyberMonoFont
 import dev.duoshell.app.ui.theme.LocalDeckVisualTheme
 import dev.duoshell.app.ui.theme.LocalNeonGlassIntensity
-import dev.duoshell.app.ui.theme.NeonGlassColors
-import dev.duoshell.app.ui.theme.ParchmentColors
-
-internal data class T9SyllableRailVisuals(
-    val containerFill: Color,
-    val containerBorder: Color,
-    val glassContainerFill: Color,
-    val glassContainerRim: Color,
-    val dividerColor: Color,
-    val pressedFill: Color,
-    val pressedInk: Color,
-    val optionInk: Color,
-    val lockedInk: Color,
-    val underlineLocked: Boolean
-)
-
-internal fun resolveT9SyllableRailVisuals(themeStyle: CandidateBarThemeStyle): T9SyllableRailVisuals {
-    val k = themeStyle.intensity
-    return when (themeStyle.visualTheme) {
-        DeckVisualTheme.NEON_LIQUID_GLASS -> T9SyllableRailVisuals(
-            containerFill = CyberColors.KeyFunction,
-            containerBorder = CyberColors.KeyBorder,
-            glassContainerFill = NeonGlassColors.GlassCard.copy(alpha = 0.72f),
-            glassContainerRim = NeonGlassColors.NeonCyanSoft.copy(alpha = (0.34f + 0.18f * k).coerceIn(0f, 0.70f)),
-            dividerColor = Color(0xFF66F2FF).copy(alpha = 0.18f),
-            pressedFill = NeonGlassColors.ActiveCyanPlate.copy(alpha = 0.24f),
-            pressedInk = NeonGlassColors.InkUtility,
-            optionInk = NeonGlassColors.NeonCyan,
-            lockedInk = NeonGlassColors.NeonPinkSoft,
-            underlineLocked = false
-        )
-        DeckVisualTheme.CLASSIC_CHARCOAL -> T9SyllableRailVisuals(
-            containerFill = CyberColors.KeyFunction,
-            containerBorder = CyberColors.KeyBorder,
-            glassContainerFill = CyberColors.KeyFunction,
-            glassContainerRim = CyberColors.KeyBorder,
-            dividerColor = CyberColors.KeyBorder.copy(alpha = 0.65f),
-            pressedFill = CyberColors.KeyPressed,
-            pressedInk = CyberColors.TextPrimary,
-            optionInk = CyberColors.CyberCyan,
-            lockedInk = CyberColors.NeonGreen,
-            underlineLocked = false
-        )
-        DeckVisualTheme.PAPER_PARCHMENT -> T9SyllableRailVisuals(
-            containerFill = ParchmentColors.KeyFn,
-            containerBorder = ParchmentColors.Border,
-            glassContainerFill = ParchmentColors.KeyFn,
-            glassContainerRim = ParchmentColors.Border,
-            dividerColor = ParchmentColors.Border.copy(alpha = 0.55f),
-            pressedFill = ParchmentColors.KeyPressed,
-            pressedInk = ParchmentColors.TextPrimary,
-            optionInk = ParchmentColors.ImeAccent,
-            lockedInk = ParchmentColors.ActiveAccent,
-            underlineLocked = false
-        )
-        DeckVisualTheme.EINK_MONOCHROME -> T9SyllableRailVisuals(
-            containerFill = EinkMonochromeColors.KeyFn,
-            containerBorder = EinkMonochromeColors.PureBlack,
-            glassContainerFill = EinkMonochromeColors.KeyFn,
-            glassContainerRim = EinkMonochromeColors.PureBlack,
-            dividerColor = EinkMonochromeColors.PureBlack.copy(alpha = 0.28f),
-            pressedFill = EinkMonochromeColors.KeyPressed,
-            pressedInk = EinkMonochromeColors.PureWhite,
-            optionInk = EinkMonochromeColors.PureBlack,
-            lockedInk = EinkMonochromeColors.PureBlack,
-            underlineLocked = true
-        )
-    }
-}
-
-private data class T9SyllableRowEntry(
-    val label: String,
-    val selected: Boolean,
-    val onClick: () -> Unit
-)
 
 /**
  * Quiet scrollable T9 Pinyin syllable selector matching the idle symbol rail container while
  * highlighting syllables cleanly through typography color (and underline on E-Ink).
  */
 @Composable
-internal fun T9SyllableVerticalColumn(
+fun T9SyllableVerticalColumn(
     imeSnapshot: LiteEngineSnapshot,
     onSelectSyllable: (String?) -> Unit,
     onUnlockSyllablesFrom: (Int) -> Unit,

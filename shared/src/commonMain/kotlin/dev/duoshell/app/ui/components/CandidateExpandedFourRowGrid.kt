@@ -16,12 +16,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.duoime.engine.lite.CandidateRowLayout
 import dev.duoime.engine.lite.LiteEngineSnapshot
@@ -34,7 +36,7 @@ import dev.duoshell.app.ui.theme.LocalNeonGlassIntensity
  * Dynamically scales the top T9 syllable strip height inside the 4-row expanded candidate panel so
  * syllable pills remain comfortable to tap when vertical space permits.
  */
-internal fun resolveExpandedSyllableChipHeightDp(containerHeightDp: Float): Float = when {
+fun resolveExpandedSyllableChipHeightDp(containerHeightDp: Float): Float = when {
     !containerHeightDp.isFinite() || containerHeightDp >= 240f -> 44f
     containerHeightDp >= 190f -> 40f
     else -> 36f
@@ -45,7 +47,7 @@ internal fun resolveExpandedSyllableChipHeightDp(containerHeightDp: Float): Floa
  * when the user taps `▾`, allowing 20 candidates per page while keeping aux arrows unobstructed.
  */
 @Composable
-internal fun CandidateExpandedFourRowGrid(
+fun CandidateExpandedFourRowGrid(
     imeSnapshot: LiteEngineSnapshot,
     callbacks: DeckCandidateActions,
     modifier: Modifier = Modifier
@@ -143,10 +145,10 @@ private fun ExpandedFourRowCandidateBody(
     imeSnapshot: LiteEngineSnapshot,
     showNumberBadges: Boolean,
     hasT9Syllables: Boolean,
-    edgeHPadDp: androidx.compose.ui.unit.Dp,
-    edgeVPadDp: androidx.compose.ui.unit.Dp,
+    edgeHPadDp: Dp,
+    edgeVPadDp: Dp,
     themeStyle: CandidateBarThemeStyle,
-    swipePaging: androidx.compose.runtime.State<SwipePagingSnapshot>,
+    swipePaging: State<SwipePagingSnapshot>,
     callbacks: DeckCandidateActions,
     modifier: Modifier = Modifier
 ) {

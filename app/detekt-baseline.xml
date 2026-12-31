@@ -121,7 +121,6 @@
     <ID>LoopWithTooManyJumpStatements:TrackpadStrip.kt$while</ID>
     <ID>MatchingDeclarationName:HerdrBoardFontLock.kt$ResolvedTerminalFontSize</ID>
     <ID>MatchingDeclarationName:DuoShellOverlays.kt$BookReaderSpanHostBinding</ID>
-    <ID>MatchingDeclarationName:T9SyllableVerticalColumn.kt$T9SyllableRailVisuals</ID>
     <ID>MatchingDeclarationName:TrackpadStrip.kt$TrackpadPointerBindings</ID>
     <ID>MatchingDeclarationName:UnifiedWhiteboardPanel.kt$WhiteboardSurfaceBindings</ID>
     <ID>NestedBlockDepth:BattleChoreography.kt$EmergentBoutSimulator$private fun integrateFighterPhysics( self: FighterRuntime, opp: FighterRuntime, dt: Float, intensity: BattleIntensity )</ID>
@@ -191,8 +190,6 @@
     <ID>ReturnCount:BookReaderSpanComponents.kt$internal fun computeSpanScrollPercent(offsetDp: Float, maxOffsetDp: Float): Int</ID>
     <ID>ReturnCount:BookReaderSpanComponents.kt$private fun dispatchSpanTurnStep(delta: Int, ctx: SpanKeyDispatchContext): Boolean</ID>
     <ID>ReturnCount:BookReaderTurnComponents.kt$private fun buildCombinedPromptSpans(promptBlocks: List&lt;BookBlock&gt;): Pair&lt;String, List&lt;BookTextSpan&gt;&gt;?</ID>
-    <ID>ReturnCount:CandidateBarControls.kt$@Suppress("LongParameterList") internal fun resolveCandidateCellLayoutSpec( text: String, isPrimary: Boolean, showBadge: Boolean, typographyScale: Float, cellWidthDp: Float, fontScale: Float = 1f ): CandidateCellLayoutSpec</ID>
-    <ID>ReturnCount:CandidateBarControls.kt$internal fun resolveCandidateSlotHitWeights( slotWeights: List&lt;Float&gt;, visualWidthDp: Float, startEdgeHitPadDp: Float, endEdgeHitPadDp: Float ): List&lt;Float&gt;</ID>
     <ID>ReturnCount:CyberTheaterPanel.kt$private fun resolveRevealedPoetryText(poem: ResolvedEinkPoem, scroll: EinkPoetryScrollSnapshot): String</ID>
     <ID>ReturnCount:DeckBayModule.kt$TheaterRotationMode$fun nextInPool(current: TheaterMatchup, allEntries: List&lt;TheaterMatchup&gt; = TheaterMatchup.entries): TheaterMatchup</ID>
     <ID>ReturnCount:DeckProportionConstraints.kt$DeckProportionConstraints$fun maxKeypadHeightDp( screenHeightDp: Float, bottomPaddingDp: Float, bottomDockHeightDp: Float = BOTTOM_DOCK_HEIGHT_DP ): Float</ID>
@@ -218,12 +215,6 @@
     <ID>ReturnCount:EncryptedSshStore.kt$private fun buildBasePrivateKeyPath(preferredName: String?, fallbackSlug: String, shortHash: String): String</ID>
     <ID>ReturnCount:EncryptedSshStore.kt$private fun resolveNonCollidingPrivateKeyPath( preferredName: String?, fallbackSlug: String, sha256Hex: String, existingPaths: Set&lt;String&gt; ): String</ID>
     <ID>ReturnCount:EnglishRapidStreakTracker.kt$EnglishRapidStreakTracker$fun onBackspace(nowMs: Long): String</ID>
-    <ID>ReturnCount:FloatingCandidateGeometry.kt$CandidatePageGrid$@Suppress("LongParameterList") fun buildExpandedFourRowSlots( snapshot: LiteEngineSnapshot, availableWidthDp: Float = Float.POSITIVE_INFINITY, typographyScale: Float = 1f, fontScale: Float = 1f, showBadges: Boolean = snapshot.mode != dev.duoime.engine.lite.LiteSchemaMode.T9_PINYIN ): List&lt;List&lt;CandidateCellSlot&gt;&gt;</ID>
-    <ID>ReturnCount:FloatingCandidateGeometry.kt$CandidatePageGrid$@Suppress("LongParameterList") fun buildSingleRowSlots( snapshot: LiteEngineSnapshot, availableWidthDp: Float = Float.POSITIVE_INFINITY, typographyScale: Float = 1f, fontScale: Float = 1f, showBadges: Boolean = snapshot.mode != dev.duoime.engine.lite.LiteSchemaMode.T9_PINYIN ): List&lt;CandidateCellSlot&gt;</ID>
-    <ID>ReturnCount:FloatingCandidateGeometry.kt$FloatingCandidatePlacement$@Suppress("LongParameterList") fun resolveCandidateBarLayoutMetrics( containerHeightPx: Int, density: Float, activeCursorAnchor: TerminalCursorAnchor?, paneTopPx: Int, marginPx: Int, verticalGapPx: Int, hasT9Syllables: Boolean, rowCount: Int = 1 ): CandidateBarLayoutMetrics</ID>
-    <ID>ReturnCount:FloatingCandidateGeometry.kt$private fun avoidBarCollision( spec: TerminalDockPlacementSpec, dockLeft: Int, baseDockTop: Int, rawDockTop: Int, maxAllowedDockTop: Int ): Int</ID>
-    <ID>ReturnCount:FloatingCandidateGeometry.kt$private fun isBetterDockScore(candidate: DockCandidateScore, current: DockCandidateScore): Boolean</ID>
-    <ID>ReturnCount:FloatingCandidateGeometry.kt$private fun resolveSafeTerminalDockOffset(spec: TerminalDockPlacementSpec): IntOffset</ID>
     <ID>ReturnCount:GamepadAnalogScroll.kt$GamepadLeftStickScrollState$fun advance(dtSeconds: Float, remoteWheelActive: Boolean, l1Turbo: Boolean): AnalogScrollStep?</ID>
     <ID>ReturnCount:GamepadAnalogScroll.kt$GamepadLeftStickScrollState$fun advanceHorizontalTmux(dtSeconds: Float): LeftStickTmuxWindowDirection?</ID>
     <ID>ReturnCount:GamepadAnalogScroll.kt$GamepadLeftStickScrollState$fun buildRadarSnapshot(nowMs: Long): GamepadStickRadarSnapshot?</ID>
@@ -338,7 +329,6 @@
     <ID>ReturnCount:SshRemoteSyncEngine.kt$private fun resolveImportedVaultKeyPath( store: EncryptedSshStore, configVaultKeyPath: String?, existing: HostProfile?, priorSecret: HostSecret ): String?</ID>
     <ID>ReturnCount:SshVaultDialogs.kt$private fun formatHostSyncSummaryLine(outcome: OneWaySshSyncOutcome, strings: AppStrings): String</ID>
     <ID>ReturnCount:SystemImeCommandBar.kt$TerminalImeInputView$override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean</ID>
-    <ID>ReturnCount:T9LeftSymbolScrollColumn.kt$internal fun resolveT9TopThreeRowsFraction(rowHeightWeights: List&lt;Float&gt;): Float</ID>
     <ID>ReturnCount:TerminalSystemImeProcessor.kt$TerminalSystemImeProcessor$fun onAndroidKeyDown(keyCode: Int, unicodeChar: Int, metaState: Int): Boolean</ID>
     <ID>ReturnCount:TerminalSystemImeProcessor.kt$TerminalSystemImeProcessor$fun onCommitText(text: String)</ID>
     <ID>ReturnCount:TerminalSystemImeProcessor.kt$TerminalSystemImeProcessor$private fun encodeAndroidKeyBytes( emulator: TerminalEmulator, keyCode: Int, unicodeChar: Int, metaState: Int ): ByteArray?</ID>
@@ -389,14 +379,12 @@
     <ID>TooManyFunctions:BookReaderSpanComponents.kt$dev.duoshell.app.ui.components.BookReaderSpanComponents.kt</ID>
     <ID>TooManyFunctions:BookReaderTurnComponents.kt$dev.duoshell.app.ui.components.BookReaderTurnComponents.kt</ID>
     <ID>TooManyFunctions:CalciferHearthSimulator.kt$CalciferHearthSimulator</ID>
-    <ID>TooManyFunctions:CandidateBarControls.kt$dev.duoshell.app.ui.components.CandidateBarControls.kt</ID>
     <ID>TooManyFunctions:CenterTerminalPane.kt$dev.duoshell.app.ui.CenterTerminalPane.kt</ID>
     <ID>TooManyFunctions:CyberTheaterPanel.kt$dev.duoshell.app.ui.components.CyberTheaterPanel.kt</ID>
     <ID>TooManyFunctions:DeckLayoutConfig.kt$DeckLayoutConfig$Companion</ID>
     <ID>TooManyFunctions:DeckModuleBay.kt$dev.duoshell.app.ui.components.DeckModuleBay.kt</ID>
     <ID>TooManyFunctions:DeckProportionConstraints.kt$DeckProportionConstraints</ID>
     <ID>TooManyFunctions:Dialogs.kt$dev.duoshell.app.ui.Dialogs.kt</ID>
-    <ID>TooManyFunctions:DockedDeckCandidateBar.kt$dev.duoshell.app.ui.components.DockedDeckCandidateBar.kt</ID>
     <ID>TooManyFunctions:DualScreenDeckPane.kt$dev.duoshell.app.ui.DualScreenDeckPane.kt</ID>
     <ID>TooManyFunctions:DualScreenDisplayPolicy.kt$dev.duoshell.app.display.DualScreenDisplayPolicy.kt</ID>
     <ID>TooManyFunctions:DungeonRogueRenderer.kt$dev.duoshell.app.ui.components.DungeonRogueRenderer.kt</ID>
@@ -406,10 +394,6 @@
     <ID>TooManyFunctions:EinkTheaterSimulator.kt$EinkPoetryScrollSimulator</ID>
     <ID>TooManyFunctions:EncryptedSshStore.kt$EncryptedSshStore</ID>
     <ID>TooManyFunctions:EncryptedSshStore.kt$dev.duoshell.app.ssh.EncryptedSshStore.kt</ID>
-    <ID>TooManyFunctions:FingerCloudCandidateBubble.kt$dev.duoshell.app.ui.components.FingerCloudCandidateBubble.kt</ID>
-    <ID>TooManyFunctions:FloatingCandidateBar.kt$dev.duoshell.app.ui.components.FloatingCandidateBar.kt</ID>
-    <ID>TooManyFunctions:FloatingCandidateGeometry.kt$FloatingCandidatePlacement</ID>
-    <ID>TooManyFunctions:FloatingCandidateGeometry.kt$dev.duoshell.app.ui.components.FloatingCandidateGeometry.kt</ID>
     <ID>TooManyFunctions:GamepadAnalogScroll.kt$GamepadLeftStickScrollState</ID>
     <ID>TooManyFunctions:GamepadAnalogScroll.kt$GamepadRightStickZoomState</ID>
     <ID>TooManyFunctions:GhibliMeadowRenderer.kt$dev.duoshell.app.ui.components.GhibliMeadowRenderer.kt</ID>
@@ -458,7 +442,6 @@
     <ID>TooManyFunctions:SshSessionManager.kt$SshSessionManager</ID>
     <ID>TooManyFunctions:SshVaultDialogs.kt$dev.duoshell.app.ui.components.SshVaultDialogs.kt</ID>
     <ID>TooManyFunctions:SystemImeCommandBar.kt$TerminalImeInputView : View</ID>
-    <ID>TooManyFunctions:T9SymbolPanel.kt$dev.duoshell.app.ui.components.T9SymbolPanel.kt</ID>
     <ID>TooManyFunctions:TerminalSystemImeProcessor.kt$TerminalSystemImeProcessor</ID>
     <ID>TooManyFunctions:TheaterCartridgeCoordinator.kt$TheaterCartridgeHub</ID>
     <ID>TooManyFunctions:TrackpadStrip.kt$dev.duoshell.app.ui.components.TrackpadStrip.kt</ID>
