@@ -1,0 +1,105 @@
+/*
+ * MIT License
+ * Copyright (c) 2026 DuoShell Contributors
+ */
+package dev.duoshell.app.ios
+
+import androidx.compose.runtime.Immutable
+import dev.duoshell.app.settings.AppSettings
+import dev.duoshell.app.settings.AppSettingsRepository
+import dev.duoshell.app.settings.DeckInputScenario
+import dev.duoshell.app.settings.DeckLayoutStyle
+import dev.duoshell.app.settings.DockToolAction
+import dev.duoshell.app.settings.KeyboardMode
+import dev.duoshell.app.ui.DeckViewportMetrics
+import dev.duoshell.app.ui.adjustBottomPadding
+import dev.duoshell.app.ui.adjustKeypadHeight
+import dev.duoshell.app.ui.adjustOneHandedDeckWidth
+import dev.duoshell.app.ui.adjustPortraitKeypadHeight
+import dev.duoshell.app.ui.adjustSplitLeftDeckWidth
+import dev.duoshell.app.ui.adjustSplitRightDeckWidth
+import dev.duoshell.app.ui.applyOneHandedSideRailSplitterDrag
+
+@Immutable
+internal data class IosDeckLayoutActions(
+    val onDragLeftSplitWidth: (Float, Float) -> Unit,
+    val onDragRightSplitWidth: (Float, Float) -> Unit,
+    val onDragOneHandedWidth: (Float, Float) -> Unit,
+    val onDragOneHandedSideRailWidth: (Float, Float) -> Unit,
+    val onDragKeypadHeight: (Float, DeckViewportMetrics) -> Unit,
+    val onDragPortraitKeypadHeight: (Float, DeckViewportMetrics) -> Unit,
+    val onAdjustBottomPadding: (Float, DeckViewportMetrics) -> Unit,
+    val onSelectLayoutStyle: (DeckLayoutStyle) -> Unit,
+    val onToggleAuxCollapsed: () -> Unit,
+    val onTogglePinTool: (DockToolAction) -> Unit,
+    val onToggleLayoutLock: () -> Unit,
+    val onCycleHandMode: () -> Unit,
+    val onSetSideRailCollapsed: (Boolean) -> Unit,
+    val onToggleScenarioT9: (DeckInputScenario) -> Unit,
+    val onSelectKeyboardMode: (KeyboardMode) -> Unit
+)
+
+internal fun createIosDeckLayoutActions(
+    settingsRepo: AppSettingsRepository,
+    inputRuntime: IosDeckInputRuntime
+): IosDeckLayoutActions = IosDeckLayoutActions(
+    onDragLeftSplitWidth = { dx, w ->
+        settingsRepo.update { adjustSplitLeftDeckWidth(it, dx, w) }
+    },
+    onDragRightSplitWidth = { dx, w ->
+        settingsRepo.update { adjustSplitRightDeckWidth(it, -dx, w) }
+    },
+    onDragOneHandedWidth = { delta, w ->
+        settingsRepo.update { adjustOneHandedDeckWidth(it, delta, w) }
+    },
+    onDragOneHandedSideRailWidth = { dx, w ->
+        settingsRepo.update { applyOneHandedSideRailSplitterDrag(it, dx, w) }
+    },
+    onDragKeypadHeight = { dy, metrics ->
+        settingsRepo.update {
+            adjustKeypadHeight(it, dy, metrics.screenHeightDp, metrics.effectiveBottomDockHeightDp)
+        }
+    },
+    onDragPortraitKeypadHeight = { dy, metrics ->
+        settingsRepo.update {
+            adjustPortraitKeypadHeight(it, dy, metrics.screenHeightDp, metrics.effectiveBottomDockHeightDp)
+        }
+    },
+    onAdjustBottomPadding = { delta, metrics ->
+        settingsRepo.update {
+            adjustBottomPadding(it, delta, metrics.screenHeightDp, metrics.effectiveBottomDockHeightDp)
+        }
+    },
+    onSelectLayoutStyle = { style ->
+        settingsRepo.update { it.copy(deckLayoutStyle = style) }
+    },
+    onToggleAuxCollapsed = {
+        settingsRepo.update { it.copy(streamlinedAuxCollapsed = !it.streamlinedAuxCollapsed) }
+    },
+    onTogglePinTool = { tool ->
+        settingsRepo.update { it.togglePinnedDockTool(tool) }
+    },
+    onToggleLayoutLock = {
+        settingsRepo.update { it.copy(layoutUnlocked = !it.layoutUnlocked) }
+    },
+    onCycleHandMode = {
+        settingsRepo.update { it.copy(handMode = it.handMode.nextCycle()) }
+    },
+    onSetSideRailCollapsed = { collapsed ->
+        settingsRepo.update { it.copy(oneHandedSideRailCollapsed = collapsed) }
+    },
+    onToggleScenarioT9 = { scenario ->
+        inputRuntime.toggleScenarioT9(scenario)
+    },
+    onSelectKeyboardMode = { mode ->
+        inputRuntime.dispatcher.clearPreEdit()
+        val normalized = normalizeIosKeyboardMode(mode)
+        settingsRepo.update { current: AppSettings ->
+            current.copy(
+                keyboardMode = normalized,
+                integratedDuoImeDefaultMigrated = true,
+                showIntegratedDuoImeRolloutHint = false
+            )
+        }
+    }
+)

@@ -8,9 +8,11 @@ import dev.duoime.core.model.KeyAction
 import dev.duoime.core.protocol.ExtensionToolbarButton
 import dev.duoshell.app.deck.KeySpec
 import dev.duoshell.app.platform.MonotonicClock
+import dev.duoshell.app.platform.SharedLock
+import dev.duoshell.app.platform.sharedSynchronized
 import dev.duoshell.terminal.TerminalEmulator
 
-internal data class IntegratedExtensionRouterHooks(
+data class IntegratedExtensionRouterHooks(
     val emulatorProvider: () -> TerminalEmulator?,
     val hasActiveModifier: () -> Boolean,
     val isSelectionActive: () -> Boolean,
@@ -22,21 +24,21 @@ internal data class IntegratedExtensionRouterHooks(
 )
 
 /**
- * Pure-JVM router for DuoShell's Integrated DuoIME extension bar buttons and One-Handed SideRail
- * actions:
- * - **S1 two-stage ESC**: routes `esc` through `dispatchGuardedKey(KEYCODE_ESCAPE)`, consuming pre-edit
- *   / handwriting candidates first, then sending `0x1B` + switching to `ENGLISH` on idle press.
+ * Cross-platform router for DuoShell's Integrated DuoIME extension bar buttons and One-Handed
+ * SideRail actions:
+ * - **S1 two-stage ESC**: routes `esc` through `dispatchGuardedKey(KEYCODE_ESCAPE)`, consuming
+ *   pre-edit / handwriting candidates first, then sending `0x1B` + switching to `ENGLISH`.
  * - **S1 tri-state PgUp / PgDn**: routes `pgup` / `pgdn` with dynamic repeat throttling (`180ms`
  *   when candidate selection is active vs `55ms` for local scrollback), locally scrolling non-TUI
  *   terminal history or forwarding PTY `PageUp`/`PageDown` in TUI screens after `scrollToBottom()`.
  * - **S3 OneHandedSideRail FIFO sync**: funnels side-rail symbols, `ESC`, and `^C`/`^A` through
  *   DuoIME's actor queue so side-rail taps never overtake queued pinyin strokes.
  */
-internal class IntegratedExtensionButtonRouter(
+class IntegratedExtensionButtonRouter(
     private val hooks: IntegratedExtensionRouterHooks,
     private val clockMs: () -> Long = MonotonicClock::nowMs
 ) {
-    private val lock = Any()
+    private val lock = SharedLock()
     private var lastPageButtonId: String? = null
     private var lastPageDispatchMs: Long = Long.MIN_VALUE
 
@@ -95,7 +97,7 @@ internal class IntegratedExtensionButtonRouter(
             TERMINAL_SCROLL_THROTTLE_MS
         }
         val nowMs = clockMs()
-        val allowed = synchronized(lock) {
+        val allowed = sharedSynchronized(lock) {
             val throttled = lastPageButtonId == button.id &&
                 lastPageDispatchMs != Long.MIN_VALUE &&
                 nowMs >= lastPageDispatchMs &&
@@ -133,7 +135,7 @@ internal class IntegratedExtensionButtonRouter(
     }
 
     private fun resetPageThrottle() {
-        synchronized(lock) {
+        sharedSynchronized(lock) {
             lastPageButtonId = null
             lastPageDispatchMs = Long.MIN_VALUE
         }

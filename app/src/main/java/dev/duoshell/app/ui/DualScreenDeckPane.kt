@@ -7,17 +7,14 @@ package dev.duoshell.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,10 +42,7 @@ import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.duoime.engine.lite.LiteSchemaMode
@@ -73,11 +66,7 @@ import dev.duoshell.app.ui.components.liquidGlassPanel
 import dev.duoshell.app.ui.components.resolveSpacebarRowHeightWeights
 import dev.duoshell.app.ui.components.resolveT9HiddenLeftColumnRowCount
 import dev.duoshell.app.ui.dock.DeckBottomDockSeparator
-import dev.duoshell.app.ui.dock.DeckQuickToolbarRow
-import dev.duoshell.app.ui.dock.DockButtonStyleEnv
-import dev.duoshell.app.ui.dock.QuickToolButton
 import dev.duoshell.app.ui.dock.QuickToolButtonSpec
-import dev.duoshell.app.ui.dock.SessionHostConnectButton
 import dev.duoshell.app.ui.i18n.LocalAppStrings
 import dev.duoshell.app.ui.theme.LocalCyberMonoFont
 import dev.duoshell.app.ui.theme.LocalCyberMonoTypeface
@@ -85,7 +74,6 @@ import dev.duoshell.app.ui.theme.LocalDeckVisualTheme
 import dev.duoshell.app.ui.theme.LocalNeonGlassIntensity
 import dev.duoshell.app.ui.theme.NeonGlassColors
 import dev.duoshell.app.ui.theme.themeSurfaceTokens
-import dev.duoshell.app.ui.voice.VoiceHintKind
 import dev.duoshell.terminal.TerminalPaletteSpec
 
 @Composable
@@ -473,8 +461,6 @@ internal data class DualScreenCompactDockState(
 
 @Composable
 internal fun DualScreenCompactDock(state: DualScreenCompactDockState) {
-    val strings = LocalAppStrings.current
-    val tokens = themeSurfaceTokens(LocalDeckVisualTheme.current)
     val observeSshSync = state.dockState.isStreamlinedLayout &&
         DockToolAction.SSH_SYNC in state.dockState.pinnedDockTools
     val sshSyncConnected = if (observeSshSync) {
@@ -482,190 +468,20 @@ internal fun DualScreenCompactDock(state: DualScreenCompactDockState) {
     } else {
         false
     }
-    val dockHeight = state.dockHeightDp.dp
-    val displayModule = if (state.bayModule == DeckBayModule.NONE) {
-        DeckBayModule.WHITEBOARD
-    } else {
-        state.bayModule
-    }
-    val bayDescription = if (state.bayExpanded) {
-        strings.deck.portraitBoardReturnKeyboard
-    } else {
-        "${strings.deck.portraitBayExpandPrefix} · ${strings.deckBayModuleShortLabel(displayModule)}"
-    }
-    val baySpec = QuickToolButtonSpec(
-        label = if (state.bayExpanded) "⌨" else displayModule.icon,
-        accent = if (state.bayExpanded) tokens.selectedText else tokens.textUtility,
-        active = state.bayExpanded,
-        weight = 0.88f,
-        onClick = state.onToggleBayExpanded,
-        contentDescription = bayDescription
+    dev.duoshell.app.ui.dock.SharedCompactDeckDock(
+        state = dev.duoshell.app.ui.dock.SharedCompactDeckDockState(
+            singleRow = state.singleRow,
+            dockHeightDp = state.dockHeightDp,
+            bayModule = state.bayModule,
+            bayExpanded = state.bayExpanded,
+            onToggleBayExpanded = state.onToggleBayExpanded,
+            sessionDockState = rememberSessionDockState(state.sessionBindings),
+            dockToolState = state.dockState.toShared(sshSyncAvailable = sshSyncConnected),
+            toolCallbacks = state.toolCallbacks.toShared(),
+            showBayToggle = state.showBayToggle,
+            extraLeadingButton = state.extraLeadingButton
+        )
     )
-
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(dockHeight)
-    ) {
-        val isCompactWidth = if (state.singleRow) maxWidth < 520.dp else maxWidth < 360.dp
-        val toolButtons = if (state.dockState.isStreamlinedLayout) {
-            buildStreamlinedDockButtonSpecs(
-                isCompactWidth = isCompactWidth,
-                dockState = state.dockState,
-                callbacks = state.toolCallbacks,
-                env = DockButtonStyleEnv(
-                    tokens = tokens,
-                    strings = strings,
-                    sshSyncConnected = sshSyncConnected
-                )
-            )
-        } else {
-            buildMergedDockButtonSpecs(
-                handMode = state.dockState.handMode,
-                isCompactWidth = isCompactWidth,
-                dockState = state.dockState,
-                callbacks = state.toolCallbacks,
-                env = MergedDockRenderEnv(tokens = tokens, strings = strings)
-            )
-        }
-        val leadingButtons = buildList {
-            state.extraLeadingButton?.let { add(it) }
-            if (state.showBayToggle) {
-                add(baySpec)
-            }
-        }
-        val allButtons = leadingButtons + toolButtons
-
-        if (state.singleRow) {
-            DualScreenSingleRowDockBody(
-                state = state,
-                allButtons = allButtons,
-                dockHeight = dockHeight,
-                maxWidth = maxWidth
-            )
-        } else {
-            DualScreenTwoRowDockBody(
-                state = state,
-                allButtons = allButtons,
-                dockHeight = dockHeight
-            )
-        }
-    }
-}
-
-@Composable
-private fun DualScreenSingleRowDockBody(
-    state: DualScreenCompactDockState,
-    allButtons: List<QuickToolButtonSpec>,
-    dockHeight: Dp,
-    maxWidth: Dp
-) {
-    val rowHeight = maxOf(30.dp, dockHeight - 6.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(dockHeight)
-            .padding(horizontal = 4.dp, vertical = 3.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        DualScreenDockSessionStrip(
-            state = state,
-            rowHeight = rowHeight,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-        )
-        Row(
-            modifier = Modifier
-                .widthIn(max = (maxWidth * 0.58f).coerceAtLeast(180.dp))
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            for (spec in allButtons) {
-                QuickToolButton(
-                    spec = spec,
-                    modifier = Modifier.widthIn(min = 34.dp),
-                    buttonHeight = rowHeight,
-                    fontSizeDp = 10.5.dp,
-                    horizontalPadding = 8.dp
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DualScreenTwoRowDockBody(
-    state: DualScreenCompactDockState,
-    allButtons: List<QuickToolButtonSpec>,
-    dockHeight: Dp
-) {
-    val rowHeight = maxOf(28.dp, (dockHeight - 10.dp) / 2)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(dockHeight)
-            .padding(horizontal = 4.dp, vertical = 3.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
-    ) {
-        DualScreenDockSessionStrip(
-            state = state,
-            rowHeight = rowHeight,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(rowHeight)
-        )
-        DeckQuickToolbarRow(
-            buttons = allButtons,
-            spacing = 3.dp,
-            buttonHeight = rowHeight,
-            fontSizeDp = 9.5.dp
-        )
-    }
-}
-
-@Composable
-private fun DualScreenDockSessionStrip(
-    state: DualScreenCompactDockState,
-    rowHeight: Dp,
-    modifier: Modifier = Modifier
-) {
-    val strings = LocalAppStrings.current
-    val tokens = themeSurfaceTokens(LocalDeckVisualTheme.current)
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        SessionHostConnectButton(
-            onClick = state.toolCallbacks.onOpenHosts,
-            modifier = Modifier.fillMaxHeight()
-        )
-        if (state.dockState.voiceListening || state.dockState.voicePartial.isNotEmpty()) {
-            val voiceText = if (state.dockState.voiceHintKind != VoiceHintKind.NONE) {
-                strings.voiceHintMessage(state.dockState.voiceHintKind)
-            } else {
-                state.dockState.voicePartial
-            }
-            Text(
-                text = "🎙 $voiceText",
-                color = tokens.infoAccent,
-                fontSize = 11.sp,
-                lineHeight = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-        } else {
-            SessionSwitcherRow(
-                sessionBindings = state.sessionBindings,
-                modifier = Modifier.weight(1f),
-                tabHeight = rowHeight
-            )
-        }
-    }
 }
 
 @Composable

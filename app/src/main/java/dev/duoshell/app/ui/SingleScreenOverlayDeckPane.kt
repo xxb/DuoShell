@@ -4,17 +4,11 @@
  */
 package dev.duoshell.app.ui
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import dev.duoime.engine.lite.LiteSchemaMode
 import dev.duoshell.app.deck.T9SubPanel
@@ -40,14 +33,8 @@ import dev.duoshell.app.settings.DeckInputScenario
 import dev.duoshell.app.settings.DeckProportionConstraints
 import dev.duoshell.app.settings.KeyboardMode
 import dev.duoshell.app.settings.resolveActiveInputScenario
-import dev.duoshell.app.ui.components.BoundT9SymbolPanel
-import dev.duoshell.app.ui.components.DeckKeypadImeOverlay
-import dev.duoshell.app.ui.components.DeckKeypadImeOverlayConfig
-import dev.duoshell.app.ui.components.DockedCandidateStripSlot
-import dev.duoshell.app.ui.components.DualScreenOverlayControlPill
 import dev.duoshell.app.ui.components.deckAuroraBackdrop
 import dev.duoshell.app.ui.components.resolveSpacebarRowHeightWeights
-import dev.duoshell.app.ui.components.resolveT9HiddenLeftColumnRowCount
 import dev.duoshell.app.ui.dock.DeckBottomDockSeparator
 import dev.duoshell.app.ui.dock.QuickToolButtonSpec
 import dev.duoshell.app.ui.dock.rememberEffectiveDualScreenDockHeightsDp
@@ -70,27 +57,18 @@ internal fun SingleScreenOverlayHost(
     deckOrbitDimModifier: Modifier
 ) {
     val monoTypeface = LocalCyberMonoTypeface.current
-    val strings = LocalAppStrings.current
-    val density = LocalDensity.current
     val motionSuppressed = LocalKeyMotionSuppressed.current
     val overlayVisible = uiState.deckVisibility.singleScreenOverlayVisible
     var terminalViewportHeightPx by remember { mutableIntStateOf(0) }
     var overlaySheetHeightPx by remember { mutableIntStateOf(0) }
-    val targetPanPx = resolveOverlayCursorPanPx(
-        overlayVisible = overlayVisible,
-        overlayHeightPx = overlaySheetHeightPx,
-        viewportHeightPx = terminalViewportHeightPx,
-        cursorAnchor = uiState.anchors.terminalCursorAnchor,
-        clearancePx = with(density) { 12.dp.roundToPx() }
-    )
-    val animatedPanPx by animateFloatAsState(
-        targetValue = targetPanPx,
-        animationSpec = if (motionSuppressed) {
-            snap()
-        } else {
-            tween(durationMillis = 150, easing = FastOutSlowInEasing)
-        },
-        label = "singleScreenOverlayCursorPan"
+    val animatedPanPx = rememberAnimatedOverlayCursorPanPx(
+        OverlayCursorPanState(
+            overlayVisible = overlayVisible,
+            overlayHeightPx = overlaySheetHeightPx,
+            viewportHeightPx = terminalViewportHeightPx,
+            cursorAnchor = uiState.anchors.terminalCursorAnchor,
+            motionSuppressed = motionSuppressed
+        )
     )
 
     SharedOverlayDeckLayout(
@@ -108,36 +86,15 @@ internal fun SingleScreenOverlayHost(
             )
         },
         overlayControlsContent = {
-            Row(
+            SharedOverlayControlPills(
+                overlayVisible = overlayVisible,
+                onToggleOverlay = actions.layout.onToggleDeckVisibility,
+                onDockBack = actions.layout.onDockSingleScreenDeck,
+                onOpenQuickMenu = uiState.dialogs::openQuickMenu,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .topOverlayControlsPadding(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                DualScreenOverlayControlPill(
-                    glyph = if (overlayVisible) "⌨▾" else "⌨",
-                    contentDesc = if (overlayVisible) {
-                        strings.deck.hideKeyboardAction
-                    } else {
-                        strings.deck.showKeyboardAction
-                    },
-                    highlighted = !overlayVisible,
-                    onClick = actions.layout.onToggleDeckVisibility
-                )
-                if (!overlayVisible) {
-                    DualScreenOverlayControlPill(
-                        glyph = "📌",
-                        contentDesc = strings.deck.dockKeyboardAction,
-                        onClick = actions.layout.onDockSingleScreenDeck
-                    )
-                    DualScreenOverlayControlPill(
-                        glyph = "≡",
-                        contentDesc = strings.deck.dualScreenMenuAction,
-                        onClick = uiState.dialogs::openQuickMenu
-                    )
-                }
-            }
+                    .topOverlayControlsPadding()
+            )
         },
         bottomOverlayContent = {
             val duoImeHost = LocalDuoShellDuoImeHost.current
@@ -148,24 +105,12 @@ internal fun SingleScreenOverlayHost(
                     .then(deckOrbitDimModifier)
                     .onSizeChanged { overlaySheetHeightPx = it.height }
             ) {
-                val streams = uiState.streams
-                if (!useIntegratedDuoIme && (streams.imeSnapshot.hasPreEdit || streams.modifiers.asciiBypassActive)) {
-                    val stripHeightDp = if (streams.imeSnapshot.hasPreEdit && !streams.imeSnapshot.isExpandedWindow) {
-                        DeckProportionConstraints.PORTRAIT_CANDIDATE_STRIP_HEIGHT_DP
-                    } else {
-                        DeckProportionConstraints.PORTRAIT_CONTROL_STRIP_HEIGHT_DP
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(stripHeightDp.dp)
-                    ) {
-                        DockedCandidateStripSlot(
-                            imeSnapshot = streams.imeSnapshot,
-                            modifiers = streams.modifiers,
-                            callbacks = actions.candidate
-                        )
-                    }
+                if (!useIntegratedDuoIme) {
+                    SharedOverlayCandidateStrip(
+                        imeSnapshot = uiState.streams.imeSnapshot,
+                        modifiers = uiState.streams.modifiers,
+                        callbacks = actions.candidate
+                    )
                 }
                 SingleScreenOverlayDeckSheet(
                     uiState = uiState,
@@ -346,52 +291,28 @@ private fun SingleScreenOverlayKeyArea(
                     )
                 }
             }
-            if (showT9SymbolPanel) {
-                BoundT9SymbolPanel(
-                    activeCategory = modifiers.t9SymbolCategory,
-                    heightDp = null,
-                    gridBindings = gridBindings,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                )
-            } else {
-                val keyRowWeights = resolveSpacebarRowHeightWeights(keypadRows)
-                val t9OverlayActive = t9Active &&
-                    streams.imeSnapshot.mode == LiteSchemaMode.T9_PINYIN &&
-                    !modifiers.fnActive &&
-                    modifiers.t9SubPanel == T9SubPanel.NONE
-                val hiddenLeftRows = resolveT9HiddenLeftColumnRowCount(
+            val keyRowWeights = resolveSpacebarRowHeightWeights(keypadRows)
+            val t9OverlayActive = t9Active &&
+                streams.imeSnapshot.mode == LiteSchemaMode.T9_PINYIN &&
+                !modifiers.fnActive &&
+                modifiers.t9SubPanel == T9SubPanel.NONE
+            SharedClassicKeypadArea(
+                state = SharedClassicKeypadState(
+                    keypadRows = keypadRows,
+                    modifiers = modifiers,
+                    imeSnapshot = streams.imeSnapshot,
+                    showT9SymbolPanel = showT9SymbolPanel,
                     t9ModeActive = t9OverlayActive,
-                    imeSnapshot = streams.imeSnapshot
-                )
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(horizontal = 2.dp, vertical = 1.dp)
-                ) {
-                    BoundMultiTouchDeckGrid(
-                        rows = keypadRows,
-                        modifiers = modifiers,
-                        bindings = gridBindings,
-                        layoutOptions = DeckGridLayoutOptions(
-                            rowHeightWeights = keyRowWeights,
-                            hiddenLeftColumnRowCount = hiddenLeftRows,
-                            occluded = streams.imeSnapshot.hasPreEdit && streams.imeSnapshot.isExpandedWindow
-                        )
-                    )
-                    DeckKeypadImeOverlay(
-                        config = DeckKeypadImeOverlayConfig(
-                            imeSnapshot = streams.imeSnapshot,
-                            t9ModeActive = t9OverlayActive,
-                            rowHeightWeights = keyRowWeights
-                        ),
-                        callbacks = actions.candidate,
-                        gridBindings = gridBindings
-                    )
-                }
-            }
+                    heightDp = null,
+                    rowHeightWeights = keyRowWeights,
+                    verticalPaddingDp = 1.dp
+                ),
+                candidateCallbacks = actions.candidate,
+                gridBindings = gridBindings,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            )
         }
     }
 }
