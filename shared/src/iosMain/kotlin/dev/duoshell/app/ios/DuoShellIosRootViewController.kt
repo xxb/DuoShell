@@ -10,9 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
@@ -228,18 +226,11 @@ private fun IosRootDeckContent(
         onToggleSound = { setIosSoundEnabled(services.settingsRepo, !currentSettings.value.soundEnabled) },
         onDismiss = { visibilityHost.hideDeck(hwKeyboardAutoHide) }
     )
-    val extensionRouter = remember(imeBindings, services.sessionController) {
-        createIosIntegratedExtensionRouter(
-            imeBindings.duoImeState,
-            services.sessionController,
-            imeBindings.terminalSink
-        )
-    }
     val auroraMotion = rememberAuroraMotionState(settings.visualTheme, auroraStrikeSeq)
     IosRootDeckViewport(
         IosRootViewportState(
             settings, hwKeyboardAutoHide, services, inputRuntime, layoutActions, visibilityHost,
-            imeBindings, extensionRouter, anchors, auroraMotion, onKeyStrike,
+            imeBindings, imeBindings.extensionRouter, anchors, auroraMotion, onKeyStrike,
             onOpenQuickMenu = { quickMenuOpen = true },
             onCloseQuickMenu = { quickMenuOpen = false },
             quickMenuOpen = quickMenuOpen,
@@ -270,9 +261,7 @@ private fun IosRootDeckViewport(state: IosRootViewportState) {
             if (isOverlayActive) {
                 base
             } else {
-                base.windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-                )
+                base.windowInsetsPadding(WindowInsets.safeDrawing)
             }
         }
         .onGloballyPositioned { coords -> state.anchors.updateRootPosition(coords.positionInRoot(), coords.size.width) }
@@ -347,6 +336,7 @@ private fun rememberIosPaneContext(
     val inputRuntime = state.inputRuntime
     val monoTypeface = LocalCyberMonoTypeface.current
     val deckVisible = state.visibilityHost.isDeckVisible()
+    val onOpenSettings = remember(services) { { services.onOpenSettings?.invoke() } }
     val gridBindings = remember(inputRuntime, settings, monoTypeface, state.anchors, state.onKeyStrike) {
         inputRuntime.buildGridBindings(settings, monoTypeface, state.onKeyStrike, state.anchors::reportKeyStrikeAnchor)
     }
@@ -358,30 +348,44 @@ private fun rememberIosPaneContext(
         state.layoutActions,
         state.visibilityHost,
         state.hwKeyboardAutoHide,
-        deckVisible
+        deckVisible,
+        onOpenSettings
     ) {
         SharedDockToolCallbacks(
             onOpenHosts = { services.onOpenHostManager?.invoke() },
-            onOpenSettings = { services.onOpenSettings?.invoke() },
+            onOpenSettings = onOpenSettings,
             onCycleHandMode = state.layoutActions.onCycleHandMode,
             onToggleLayoutLock = state.layoutActions.onToggleLayoutLock,
             onOpenQuickMenu = state.onOpenQuickMenu,
             onHideKeyboard = if (deckVisible) ({ state.visibilityHost.hideDeck(state.hwKeyboardAutoHide) }) else null
         )
     }
-    return IosDeckSharedPaneContext(
-        settings, metrics, layoutConfig, imeSnapshot, modifiers, state.auroraMotion,
-        effectiveKeyboardMode, state.imeBindings, gridBindings, candidateCallbacks,
-        sessionDockState,
+    val dockToolState = remember(
+        settings.layoutUnlocked,
+        settings.isStreamlinedLayout,
+        settings.pinnedDockTools,
+        settings.handMode
+    ) {
         SharedDockToolState(
             layoutUnlocked = settings.layoutUnlocked,
             isStreamlinedLayout = settings.isStreamlinedLayout,
             pinnedDockTools = settings.pinnedDockTools,
             handMode = settings.handMode
-        ),
-        toolCallbacks, state.layoutActions, inputRuntime.feedbackPort,
-        state.extensionRouter, state.onKeyStrike, { services.onOpenSettings?.invoke() }
-    )
+        )
+    }
+    return remember(
+        settings, metrics, layoutConfig, imeSnapshot, modifiers, state.auroraMotion,
+        effectiveKeyboardMode, state.imeBindings, gridBindings, candidateCallbacks,
+        sessionDockState, dockToolState, toolCallbacks, state.layoutActions,
+        inputRuntime.feedbackPort, state.extensionRouter, state.onKeyStrike, onOpenSettings
+    ) {
+        IosDeckSharedPaneContext(
+            settings, metrics, layoutConfig, imeSnapshot, modifiers, state.auroraMotion,
+            effectiveKeyboardMode, state.imeBindings, gridBindings, candidateCallbacks,
+            sessionDockState, dockToolState, toolCallbacks, state.layoutActions,
+            inputRuntime.feedbackPort, state.extensionRouter, state.onKeyStrike, onOpenSettings
+        )
+    }
 }
 
 @Suppress("LongParameterList")
@@ -410,6 +414,9 @@ private fun rememberIosDuoImeEmbedBindings(
             sendBytes = { bytes -> services.sessionController.sendInputBytes(bytes) }
         )
     }
+    val extensionRouter = remember(duoImeState, services.sessionController, terminalSink) {
+        createIosIntegratedExtensionRouter(duoImeState, services.sessionController, terminalSink)
+    }
     val chromePolicy = remember(settings.visualTheme, einkKaleidoAccent, settings.neonGlassIntensity, uiLocale) {
         DuoShellDuoThemeMapper.buildChromePolicy(
             visualTheme = settings.visualTheme,
@@ -419,10 +426,21 @@ private fun rememberIosDuoImeEmbedBindings(
             pins = IOS_DUOIME_PINS
         )
     }
-    val hostChrome = remember(services.onOpenSettings, settings.hapticEnabled, settings.soundEnabled, onDismiss) {
+    val hostChrome = remember(
+        duoImeState,
+        extensionRouter,
+        services.onOpenSettings,
+        settings.hapticEnabled,
+        settings.soundEnabled,
+        onDismiss
+    ) {
         HostChrome(
             onOpenSettings = services.onOpenSettings,
             onDismiss = onDismiss,
+            onExtensionButton = extensionRouter::handleExtensionButton,
+            onExtensionButtonLongPress = { button ->
+                duoImeState.controller.dispatchExtensionButton(button, longPress = true)
+            },
             hapticEnabled = settings.hapticEnabled,
             onToggleHaptic = onToggleHaptic,
             soundEnabled = settings.soundEnabled,
@@ -431,7 +449,7 @@ private fun rememberIosDuoImeEmbedBindings(
             onExportSketchPngBytes = ::copyPngBytesToIosPasteboard
         )
     }
-    return remember(duoImeState, terminalSink, chromePolicy, hostChrome) {
-        IosDuoImeEmbedBindings(duoImeState, terminalSink, chromePolicy, hostChrome)
+    return remember(duoImeState, terminalSink, chromePolicy, hostChrome, extensionRouter) {
+        IosDuoImeEmbedBindings(duoImeState, terminalSink, chromePolicy, hostChrome, extensionRouter)
     }
 }

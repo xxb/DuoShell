@@ -39,6 +39,7 @@ import dev.duoime.embed.HostChrome
 import dev.duoime.engine.lite.LiteSchemaMode
 import dev.duoshell.app.deck.T9SubPanel
 import dev.duoshell.app.ime.duo.DuoShellTerminalInputSink
+import dev.duoshell.app.ime.duo.IntegratedExtensionButtonRouter
 import dev.duoshell.app.platform.DuoShellPlatformCapabilities
 import dev.duoshell.app.settings.AppSettings
 import dev.duoshell.app.settings.DeckBayModule
@@ -87,7 +88,8 @@ internal data class IosDuoImeEmbedBindings(
     val duoImeState: DuoImeState,
     val terminalSink: DuoShellTerminalInputSink,
     val chromePolicy: ChromePolicy,
-    val hostChrome: HostChrome
+    val hostChrome: HostChrome,
+    val extensionRouter: IntegratedExtensionButtonRouter
 )
 
 @Immutable
