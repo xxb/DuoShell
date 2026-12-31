@@ -118,6 +118,7 @@ internal data class IosRootViewportState(
     val whiteboardHost: IosWhiteboardHostState,
     val telemetryState: HostTelemetryState,
     val herdrBoardState: HerdrBoardState,
+    val bookReaderHost: IosBookReaderHostState,
     val expandedHerdrBoardOpen: Boolean,
     val onExpandHerdrBoard: () -> Unit,
     val onCloseExpandedHerdrBoard: () -> Unit,
@@ -228,56 +229,81 @@ internal fun IosRootDeckOverlayLayer(
             )
             IosCandidateOverlays(ctx, state.anchors, englishBubbleState, deckVisible, isOverlayActive)
         }
-        if (state.quickMenuOpen) {
-            IosRootQuickMenuOverlay(
-                state = IosQuickMenuHostState(
-                    ctx.settings,
-                    LocalTerminalPalette.current.isMonochrome,
-                    deckVisible,
-                    isOverlayActive,
-                    activeScenario
-                ),
-                actions = IosQuickMenuActions(
-                    layoutActions = state.layoutActions,
-                    onToggleDeckVisibility = { state.visibilityHost.toggleDeckVisibility(state.hwKeyboardAutoHide) },
-                    onDockSingleScreenDeck = { state.visibilityHost.dockSingleScreenDeck(state.hwKeyboardAutoHide) },
-                    onTriggerEinkRefresh = state.onTriggerEinkRefresh,
-                    onEnterScreensaver = {
-                        state.onCloseQuickMenu()
-                        state.screensaver.activateManualScreensaver()
-                    },
-                    onOpenSettings = ctx.onOpenSettings,
-                    onDismiss = state.onCloseQuickMenu
-                )
-            )
-        }
-        if (state.whiteboardHost.expandedModalOpen) {
-            val wbBindings = ctx.whiteboardBindings ?: state.whiteboardHost.toSurfaceBindings()
-            val sendToTheater: () -> Unit = remember(state.whiteboardHost) {
-                { state.whiteboardHost.sendToTheater(null) }
-            }
-            CompositionLocalProvider(LocalSketchToTheaterAction provides sendToTheater) {
-                ExpandedWhiteboardModal(
-                    bindings = wbBindings,
-                    onDismiss = { state.whiteboardHost.expandedModalOpen = false }
-                )
-            }
-        }
-        if (state.expandedHerdrBoardOpen) {
-            SharedExpandedHerdrBoardModal(
-                boardState = state.herdrBoardState,
-                activeSession = activeOobSession,
-                callbacks = HerdrBoardModalCallbacks(
-                    onSelectTarget = state.layoutActions.onSelectHerdrBoardTarget,
-                    onRefresh = state.herdrBoardState::requestImmediateRefresh,
-                    onMarkInteraction = state.onMarkInteraction,
-                    onDismiss = state.onCloseExpandedHerdrBoard
-                )
-            )
-        }
-        IosUnifiedModalsHost(settings = state.settings, metrics = ctx.metrics, services = state.services)
-        IosScreensaverOverlaySlot(state)
+        IosExpandedOverlayModals(state, ctx, activeOobSession, deckVisible, isOverlayActive, activeScenario)
     }
+}
+
+@Suppress("LongParameterList")
+@Composable
+private fun IosExpandedOverlayModals(
+    state: IosRootViewportState,
+    ctx: IosDeckSharedPaneContext,
+    activeOobSession: OutOfBandExecSession?,
+    deckVisible: Boolean,
+    isOverlayActive: Boolean,
+    activeScenario: DeckInputScenario
+) {
+    if (state.quickMenuOpen) {
+        IosRootQuickMenuOverlay(
+            state = IosQuickMenuHostState(
+                ctx.settings,
+                LocalTerminalPalette.current.isMonochrome,
+                deckVisible,
+                isOverlayActive,
+                activeScenario
+            ),
+            actions = IosQuickMenuActions(
+                layoutActions = state.layoutActions,
+                onToggleDeckVisibility = { state.visibilityHost.toggleDeckVisibility(state.hwKeyboardAutoHide) },
+                onDockSingleScreenDeck = { state.visibilityHost.dockSingleScreenDeck(state.hwKeyboardAutoHide) },
+                onTriggerEinkRefresh = state.onTriggerEinkRefresh,
+                onEnterScreensaver = {
+                    state.onCloseQuickMenu()
+                    state.screensaver.activateManualScreensaver()
+                },
+                onOpenSettings = ctx.onOpenSettings,
+                onDismiss = state.onCloseQuickMenu
+            )
+        )
+    }
+    if (state.whiteboardHost.expandedModalOpen) {
+        val wbBindings = ctx.whiteboardBindings ?: state.whiteboardHost.toSurfaceBindings()
+        val sendToTheater: () -> Unit = remember(state.whiteboardHost) {
+            { state.whiteboardHost.sendToTheater(null) }
+        }
+        CompositionLocalProvider(LocalSketchToTheaterAction provides sendToTheater) {
+            ExpandedWhiteboardModal(
+                bindings = wbBindings,
+                onDismiss = { state.whiteboardHost.expandedModalOpen = false }
+            )
+        }
+    }
+    if (state.expandedHerdrBoardOpen) {
+        SharedExpandedHerdrBoardModal(
+            boardState = state.herdrBoardState,
+            activeSession = activeOobSession,
+            callbacks = HerdrBoardModalCallbacks(
+                onSelectTarget = state.layoutActions.onSelectHerdrBoardTarget,
+                onRefresh = state.herdrBoardState::requestImmediateRefresh,
+                onMarkInteraction = state.onMarkInteraction,
+                onDismiss = state.onCloseExpandedHerdrBoard
+            )
+        )
+    }
+    IosBookReaderModalSlot(
+        bookReaderHost = state.bookReaderHost,
+        settings = state.settings,
+        settingsRepo = state.services.settingsRepo,
+        modalController = state.services.modalController,
+        onCopyText = { copied ->
+            state.onMarkInteraction()
+            UIPasteboard.generalPasteboard.string = copied
+            state.quickShelfHistory.recordClipboard(copied)
+        },
+        onMarkInteraction = state.onMarkInteraction
+    )
+    IosUnifiedModalsHost(settings = state.settings, metrics = ctx.metrics, services = state.services)
+    IosScreensaverOverlaySlot(state)
 }
 
 @Composable

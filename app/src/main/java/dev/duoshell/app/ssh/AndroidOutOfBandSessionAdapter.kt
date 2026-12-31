@@ -44,6 +44,9 @@ private class ShellSessionOutOfBandAdapter(
     override suspend fun execOutOfBand(command: String, timeoutMs: Long): Result<String> =
         session.execOutOfBand(command = command, timeoutMs = timeoutMs)
 
+    override suspend fun execOutOfBand(command: String, timeoutMs: Long, maxOutputBytes: Int): Result<String> =
+        session.execOutOfBand(command = command, timeoutMs = timeoutMs, maxOutputBytes = maxOutputBytes)
+
     override suspend fun streamOutOfBandPty(
         command: String,
         cols: Int,

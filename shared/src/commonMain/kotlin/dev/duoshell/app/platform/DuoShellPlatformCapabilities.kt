@@ -56,9 +56,9 @@ data class DuoShellPlatformCapabilities(
         )
 
         /**
-         * Phase 4C iOS capability profile enabling the full shared module bay (whiteboard,
-         * trackpad, quick shelf, telemetry, live board, theaters) and OLED screensaver.
-         * Phase 4D adds the shared E-Ink book reader overlay.
+         * Phase 4D iOS capability profile enabling the full shared module bay (whiteboard,
+         * trackpad, quick shelf, telemetry, live board, theaters), OLED screensaver, and
+         * shared E-Ink book reader overlay.
          */
         val IosDefault: DuoShellPlatformCapabilities = DuoShellPlatformCapabilities(
             supportsSecondaryDisplay = false,
@@ -66,7 +66,7 @@ data class DuoShellPlatformCapabilities(
             supportsSystemImeBar = false,
             supportsVoiceInput = false,
             supportsRemoteSshSync = false,
-            supportsBookReader = false,
+            supportsBookReader = true,
             supportsOledScreensaver = true,
             supportsHardwareKeyboardAutoHide = true,
             supportsHandModeToggle = true,

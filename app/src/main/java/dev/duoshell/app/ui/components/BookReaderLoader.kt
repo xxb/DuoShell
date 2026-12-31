@@ -11,18 +11,9 @@ import dev.duoshell.app.ssh.HERDR_READER_SSH_TIMEOUT_MS
 import dev.duoshell.app.ssh.HerdrStyledFetchOptions
 import dev.duoshell.app.ssh.HerdrStyledHistoryPayload
 import dev.duoshell.app.ssh.ShellSession
-import dev.duoshell.app.ssh.fetchHerdrReaderPayload
 import dev.duoshell.app.ssh.fetchHerdrStyledHistory
 import dev.duoshell.terminal.TerminalPaletteSpec
 import kotlinx.coroutines.CancellationException
-
-/**
- * Target focus exported by a remote `hc` / `herdr-core` pane via `OSC 1337;SetUserVar`.
- */
-internal data class HerdrReaderFocus(
-    val terminal: String,
-    val session: String? = null
-)
 
 internal data class BookReaderRemoteHandlers(
     val execRemote: (suspend (String) -> Result<String>)?,
@@ -66,7 +57,8 @@ internal data class BookReaderRemoteHandlers(
 
 /**
  * Loads a [BookDocument] from remote `herdr-core` (`hc connect` styled read-only observe stream
- * first, falling back to `hc get`/`hc read` plain scrollback and finally local buffer extraction).
+ * first, falling back to shared plain scrollback via [SharedBookReaderLoader] and finally local
+ * buffer extraction).
  */
 internal object BookReaderLoader {
 
@@ -154,7 +146,15 @@ internal object BookReaderLoader {
     ): BookDocument {
         if (focus != null && focus.terminal.isNotBlank() && handlers != null) {
             tryLoadStyledRemote(focus, fallbackTitle, handlers)?.let { return it }
-            tryLoadPlainRemote(focus, fallbackTitle, handlers)?.let { return it }
+            val execRemote = handlers.execRemote
+            if (execRemote != null) {
+                SharedBookReaderLoader.tryLoadPlainRemote(
+                    focus = focus,
+                    fallbackTitle = fallbackTitle,
+                    execRemote = execRemote,
+                    parseRemoteText = handlers.parseRemoteText
+                )?.let { return it }
+            }
         }
         return extractLocalFallback()
     }
@@ -173,33 +173,6 @@ internal object BookReaderLoader {
                 runInteractive = runInteractive
             ).getOrNull() ?: return null
             handlers.parseStyledStream(payload, payload.title.ifBlank { fallbackTitle })
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (_: Throwable) {
-            null
-        }
-    }
-
-    private suspend fun tryLoadPlainRemote(
-        focus: HerdrReaderFocus,
-        fallbackTitle: String,
-        handlers: BookReaderRemoteHandlers
-    ): BookDocument? {
-        val execRemote = handlers.execRemote ?: return null
-        return try {
-            fetchHerdrReaderPayload(
-                target = focus.terminal,
-                session = focus.session,
-                lines = HERDR_READER_DEFAULT_LINES,
-                execCommand = execRemote
-            ).getOrNull()?.takeIf { it.rawText.isNotBlank() }?.let { payload ->
-                handlers.parseRemoteText(
-                    payload.rawText,
-                    payload.title.ifBlank { fallbackTitle },
-                    "herdr-core",
-                    payload.isAgent
-                )
-            }
         } catch (ce: CancellationException) {
             throw ce
         } catch (_: Throwable) {

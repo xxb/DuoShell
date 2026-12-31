@@ -666,7 +666,11 @@ private fun BookReaderSpanSecondaryBody(
     val spanState = spec.spanState
     val monoFont = LocalCyberMonoFont.current
     val horizontalRegistry = remember { BookHorizontalScrollRegistry() }
-    val copyFlash = rememberBookCopyFlashState(spec.openGeneration, spanState)
+    val copyFlash = rememberBookCopyFlashState(
+        openGeneration = spec.openGeneration,
+        externalKind = spanState.copyFlashKind,
+        onExternalTrigger = spanState::triggerCopyFlash
+    )
     LaunchedEffect(secondaryMetrics) {
         spanState.secondaryMetrics = secondaryMetrics
     }

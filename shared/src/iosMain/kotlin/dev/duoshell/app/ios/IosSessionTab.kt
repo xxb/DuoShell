@@ -46,7 +46,7 @@ internal class IosTerminalTabState(
     initialCols: Int,
     initialRows: Int,
     onWriteBack: (ByteArray) -> Unit,
-    onHerdrTerminalChanged: (String?) -> Unit = {}
+    onHerdrUserVarChanged: (key: String, value: String?) -> Unit = { _, _ -> }
 ) {
     val terminalIoLock = SharedLock()
     val resizeLock = SharedLock()
@@ -62,8 +62,9 @@ internal class IosTerminalTabState(
         onWriteBack = onWriteBack
     ).apply {
         onUserVarChanged = { key, value ->
-            if (key == "herdr_terminal") {
-                onHerdrTerminalChanged(value?.trim()?.takeIf { it.isNotEmpty() })
+            val clean = value?.trim()?.takeIf { it.isNotEmpty() }
+            if (key == "herdr_terminal" || key == "herdr_session") {
+                onHerdrUserVarChanged(key, clean)
             }
         }
     }
@@ -75,6 +76,7 @@ internal class IosTerminalTabState(
     var connectionState: IosSshConnectionState = IosSshConnectionState.DISCONNECTED
     var handle: IosSshConnectionHandle? = null
     var herdrTerminal: String? = null
+    var herdrSession: String? = null
     var epoch: Long = 0L
     var hasUnreadOutput: Boolean = false
     var closed: Boolean = false

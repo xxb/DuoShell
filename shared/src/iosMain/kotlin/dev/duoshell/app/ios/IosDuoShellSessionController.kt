@@ -12,6 +12,7 @@ import dev.duoshell.app.ssh.HostProfile
 import dev.duoshell.app.ssh.HostSecret
 import dev.duoshell.app.ssh.OutOfBandExecSession
 import dev.duoshell.app.ssh.buildSshSourceTag
+import dev.duoshell.app.ui.components.HerdrReaderFocus
 import dev.duoshell.terminal.TerminalEmulator
 import kotlin.concurrent.AtomicInt
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -157,6 +158,7 @@ class IosDuoShellSessionController(
                 val prevHandle = target.handle
                 target.handle = null
                 target.herdrTerminal = null
+                target.herdrSession = null
                 target.localLineBuffer.clear()
                 tabList.removeAt(idx)
                 tabOobSessions.remove(tabId)
@@ -371,6 +373,7 @@ class IosDuoShellSessionController(
                         tab.handle?.let { handlesToClose += it }
                         tab.handle = null
                         tab.herdrTerminal = null
+                        tab.herdrSession = null
                         tab.localLineBuffer.clear()
                     }
                 }
@@ -404,6 +407,24 @@ class IosDuoShellSessionController(
         }
     }
 
+    internal fun activeBookReaderSource(): IosBookReaderSource {
+        val snapshot = sharedSynchronized(lock) {
+            val tab = currentActiveTab
+            val focus = tab.herdrTerminal?.let { terminal ->
+                HerdrReaderFocus(terminal = terminal, session = tab.herdrSession)
+            }
+            IosBookReaderSource(
+                tabId = tab.id,
+                title = tab.title,
+                emulator = tab.emulator,
+                oobSession = tabOobSessions[tab.id],
+                herdrFocus = focus
+            )
+        }
+        val fallbackTitle = snapshot.emulator.windowTitle.trim().ifEmpty { snapshot.title }
+        return snapshot.copy(title = fallbackTitle)
+    }
+
     private fun handleTabHerdrTerminalChanged(tab: IosTerminalTabState, value: String?) {
         sharedSynchronized(lock) {
             if (disposed.value != 0 || tab.closed) return
@@ -411,6 +432,13 @@ class IosDuoShellSessionController(
             if (currentActiveTab.id == tab.id) {
                 _activeHerdrTerminal.value = value
             }
+        }
+    }
+
+    private fun handleTabHerdrSessionChanged(tab: IosTerminalTabState, value: String?) {
+        sharedSynchronized(lock) {
+            if (disposed.value != 0 || tab.closed) return
+            tab.herdrSession = value
         }
     }
 
@@ -423,7 +451,13 @@ class IosDuoShellSessionController(
             initialCols = currentCols,
             initialRows = currentRows,
             onWriteBack = { bytes -> sendInputBytesToTab(tabRef, bytes) },
-            onHerdrTerminalChanged = { value -> handleTabHerdrTerminalChanged(tabRef, value) }
+            onHerdrUserVarChanged = { key, value ->
+                if (key == "herdr_terminal") {
+                    handleTabHerdrTerminalChanged(tabRef, value)
+                } else {
+                    handleTabHerdrSessionChanged(tabRef, value)
+                }
+            }
         )
         tabOobSessions[id] = IosTabOutOfBandSession(this, tabRef)
         return tabRef
@@ -488,6 +522,7 @@ class IosDuoShellSessionController(
                 val existing = tab.handle
                 tab.handle = null
                 tab.herdrTerminal = null
+                tab.herdrSession = null
                 tab.localLineBuffer.clear()
                 tab.profile = null
                 tab.connectionState = IosSshConnectionState.DISCONNECTED
@@ -514,6 +549,7 @@ class IosDuoShellSessionController(
                     if (tab.closed) return
                     tab.epoch++
                     tab.herdrTerminal = null
+                    tab.herdrSession = null
                     tab.connectionState = IosSshConnectionState.ERROR
                     tab.statusMessage = "SSH transport unavailable"
                     publishActiveTabStateLocked()
@@ -536,6 +572,7 @@ class IosDuoShellSessionController(
                 previousHandle = tab.handle
                 tab.handle = null
                 tab.herdrTerminal = null
+                tab.herdrSession = null
                 tab.epoch++
                 epoch = tab.epoch
                 cols = currentCols
@@ -626,6 +663,7 @@ class IosDuoShellSessionController(
                     tab.epoch++
                     tab.handle = null
                     tab.herdrTerminal = null
+                    tab.herdrSession = null
                     tab.profile = null
                     if (state == IosSshConnectionState.DISCONNECTED) {
                         tab.title = "Local Sandbox"

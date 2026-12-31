@@ -228,6 +228,7 @@ private fun IosRootDeckContent(
     val theaterSignals = remember { TheaterSignalBus() }
     val telemetryState = remember { HostTelemetryState() }
     val herdrBoardState = remember { HerdrBoardState() }
+    val bookReaderHost = rememberIosBookReaderHostState(services.sessionController, services.settingsRepo)
     val isAppForeground by services.modalController.isAppForeground.collectAsState()
     val showHostManager by services.modalController.showHostManager.collectAsState()
     val showSettings by services.modalController.showSettings.collectAsState()
@@ -246,7 +247,7 @@ private fun IosRootDeckContent(
     var expandedWhiteboardOpenFlag by remember { mutableStateOf(false) }
 
     val anyModalOpen = quickMenuOpen || showHostManager || showSettings ||
-        expandedWhiteboardOpenFlag || expandedHerdrBoardOpen
+        expandedWhiteboardOpenFlag || expandedHerdrBoardOpen || bookReaderHost.isOpen
     val screensaver = rememberSharedOledScreensaverState(
         settings = settings,
         modalOrVoiceActive = anyModalOpen,
@@ -318,7 +319,7 @@ private fun IosRootDeckContent(
             settings, hwKeyboardAutoHide, isAppForeground, services, inputRuntime, layoutActions,
             visibilityHost, imeBindings, imeBindings.extensionRouter, anchors, auroraMotion, screensaver,
             terminalPointer, quickShelfHistory, bayCallbacks, theaterSignals, whiteboardHost,
-            telemetryState, herdrBoardState, expandedHerdrBoardOpen,
+            telemetryState, herdrBoardState, bookReaderHost, expandedHerdrBoardOpen,
             onExpandHerdrBoard = {
                 onMarkInteraction()
                 expandedHerdrBoardOpen = true
@@ -553,6 +554,8 @@ private fun rememberIosPaneContext(
         state.layoutActions,
         state.visibilityHost,
         state.hwKeyboardAutoHide,
+        state.bookReaderHost,
+        state.onMarkInteraction,
         deckVisible,
         onOpenHosts,
         onOpenSettings,
@@ -565,6 +568,10 @@ private fun rememberIosPaneContext(
             onToggleLayoutLock = state.layoutActions.onToggleLayoutLock,
             onEnterScreensaver = onEnterScreensaver,
             onOpenQuickMenu = state.onOpenQuickMenu,
+            onOpenBookReader = {
+                state.onMarkInteraction()
+                state.bookReaderHost.open()
+            },
             onHideKeyboard = if (deckVisible) ({ state.visibilityHost.hideDeck(state.hwKeyboardAutoHide) }) else null
         )
     }
