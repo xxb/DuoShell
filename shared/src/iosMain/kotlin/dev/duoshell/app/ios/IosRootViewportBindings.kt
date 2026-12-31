@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import dev.duoime.core.model.FeedbackKey
 import dev.duoime.embed.KeyboardHostCallbacks
 import dev.duoshell.app.feedback.LocalDeckKeyFeedbackPort
 import dev.duoshell.app.feedback.LocalKeyMotionSuppressed
@@ -427,12 +428,12 @@ internal fun createIosKeyboardHostCallbacks(
     feedbackBridge: IosHostFeedbackBridge,
     onKeyStrike: () -> Unit,
     onDismiss: () -> Unit,
-    onFeedbackTap: () -> Unit = {}
+    onFeedbackKeyTap: (FeedbackKey) -> Unit = {}
 ): KeyboardHostCallbacks = KeyboardHostCallbacks(
     onDismissRequested = onDismiss,
-    onFeedbackKey = {
+    onFeedbackKey = { key ->
         onKeyStrike()
-        onFeedbackTap()
+        onFeedbackKeyTap(key)
         feedbackBridge.performKeyHaptic(strong = false)
     },
     onRepeatFeedbackKey = {

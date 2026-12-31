@@ -92,6 +92,64 @@ class SharedPhase4BTheaterAndWhiteboardTest {
     }
 
     @Test
+    fun duoImeFeedbackFilteringAndAlternatingTheaterStrikesWorkInCommonMain() {
+        assertTrue(
+            dev.duoshell.app.ime.duo.shouldRecordDuoImeTheaterStrike(
+                dev.duoime.core.model.FeedbackKey(
+                    dev.duoime.core.model.KeyAction.Enter,
+                    "↵",
+                    dev.duoime.core.model.FeedbackZone.ENTER
+                ),
+                isRepeat = false
+            )
+        )
+        assertEquals(
+            false,
+            dev.duoshell.app.ime.duo.shouldRecordDuoImeTheaterStrike(
+                dev.duoime.core.model.FeedbackKey(
+                    dev.duoime.core.model.KeyAction.ClearPreedit,
+                    "c",
+                    dev.duoime.core.model.FeedbackZone.CANDIDATE
+                ),
+                isRepeat = false
+            )
+        )
+        assertEquals(
+            "SPECIAL:ENTER",
+            dev.duoshell.app.ime.duo.feedbackKeyToDuoShellSpec(
+                dev.duoime.core.model.FeedbackKey(
+                    dev.duoime.core.model.KeyAction.Enter,
+                    "",
+                    dev.duoime.core.model.FeedbackZone.ENTER
+                )
+            ).action
+        )
+
+        val bus = TheaterSignalBus()
+        bus.recordKeySpec(KeySpec(label = "ESC", action = "SPECIAL:ESCAPE"))
+        assertEquals(TheaterKeyImpulseKind.INTERRUPT_PARRY, bus.latestImpulse.value?.kind)
+        assertEquals(1L, bus.latestImpulse.value?.seq)
+
+        bus.recordAlternatingStrike()
+        val firstAlt = bus.latestImpulse.value
+        assertEquals(2L, firstAlt?.seq)
+        assertEquals(TheaterDeckSide.RIGHT, firstAlt?.side)
+
+        bus.recordAlternatingStrike()
+        val secondAlt = bus.latestImpulse.value
+        assertEquals(3L, secondAlt?.seq)
+        assertEquals(TheaterDeckSide.LEFT, secondAlt?.side)
+
+        bus.recordKeySpec(KeySpec(label = "a", action = "CHAR:a"))
+        val letterOne = bus.latestImpulse.value
+        bus.recordKeySpec(KeySpec(label = "b", action = "CHAR:b"))
+        val letterTwo = bus.latestImpulse.value
+        assertEquals(4L, letterOne?.seq)
+        assertEquals(5L, letterTwo?.seq)
+        assertNotEquals(letterOne?.side, letterTwo?.side)
+    }
+
+    @Test
     fun whiteboardOwnershipAndColorMappingMatchContract() {
         assertEquals(WhiteboardInputOwner.FULLSCREEN_MODAL, resolveWhiteboardInputOwner(true, true))
         assertEquals(WhiteboardInputOwner.KEYBOARD_PANEL, resolveWhiteboardInputOwner(false, true))

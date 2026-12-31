@@ -7,6 +7,7 @@ package dev.duoshell.app.ui.components
 import dev.duoime.core.model.ChineseVariant
 import dev.duoime.engine.lite.ChineseConverter
 import dev.duoshell.app.settings.AppLanguage
+import kotlin.concurrent.Volatile
 
 data class EinkPoemEntry(
     val couplet: String,

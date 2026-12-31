@@ -42,7 +42,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import dev.duoime.core.sketch.SketchMode
 import dev.duoime.core.sketch.SketchShapeKind
 import dev.duoime.ui.sketch.DuoSketchCallbacks
@@ -306,7 +305,7 @@ fun ExpandedWhiteboardModal(bindings: WhiteboardSurfaceBindings, onDismiss: () -
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        properties = fullscreenWhiteboardDialogProperties()
     ) {
         ConfigureFullscreenWhiteboardWindow()
         ExpandedWhiteboardModalSurface(

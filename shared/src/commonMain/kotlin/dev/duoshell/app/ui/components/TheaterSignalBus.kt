@@ -92,13 +92,24 @@ class TheaterSignalBus : TheaterDisplaySignalPort {
     }
 
     override fun notifyManualMatchupSelected() {
-        _manualJumpSeq.value += 1L
+        sharedSynchronized(lock) {
+            _manualJumpSeq.value += 1L
+        }
     }
 
     fun recordKeySpec(spec: KeySpec, normalizedX: Float? = null) {
         val kind = classifyKeySpecImpulse(spec)
-        val side = resolveKeySide(spec, normalizedX, nextSeq)
-        emit(side = side, kind = kind)
+        sharedSynchronized(lock) {
+            val side = resolveKeySide(spec, normalizedX, nextSeq)
+            publishLocked(side = side, kind = kind)
+        }
+    }
+
+    fun recordAlternatingStrike(kind: TheaterKeyImpulseKind = TheaterKeyImpulseKind.TAP_STRIKE) {
+        sharedSynchronized(lock) {
+            val side = if (nextSeq % 2L == 0L) TheaterDeckSide.LEFT else TheaterDeckSide.RIGHT
+            publishLocked(side = side, kind = kind)
+        }
     }
 
     fun recordControlBytes(bytes: ByteArray) {
@@ -123,6 +134,12 @@ class TheaterSignalBus : TheaterDisplaySignalPort {
     }
 
     fun emit(side: TheaterDeckSide, kind: TheaterKeyImpulseKind) {
+        sharedSynchronized(lock) {
+            publishLocked(side = side, kind = kind)
+        }
+    }
+
+    private fun publishLocked(side: TheaterDeckSide, kind: TheaterKeyImpulseKind) {
         nextSeq += 1L
         val impulse = TheaterKeyImpulse(
             seq = nextSeq,

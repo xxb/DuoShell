@@ -60,7 +60,6 @@ val SketchSceneJson: Json = Json {
     coerceInputValues = true
 }
 
-@JvmName("buildSketchPhysicsSceneFromInputs")
 fun buildSketchPhysicsScene(
     strokes: List<SketchPhysicsStrokeInput>,
     aspect: Float = DEFAULT_SKETCH_ASPECT

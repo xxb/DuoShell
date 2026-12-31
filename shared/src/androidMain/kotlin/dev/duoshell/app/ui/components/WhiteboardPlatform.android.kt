@@ -10,6 +10,7 @@ import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import dev.duoime.ui.i18n.ProvideDuoLocale
 import dev.duoshell.app.settings.AppLanguage
@@ -19,6 +20,9 @@ import dev.duoshell.app.ui.i18n.resolveEffectiveLocale
 actual fun ProvideSharedDuoLocale(appLanguage: AppLanguage, content: @Composable () -> Unit) {
     ProvideDuoLocale(locale = resolveEffectiveLocale(appLanguage), content = content)
 }
+
+actual fun fullscreenWhiteboardDialogProperties(): DialogProperties =
+    DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
 
 @Composable
 actual fun ConfigureFullscreenWhiteboardWindow() {

@@ -45,6 +45,7 @@ import dev.duoshell.app.ui.SharedSplitDeckColumn
 import dev.duoshell.app.ui.SharedUpperAuxState
 import dev.duoshell.app.ui.components.AuroraMotionState
 import dev.duoshell.app.ui.components.LocalSideRailMotionSuppressed
+import dev.duoshell.app.ui.components.LocalTheaterSignalBus
 import dev.duoshell.app.ui.components.ModifierIndicatorState
 import dev.duoshell.app.ui.components.OneHandedSideRail
 import dev.duoshell.app.ui.components.TheaterSessionSource
@@ -384,8 +385,12 @@ private fun IosOneHandedSideRailSlot(
     val metrics = ctx.metrics
     if (metrics.effectiveSideRailWidthDp <= 0f) return
     val settings = ctx.settings
+    val theaterSignals = LocalTheaterSignalBus.current
     val railOnKeyDown: (KeySpec) -> Unit = if (useIntegratedDuoIme) {
-        { spec -> ctx.extensionRouter.dispatchSideRailKey(spec) }
+        { spec ->
+            theaterSignals?.recordKeySpec(spec)
+            ctx.extensionRouter.dispatchSideRailKey(spec)
+        }
     } else {
         ctx.gridBindings.onKeyDown
     }

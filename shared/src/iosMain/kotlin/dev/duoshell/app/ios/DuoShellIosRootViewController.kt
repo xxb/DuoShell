@@ -38,7 +38,9 @@ import dev.duoime.engine.lite.LiteEngineSnapshot
 import dev.duoshell.app.ime.duo.DuoShellDuoThemeMapper
 import dev.duoshell.app.ime.duo.DuoShellTerminalExtensionSpec
 import dev.duoshell.app.ime.duo.DuoShellTerminalInputSink
+import dev.duoshell.app.ime.duo.feedbackKeyToDuoShellSpec
 import dev.duoshell.app.ime.duo.rememberIosDuoImeState
+import dev.duoshell.app.ime.duo.shouldRecordDuoImeTheaterStrike
 import dev.duoshell.app.platform.DuoShellPlatformCapabilities
 import dev.duoshell.app.platform.LocalPlatformCapabilities
 import dev.duoshell.app.platform.NSUserDefaultsSettingsStore
@@ -54,8 +56,6 @@ import dev.duoshell.app.ui.OledScreensaverState
 import dev.duoshell.app.ui.OledTerminalOutputSource
 import dev.duoshell.app.ui.components.IntegratedKeyboardMountContext
 import dev.duoshell.app.ui.components.ModifierIndicatorState
-import dev.duoshell.app.ui.components.TheaterDeckSide
-import dev.duoshell.app.ui.components.TheaterKeyImpulseKind
 import dev.duoshell.app.ui.components.TheaterSessionSource
 import dev.duoshell.app.ui.components.TheaterSignalBus
 import dev.duoshell.app.ui.components.WhiteboardInputOwner
@@ -309,7 +309,13 @@ private fun IosRootDeckContent(
         onMarkInteraction = onMarkInteraction
     )
     expandedWhiteboardOpenFlag = whiteboardHost.expandedModalOpen
-    BindIosModalScreensaverSync(services.modalController, quickMenuOpen, whiteboardHost.expandedModalOpen, screensaver)
+    BindIosModalScreensaverSync(
+        services.modalController,
+        quickMenuOpen,
+        whiteboardHost.expandedModalOpen,
+        screensaver,
+        theaterSignals
+    )
     val auroraMotion = rememberAuroraMotionState(settings.visualTheme, auroraStrikeSeq)
     IosRootDeckViewport(
         IosRootViewportState(
@@ -554,7 +560,8 @@ private fun BindIosModalScreensaverSync(
     modalController: IosModalHostController,
     quickMenuOpen: Boolean,
     expandedWhiteboardOpen: Boolean,
-    screensaver: OledScreensaverState
+    screensaver: OledScreensaverState,
+    theaterSignals: TheaterSignalBus
 ) {
     LaunchedEffect(quickMenuOpen, modalController) {
         modalController.updateQuickMenuOpen(quickMenuOpen)
@@ -565,9 +572,13 @@ private fun BindIosModalScreensaverSync(
     LaunchedEffect(screensaver.isScreensaverActive, modalController) {
         modalController.updateScreensaverActive(screensaver.isScreensaverActive)
     }
-    LaunchedEffect(modalController, screensaver) {
+    LaunchedEffect(modalController, screensaver, theaterSignals) {
         modalController.hardwareInteractionSeq.drop(1).collect {
+            val wasScreensaver = screensaver.isScreensaverActive
             screensaver.dismissScreensaver()
+            if (!wasScreensaver) {
+                theaterSignals.recordAlternatingStrike()
+            }
         }
     }
 }
@@ -591,7 +602,11 @@ private fun rememberIosDuoImeEmbedBindings(
             feedbackBridge = services.feedbackBridge,
             onKeyStrike = onKeyStrike,
             onDismiss = onDismiss,
-            onFeedbackTap = { theaterSignals.emit(TheaterDeckSide.LEFT, TheaterKeyImpulseKind.TAP_STRIKE) }
+            onFeedbackKeyTap = { key ->
+                if (shouldRecordDuoImeTheaterStrike(key, isRepeat = false)) {
+                    theaterSignals.recordKeySpec(feedbackKeyToDuoShellSpec(key))
+                }
+            }
         )
     )
     LaunchedEffect(duoImeState, settings.imeQuickInputs) {

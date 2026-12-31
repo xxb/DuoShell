@@ -21,6 +21,8 @@ import dev.duoshell.app.ui.components.QuickShelfLogic
 import dev.duoshell.app.ui.components.SharedDeckBayTheaterBindings
 import dev.duoshell.app.ui.components.SharedDeckModuleBay
 import dev.duoshell.app.ui.components.SharedDeckModuleBayBindings
+import dev.duoshell.app.ui.components.TheaterDeckSide
+import dev.duoshell.app.ui.components.TheaterKeyImpulseKind
 import dev.duoshell.app.ui.components.TheaterSignalBus
 import dev.duoshell.app.ui.components.TrackpadPointerBindings
 import dev.duoshell.app.ui.components.TrackpadPointerHostCallbacks
@@ -84,6 +86,10 @@ internal fun rememberIosBayRuntimeCallbacks(
         shelfCallbacks = QuickShelfCallbacks(
             onTriggerTextCommand = { text, enter ->
                 onMarkInteraction()
+                theaterSignals?.emit(
+                    TheaterDeckSide.RIGHT,
+                    if (enter) TheaterKeyImpulseKind.HEAVY_ENTER else TheaterKeyImpulseKind.TAP_STRIKE
+                )
                 inputRuntime.dispatcher.injectQuickCommand(inputRuntime.terminalSink, text, enter)
             },
             onSendControlBytes = { bytes ->
