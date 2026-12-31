@@ -50,19 +50,19 @@ import dev.duoshell.app.ui.theme.NeonGlassColors
 import dev.duoshell.app.ui.theme.ParchmentColors
 import dev.duoshell.app.ui.theme.isEink
 
-internal enum class GamepadHudKind {
+enum class GamepadHudKind {
     DANGER_ARM,
     INFO
 }
 
 @Immutable
-internal data class GamepadHudPayload(
+data class GamepadHudPayload(
     val message: String,
     val badge: String? = null,
     val kind: GamepadHudKind = GamepadHudKind.INFO
 )
 
-internal data class GamepadHudStyle(
+data class GamepadHudStyle(
     val scrimColor: Color,
     val classicFill: Color,
     val classicBorder: Color,
@@ -78,16 +78,13 @@ internal data class GamepadHudStyle(
     val strokeWidthDp: Float
 )
 
-internal fun resolveGamepadHudStyle(
-    visualTheme: DeckVisualTheme,
-    intensity: Float,
-    kind: GamepadHudKind
-): GamepadHudStyle = when (visualTheme) {
-    DeckVisualTheme.NEON_LIQUID_GLASS -> resolveNeonGlassHudStyle(intensity, kind)
-    DeckVisualTheme.CLASSIC_CHARCOAL -> resolveClassicCharcoalHudStyle(kind)
-    DeckVisualTheme.PAPER_PARCHMENT -> resolvePaperParchmentHudStyle(kind)
-    DeckVisualTheme.EINK_MONOCHROME -> resolveEinkHudStyle()
-}
+fun resolveGamepadHudStyle(visualTheme: DeckVisualTheme, intensity: Float, kind: GamepadHudKind): GamepadHudStyle =
+    when (visualTheme) {
+        DeckVisualTheme.NEON_LIQUID_GLASS -> resolveNeonGlassHudStyle(intensity, kind)
+        DeckVisualTheme.CLASSIC_CHARCOAL -> resolveClassicCharcoalHudStyle(kind)
+        DeckVisualTheme.PAPER_PARCHMENT -> resolvePaperParchmentHudStyle(kind)
+        DeckVisualTheme.EINK_MONOCHROME -> resolveEinkHudStyle()
+    }
 
 private fun resolveNeonGlassHudStyle(intensity: Float, kind: GamepadHudKind): GamepadHudStyle {
     val safeIntensity = AppSettings.sanitizeNeonGlassIntensity(intensity)
@@ -201,7 +198,7 @@ private fun resolveEinkHudStyle(): GamepadHudStyle = GamepadHudStyle(
  * and right-stick terminal font-size adjustments across all 4 visual themes.
  */
 @Composable
-internal fun GamepadHudOverlay(payload: GamepadHudPayload?, showBackdropScrim: Boolean, modifier: Modifier = Modifier) {
+fun GamepadHudOverlay(payload: GamepadHudPayload?, showBackdropScrim: Boolean, modifier: Modifier = Modifier) {
     var displayed by remember { mutableStateOf(payload) }
     if (payload != null) {
         displayed = payload

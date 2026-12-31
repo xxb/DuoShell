@@ -31,6 +31,16 @@ private fun isAndroidAmbientMotionAllowed(context: Context): Boolean {
     return animScale > 0.01f && pm?.isPowerSaveMode != true
 }
 
+fun isKeyPulseMotionAllowed(
+    context: Context,
+    motionSuppressed: Boolean = false,
+    forceOverride: Boolean? = null
+): Boolean = when {
+    forceOverride != null -> forceOverride
+    motionSuppressed -> false
+    else -> isAndroidAmbientMotionAllowed(context)
+}
+
 @Composable
 actual fun rememberAmbientMotionPolicy(): Pair<Boolean, () -> Boolean> {
     val context = LocalContext.current

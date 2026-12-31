@@ -43,13 +43,13 @@ import dev.duoshell.app.ui.theme.isEink
 import dev.duoshell.terminal.SpecialKey
 
 @Immutable
-internal data class GamepadCompactPillPayload(
+data class GamepadCompactPillPayload(
     val badge: String,
     val label: String,
     val persistent: Boolean = false
 )
 
-internal sealed interface GamepadFeedbackResolution {
+sealed interface GamepadFeedbackResolution {
     data class KeycapPulse(val keyAction: String) : GamepadFeedbackResolution
     data class CompactPill(val payload: GamepadCompactPillPayload) : GamepadFeedbackResolution
     data object ClearPersistentPill : GamepadFeedbackResolution
@@ -57,7 +57,7 @@ internal sealed interface GamepadFeedbackResolution {
 }
 
 @Immutable
-internal data class GamepadScrollPillLabels(
+data class GamepadScrollPillLabels(
     val scrollUp: String,
     val scrollDown: String,
     val pageUp: String,
@@ -115,7 +115,7 @@ private val SEQUENCE_PILL_LABELS: Map<String, PillTextPair> = mapOf(
     "\u000c" to PillTextPair("LB+Y", "^L")
 )
 
-internal fun resolveGamepadKeycapAction(action: GamepadTerminalAction): String? = when (action) {
+fun resolveGamepadKeycapAction(action: GamepadTerminalAction): String? = when (action) {
     is GamepadTerminalAction.SendSpecialKey -> SPECIAL_KEY_TO_ACTION[action.key]
     is GamepadTerminalAction.SendSequence -> SEQUENCE_TO_ACTION[action.sequence]
     else -> null
@@ -148,36 +148,33 @@ private fun resolvePillTextPair(action: GamepadTerminalAction, scrollLabels: Gam
  * Resolves layered visual feedback for a physical gamepad action:
  * - Highlights/pulses an unobstructed visible virtual keycap when one exists on the deck.
  * - Falls back to a subtle top-edge translucent capsule when no matching keycap is visible or
- *   when it is currently occluded (e.g., Utility Board open, Deck hidden, or Pinyin strip overlay).
+ *   when it is currently occluded.
  */
-internal fun resolveGamepadVisualFeedback(
+fun resolveGamepadVisualFeedback(
     action: GamepadTerminalAction,
     isActionVisible: (String) -> Boolean,
     scrollLabels: GamepadScrollPillLabels
 ): GamepadFeedbackResolution {
-    if (action is GamepadTerminalAction.SetHardwareCtrl) {
-        return if (action.held && !isActionVisible("MOD_CTRL")) {
+    val keyAction = resolveGamepadKeycapAction(action)
+    val pair = resolvePillTextPair(action, scrollLabels)
+    return when {
+        action is GamepadTerminalAction.SetHardwareCtrl && action.held && !isActionVisible("MOD_CTRL") ->
             GamepadFeedbackResolution.CompactPill(
                 GamepadCompactPillPayload(badge = "LB", label = "CTRL", persistent = true)
             )
-        } else if (!action.held) {
+        action is GamepadTerminalAction.SetHardwareCtrl && !action.held ->
             GamepadFeedbackResolution.ClearPersistentPill
-        } else {
-            GamepadFeedbackResolution.None
-        }
+        action is GamepadTerminalAction.SetHardwareCtrl -> GamepadFeedbackResolution.None
+        keyAction != null && isActionVisible(keyAction) -> GamepadFeedbackResolution.KeycapPulse(keyAction)
+        pair != null -> GamepadFeedbackResolution.CompactPill(
+            GamepadCompactPillPayload(badge = pair.badge, label = pair.label, persistent = false)
+        )
+        else -> GamepadFeedbackResolution.None
     }
-    val keyAction = resolveGamepadKeycapAction(action)
-    if (keyAction != null && isActionVisible(keyAction)) {
-        return GamepadFeedbackResolution.KeycapPulse(keyAction)
-    }
-    val pair = resolvePillTextPair(action, scrollLabels) ?: return GamepadFeedbackResolution.None
-    return GamepadFeedbackResolution.CompactPill(
-        GamepadCompactPillPayload(badge = pair.badge, label = pair.label, persistent = false)
-    )
 }
 
 @Stable
-internal class GamepadKeyFeedbackState {
+class GamepadKeyFeedbackState {
     private val mountedGridActions = LinkedHashMap<Any, Set<String>>()
 
     var pulsedAction: String? by mutableStateOf(null)
@@ -236,14 +233,14 @@ internal class GamepadKeyFeedbackState {
     }
 }
 
-internal val LocalGamepadKeyFeedback = staticCompositionLocalOf<GamepadKeyFeedbackState?> { null }
+val LocalGamepadKeyFeedback = staticCompositionLocalOf<GamepadKeyFeedbackState?> { null }
 
 /**
  * Compact, strictly non-interactive top-edge translucent capsule shown for gamepad actions that do
  * not currently have an unobstructed keycap on screen (e.g., `LT/RT` scroll or Utility Board active).
  */
 @Composable
-internal fun GamepadCompactPillOverlay(payload: GamepadCompactPillPayload?, modifier: Modifier = Modifier) {
+fun GamepadCompactPillOverlay(payload: GamepadCompactPillPayload?, modifier: Modifier = Modifier) {
     var displayed by remember { mutableStateOf(payload) }
     if (payload != null) {
         displayed = payload
