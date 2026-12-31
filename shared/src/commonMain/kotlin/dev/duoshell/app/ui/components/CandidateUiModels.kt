@@ -5,6 +5,7 @@
 package dev.duoshell.app.ui.components
 
 import androidx.compose.runtime.Immutable
+import dev.duoime.engine.lite.LiteEngineSnapshot
 
 @Immutable
 data class EnglishBubbleUiState(
@@ -22,4 +23,12 @@ data class FingerStrikeAnchor(
     val keyTopYPx: Float,
     val keyBottomYPx: Float,
     val strikeSeq: Long
+)
+
+@Immutable
+data class DeckKeypadImeOverlayConfig(
+    val imeSnapshot: LiteEngineSnapshot,
+    val t9ModeActive: Boolean,
+    val rowHeightWeights: List<Float> = emptyList(),
+    val showExpandedGrid: Boolean = true
 )
