@@ -24,14 +24,10 @@ import dev.duoshell.app.settings.DeckBayModule
 import dev.duoshell.app.settings.DeckInputScenario
 import dev.duoshell.app.settings.DeckProportionConstraints
 import dev.duoshell.app.settings.KeyboardMode
-import dev.duoshell.app.ui.components.BoundT9SymbolPanel
-import dev.duoshell.app.ui.components.DeckKeypadImeOverlay
-import dev.duoshell.app.ui.components.DeckKeypadImeOverlayConfig
 import dev.duoshell.app.ui.components.DockedCandidateStripSlot
 import dev.duoshell.app.ui.components.HorizontalZoneSplitter
 import dev.duoshell.app.ui.components.PortraitControlStripRow
 import dev.duoshell.app.ui.components.deckAuroraBackdrop
-import dev.duoshell.app.ui.components.resolveT9HiddenLeftColumnRowCount
 import dev.duoshell.app.ui.dock.DeckBottomDockSeparator
 import dev.duoshell.app.ui.i18n.LocalAppStrings
 import dev.duoshell.app.ui.theme.LocalCyberMonoTypeface
@@ -259,46 +255,22 @@ private fun PortraitAuxAndKeypadSection(
         streamlined = settings.isStreamlinedLayout
     ).orEmpty()
 
-    if (showT9SymbolPanel) {
-        BoundT9SymbolPanel(
-            activeCategory = modifiers.t9SymbolCategory,
-            heightDp = metrics.portraitKeypadHeightDp,
-            gridBindings = gridBindings
-        )
-    } else {
-        val t9OverlayActive = t9ActiveInPortrait &&
-            streams.imeSnapshot.mode == LiteSchemaMode.T9_PINYIN &&
-            !modifiers.fnActive &&
-            modifiers.t9SubPanel == T9SubPanel.NONE
-        val hiddenLeftRows = resolveT9HiddenLeftColumnRowCount(
+    val t9OverlayActive = t9ActiveInPortrait &&
+        streams.imeSnapshot.mode == LiteSchemaMode.T9_PINYIN &&
+        !modifiers.fnActive &&
+        modifiers.t9SubPanel == T9SubPanel.NONE
+    SharedClassicKeypadArea(
+        state = SharedClassicKeypadState(
+            keypadRows = keypadRows,
+            modifiers = modifiers,
+            imeSnapshot = streams.imeSnapshot,
+            showT9SymbolPanel = showT9SymbolPanel,
             t9ModeActive = t9OverlayActive,
-            imeSnapshot = streams.imeSnapshot
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(metrics.portraitKeypadHeightDp.dp)
-                .padding(horizontal = 2.dp, vertical = 2.dp)
-        ) {
-            BoundMultiTouchDeckGrid(
-                rows = keypadRows,
-                modifiers = modifiers,
-                bindings = gridBindings,
-                layoutOptions = DeckGridLayoutOptions(
-                    hiddenLeftColumnRowCount = hiddenLeftRows,
-                    occluded = streams.imeSnapshot.hasPreEdit && streams.imeSnapshot.isExpandedWindow
-                )
-            )
-            DeckKeypadImeOverlay(
-                config = DeckKeypadImeOverlayConfig(
-                    imeSnapshot = streams.imeSnapshot,
-                    t9ModeActive = t9OverlayActive
-                ),
-                callbacks = callbacks,
-                gridBindings = gridBindings
-            )
-        }
-    }
+            heightDp = metrics.portraitKeypadHeightDp
+        ),
+        candidateCallbacks = callbacks,
+        gridBindings = gridBindings
+    )
 }
 
 @Composable

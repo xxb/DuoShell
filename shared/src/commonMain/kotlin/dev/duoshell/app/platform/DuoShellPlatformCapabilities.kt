@@ -43,8 +43,8 @@ data class DuoShellPlatformCapabilities(
         )
 
         /**
-         * Phase 1 iOS capability profile. Phases 2–4 flip hand mode, layout unlock, classic
-         * ortholinear deck, OLED screensaver, and book reader to `true` as shared modules land.
+         * Phase 2B-2 iOS capability profile. Phases 3–4 flip OLED screensaver and book reader to
+         * `true` as shared modules land.
          */
         val IosDefault: DuoShellPlatformCapabilities = DuoShellPlatformCapabilities(
             supportsSecondaryDisplay = false,
@@ -55,9 +55,9 @@ data class DuoShellPlatformCapabilities(
             supportsBookReader = false,
             supportsOledScreensaver = false,
             supportsHardwareKeyboardAutoHide = true,
-            supportsHandModeToggle = false,
-            supportsLayoutUnlock = false,
-            supportsClassicKeyboardMode = false
+            supportsHandModeToggle = true,
+            supportsLayoutUnlock = true,
+            supportsClassicKeyboardMode = true
         )
     }
 }

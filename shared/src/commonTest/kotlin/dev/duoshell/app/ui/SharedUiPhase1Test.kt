@@ -12,6 +12,7 @@ import dev.duoshell.app.platform.DuoShellPlatformCapabilities
 import dev.duoshell.app.settings.AppLanguage
 import dev.duoshell.app.settings.AppSettings
 import dev.duoshell.app.settings.DeckVisualTheme
+import dev.duoshell.app.settings.DockToolAction
 import dev.duoshell.app.ssh.ConnectionState
 import dev.duoshell.app.ssh.DisconnectReason
 import dev.duoshell.app.ui.components.DeckQuickMenuCallbacks
@@ -218,7 +219,9 @@ class SharedUiPhase1Test {
             callbacks = quickMenuCallbacks,
             capabilities = DuoShellPlatformCapabilities.IosDefault
         )
-        assertEquals(1, iosEntries.size)
-        assertEquals("⚙", iosEntries.first().icon)
+        assertEquals(
+            listOf(DockToolAction.LAYOUT_LOCK, DockToolAction.HAND_MODE, DockToolAction.SETTINGS),
+            iosEntries.map { it.action }
+        )
     }
 }

@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -2292,14 +2290,12 @@ private fun DuoShellPaneHost(
                     deckOrbitDimModifier = deckOrbitDimModifier
                 )
                 DeckHandMode.LEFT_ONE_HANDED,
-                DeckHandMode.RIGHT_ONE_HANDED -> Row(modifier = Modifier.fillMaxSize()) {
-                    OneHandedDeckLayout(
-                        uiState = uiState,
-                        metrics = metrics,
-                        actions = actions,
-                        deckOrbitDimModifier = deckOrbitDimModifier
-                    )
-                }
+                DeckHandMode.RIGHT_ONE_HANDED -> OneHandedDeckLayout(
+                    uiState = uiState,
+                    metrics = metrics,
+                    actions = actions,
+                    deckOrbitDimModifier = deckOrbitDimModifier
+                )
             }
         }
     }
@@ -2372,7 +2368,7 @@ private fun TwoHandedSplitDeckLayout(
 }
 
 @Composable
-private fun RowScope.OneHandedDeckLayout(
+private fun OneHandedDeckLayout(
     uiState: DuoShellUiState,
     metrics: DeckViewportMetrics,
     actions: DuoShellActions,
@@ -2382,67 +2378,58 @@ private fun RowScope.OneHandedDeckLayout(
     val settings = uiState.streams.settings
     val isLeftHanded = settings.handMode == DeckHandMode.LEFT_ONE_HANDED
     val splitterSign = if (isLeftHanded) 1f else -1f
-    val mergedColumn = @Composable {
-        BoundMergedOneHandedDeckColumn(
-            uiState = uiState,
-            metrics = metrics,
-            typeface = monoTypeface,
-            actions = actions,
-            modifier = deckOrbitDimModifier
-        )
-    }
-    val splitter = @Composable {
-        VerticalDeckSplitter(
-            unlocked = settings.layoutUnlocked,
-            onDragDeltaDp = { dx -> actions.layout.onDragOneHandedWidth(dx * splitterSign, metrics.screenWidthDp) },
-            modifier = deckOrbitDimModifier
-        )
-    }
-    val centerTerminal = @Composable {
-        BoundCenterTerminalPane(
-            uiState = uiState,
-            metrics = metrics,
-            typeface = monoTypeface,
-            actions = actions,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-        )
-    }
-    val sideRail = @Composable { dockOnRightEdge: Boolean ->
-        OneHandedSideRailSlot(
-            dockOnRightEdge = dockOnRightEdge,
-            uiState = uiState,
-            metrics = metrics,
-            actions = actions,
-            modifier = deckOrbitDimModifier
-        )
-    }
-    val railSplitter = @Composable {
-        VerticalDeckSplitter(
-            unlocked = settings.layoutUnlocked,
-            onDragDeltaDp = { dx ->
-                actions.layout.onDragOneHandedSideRailWidth(dx, metrics.screenWidthDp)
-            },
-            modifier = deckOrbitDimModifier
-        )
-    }
 
-    if (isLeftHanded) {
-        mergedColumn()
-        splitter()
-        centerTerminal()
-        if (metrics.isSideRailExpanded) {
-            railSplitter()
-        }
-        sideRail(true)
-    } else {
-        sideRail(false)
-        if (metrics.isSideRailExpanded) {
-            railSplitter()
-        }
-        centerTerminal()
-        splitter()
-        mergedColumn()
-    }
+    SharedOneHandedDeckRow(
+        isLeftHanded = isLeftHanded,
+        isSideRailExpanded = metrics.isSideRailExpanded,
+        slots = SharedOneHandedDeckSlots(
+            mergedColumnContent = {
+                BoundMergedOneHandedDeckColumn(
+                    uiState = uiState,
+                    metrics = metrics,
+                    typeface = monoTypeface,
+                    actions = actions,
+                    modifier = deckOrbitDimModifier
+                )
+            },
+            mainSplitterContent = {
+                VerticalDeckSplitter(
+                    unlocked = settings.layoutUnlocked,
+                    onDragDeltaDp = { dx ->
+                        actions.layout.onDragOneHandedWidth(dx * splitterSign, metrics.screenWidthDp)
+                    },
+                    modifier = deckOrbitDimModifier
+                )
+            },
+            centerTerminalContent = {
+                BoundCenterTerminalPane(
+                    uiState = uiState,
+                    metrics = metrics,
+                    typeface = monoTypeface,
+                    actions = actions,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+            },
+            railSplitterContent = {
+                VerticalDeckSplitter(
+                    unlocked = settings.layoutUnlocked,
+                    onDragDeltaDp = { dx ->
+                        actions.layout.onDragOneHandedSideRailWidth(dx, metrics.screenWidthDp)
+                    },
+                    modifier = deckOrbitDimModifier
+                )
+            },
+            sideRailContent = { dockOnRightEdge ->
+                OneHandedSideRailSlot(
+                    dockOnRightEdge = dockOnRightEdge,
+                    uiState = uiState,
+                    metrics = metrics,
+                    actions = actions,
+                    modifier = deckOrbitDimModifier
+                )
+            }
+        )
+    )
 }

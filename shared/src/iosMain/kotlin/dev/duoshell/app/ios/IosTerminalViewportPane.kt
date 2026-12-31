@@ -2,6 +2,8 @@
  * MIT License
  * Copyright (c) 2026 DuoShell Contributors
  */
+@file:Suppress("MatchingDeclarationName")
+
 package dev.duoshell.app.ios
 
 import androidx.compose.foundation.layout.Box
@@ -18,26 +20,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
-import dev.duoshell.app.platform.LocalPlatformCapabilities
-import dev.duoshell.app.settings.AppSettings
 import dev.duoshell.app.ssh.ConnectionState
 import dev.duoshell.app.ssh.DisconnectReason
 import dev.duoshell.app.ui.components.EinkAntiGhostingOverlay
 import dev.duoshell.app.ui.components.TerminalConnectionBannerSpec
 import dev.duoshell.app.ui.components.TerminalConnectionOverlayBanner
 import dev.duoshell.app.ui.components.TerminalSelectionCopiedPillOverlay
-import dev.duoshell.app.ui.dock.DeckBottomDockSeparator
-import dev.duoshell.app.ui.dock.SessionDockState
 import dev.duoshell.app.ui.dock.SessionTabItem
-import dev.duoshell.app.ui.dock.SharedDockToolCallbacks
-import dev.duoshell.app.ui.dock.SharedDockToolState
-import dev.duoshell.app.ui.dock.SharedMergedDeckBottomDock
 import dev.duoshell.app.ui.i18n.LocalAppStrings
 import dev.duoshell.app.ui.theme.LocalCyberMonoTypeface
 import dev.duoshell.terminal.DuoShellTerminalView
+import dev.duoshell.terminal.InlineImePreEdit
 import dev.duoshell.terminal.LocalTerminalPalette
 import dev.duoshell.terminal.TerminalCursorAnchor
 import dev.duoshell.terminal.TerminalEmulator
@@ -52,31 +51,15 @@ internal data class IosTerminalViewportBindings(
     val copiedBadgeSeq: Long,
     val einkRefreshSeq: Long,
     val connectionBannerSpec: TerminalConnectionBannerSpec?,
+    val inlinePreEdit: InlineImePreEdit? = null,
     val onSelectionCopied: () -> Unit,
     val onTriggerEinkRefresh: () -> Unit,
     val onRetryConnection: () -> Unit,
     val onDismissBanner: () -> Unit,
     val onTapTerminal: () -> Unit,
     val onFontSizeChange: (Float) -> Unit,
-    val onCursorAnchorChanged: (TerminalCursorAnchor?) -> Unit
-)
-
-@Immutable
-internal data class IosUnifiedDockBindings(
-    val settings: AppSettings,
-    val tabs: List<SessionTabItem>,
-    val activeTabId: String?,
-    val closeArmedTabId: String?,
-    val dockHeightDp: Float,
-    val onSelectTab: (String) -> Unit,
-    val onToggleCloseArm: (tabId: String, isSandbox: Boolean, isLongPress: Boolean) -> Unit,
-    val onCloseTab: (String) -> Unit,
-    val onClearCloseArm: () -> Unit,
-    val onCreateTab: () -> Unit,
-    val onOpenHosts: () -> Unit,
-    val onOpenSettings: () -> Unit,
-    val onOpenQuickMenu: () -> Unit,
-    val onHideKeyboard: (() -> Unit)?
+    val onCursorAnchorChanged: (TerminalCursorAnchor?) -> Unit,
+    val onTerminalPaneBoundsChanged: ((Offset, Int) -> Unit)? = null
 )
 
 internal fun mapIosConnectionState(
@@ -122,11 +105,15 @@ internal fun IosTerminalViewportPane(
         modifier = modifier
             .clipToBounds()
             .onSizeChanged { onTerminalHeightPx?.invoke(it.height) }
+            .onGloballyPositioned { coords ->
+                bindings.onTerminalPaneBoundsChanged?.invoke(coords.positionInRoot(), coords.size.width)
+            }
     ) {
         DuoShellTerminalView(
             emulator = bindings.activeEmulator,
             fontSizeSp = bindings.fontSizeSp,
             typeface = monoTypeface,
+            inlinePreEdit = bindings.inlinePreEdit,
             onFontSizeChange = bindings.onFontSizeChange,
             onTerminalResize = { cols, rows, _, _ ->
                 bindings.sessionController.resizeTerminal(cols, rows)
@@ -172,56 +159,4 @@ internal fun IosTerminalViewportPane(
             )
         }
     }
-}
-
-@Composable
-internal fun IosUnifiedBottomDock(bindings: IosUnifiedDockBindings) {
-    val sessionDockState = remember(bindings) {
-        SessionDockState(
-            tabs = bindings.tabs,
-            activeTabId = bindings.activeTabId,
-            closeArmedTabId = bindings.closeArmedTabId,
-            hapticEnabled = bindings.settings.hapticEnabled,
-            onSelectTab = bindings.onSelectTab,
-            onToggleCloseArm = bindings.onToggleCloseArm,
-            onCloseTab = bindings.onCloseTab,
-            onClearCloseArm = bindings.onClearCloseArm,
-            onCreateTab = bindings.onCreateTab
-        )
-    }
-    val toolState = remember(
-        bindings.settings.isStreamlinedLayout,
-        bindings.settings.pinnedDockTools,
-        bindings.settings.handMode
-    ) {
-        SharedDockToolState(
-            layoutUnlocked = false,
-            isStreamlinedLayout = bindings.settings.isStreamlinedLayout,
-            pinnedDockTools = bindings.settings.pinnedDockTools,
-            handMode = bindings.settings.handMode,
-            hideHandModeControls = true
-        )
-    }
-    val toolCallbacks = remember(
-        bindings.onOpenHosts,
-        bindings.onOpenSettings,
-        bindings.onOpenQuickMenu,
-        bindings.onHideKeyboard
-    ) {
-        SharedDockToolCallbacks(
-            onOpenHosts = bindings.onOpenHosts,
-            onOpenSettings = bindings.onOpenSettings,
-            onOpenQuickMenu = bindings.onOpenQuickMenu,
-            onHideKeyboard = bindings.onHideKeyboard
-        )
-    }
-    DeckBottomDockSeparator()
-    SharedMergedDeckBottomDock(
-        handMode = bindings.settings.handMode,
-        sessionDockState = sessionDockState,
-        dockToolState = toolState,
-        toolCallbacks = toolCallbacks,
-        dockHeight = bindings.dockHeightDp.dp,
-        capabilities = LocalPlatformCapabilities.current
-    )
 }

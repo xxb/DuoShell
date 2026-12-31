@@ -5,15 +5,6 @@
 package dev.duoshell.app.ui
 
 import android.graphics.Typeface
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -30,21 +21,13 @@ import dev.duoshell.app.ime.duo.LocalDuoShellDuoImeHost
 import dev.duoshell.app.settings.DeckBayModule
 import dev.duoshell.app.settings.DeckHandMode
 import dev.duoshell.app.settings.DeckInputScenario
-import dev.duoshell.app.settings.DeckProportionConstraints
 import dev.duoshell.app.settings.DeckVisualTheme
 import dev.duoshell.app.settings.DockToolAction
 import dev.duoshell.app.settings.KeyboardMode
 import dev.duoshell.app.ssh.ShellSession
-import dev.duoshell.app.ui.components.BoundT9SymbolPanel
-import dev.duoshell.app.ui.components.DeckKeypadImeOverlay
-import dev.duoshell.app.ui.components.DeckKeypadImeOverlayConfig
-import dev.duoshell.app.ui.components.HorizontalZoneSplitter
 import dev.duoshell.app.ui.components.LocalSideRailMotionSuppressed
 import dev.duoshell.app.ui.components.ModifierIndicatorState
 import dev.duoshell.app.ui.components.OneHandedSideRail
-import dev.duoshell.app.ui.components.deckAuroraBackdrop
-import dev.duoshell.app.ui.components.resolveT9HiddenLeftColumnRowCount
-import dev.duoshell.app.ui.dock.DeckBottomDockSeparator
 import dev.duoshell.app.ui.theme.isEink
 
 private data class MergedOneHandedColumnState(
@@ -244,157 +227,81 @@ private fun MergedOneHandedDeckColumn(
     val voice = columnDeps.voice
     val duoImeHost = LocalDuoShellDuoImeHost.current
     val useIntegratedDuoIme = columnState.keyboardMode == KeyboardMode.INTEGRATED_DUOIME && duoImeHost != null
-
-    BoxWithConstraints(
-        modifier = modifier
-            .width(columnState.widthDp.dp)
-            .fillMaxHeight()
-            .deckAuroraBackdrop(
-                visualTheme = columnState.visualTheme,
-                intensity = columnState.neonGlassIntensity,
-                auroraPhaseRad = aurora.phaseRad,
-                auroraEnergy = effectiveAuroraEnergy,
-                mirrorHorizontally = columnState.handMode == DeckHandMode.RIGHT_ONE_HANDED
-            )
-    ) {
-        val totalHeightDp = maxHeight.value
-        val chromeHeightDp = columnState.bottomDockHeightDp + columnState.bottomPaddingDp + 12f
-        val availForBayAndKeyboardDp = (totalHeightDp - chromeHeightDp).coerceAtLeast(0f)
-        val desiredKeyboardDp = maxOf(
-            columnState.effectiveKeypadHeightDp,
-            DeckProportionConstraints.MIN_INTEGRATED_DUOIME_HEIGHT_DP
-        )
-        val (integratedBayBudgetDp, integratedKeyboardDp) = DeckProportionConstraints.resolveIntegratedKeyboardBudget(
-            availableHeightDp = availForBayAndKeyboardDp,
-            desiredBayHeightDp = (availForBayAndKeyboardDp - desiredKeyboardDp).coerceAtLeast(0f)
-        )
-
-        Column(modifier = Modifier.fillMaxHeight()) {
-            if (!useIntegratedDuoIme || integratedBayBudgetDp >= DeckProportionConstraints.MIN_COMPACT_AUX_HEIGHT_DP) {
-                // Upper auxiliary section: modular DeckModuleBay + optional Stretch stepper + 2x6 merged cluster
-                DeckUpperAuxPanelBody(
-                    auxState = DeckUpperAuxState(
-                        auxRows = if (useIntegratedDuoIme) emptyList() else columnState.mergedAuxRows,
-                        modifiers = columnState.modifiers,
-                        bayModule = columnState.primaryBayModule,
-                        onSelectBayModule = columnState.onSelectPrimaryBayModule,
-                        liftStepper = DeckLiftStepperState(
-                            layoutUnlocked = columnState.layoutUnlocked,
-                            bottomPaddingDp = columnState.bottomPaddingDp,
-                            onAdjustBottomPadding = columnState.onAdjustBottomPadding
-                        ),
+    SharedOneHandedDeckColumn(
+        config = SharedOneHandedColumnConfig(
+            handMode = columnState.handMode,
+            widthDp = columnState.widthDp,
+            keypadHeightDp = columnState.effectiveKeypadHeightDp,
+            bottomDockHeightDp = columnState.bottomDockHeightDp,
+            bottomPaddingDp = columnState.bottomPaddingDp,
+            layoutUnlocked = columnState.layoutUnlocked,
+            visualTheme = columnState.visualTheme,
+            neonGlassIntensity = columnState.neonGlassIntensity,
+            auroraPhaseRad = aurora.phaseRad,
+            auroraEnergy = effectiveAuroraEnergy,
+            useIntegratedDuoIme = useIntegratedDuoIme,
+            auxState = SharedUpperAuxState(
+                auxRows = columnState.mergedAuxRows,
+                modifiers = columnState.modifiers,
+                liftStepper = SharedDeckLiftStepperState(
+                    layoutUnlocked = columnState.layoutUnlocked,
+                    bottomPaddingDp = columnState.bottomPaddingDp,
+                    onAdjustBottomPadding = columnState.onAdjustBottomPadding
+                ),
+                isStreamlinedLayout = columnState.isStreamlinedLayout,
+                auxCollapsed = columnState.auxCollapsed,
+                onToggleAuxCollapsed = columnState.onToggleAuxCollapsed
+            ),
+            keypadState = SharedClassicKeypadState(
+                keypadRows = columnState.mergedKeypadRows,
+                modifiers = columnState.modifiers,
+                imeSnapshot = columnState.imeSnapshot,
+                showT9SymbolPanel = columnState.showT9SymbolPanel,
+                t9ModeActive = columnState.t9LeftRailActive
+            ),
+            onDragKeypadHeight = columnState.onDragKeypadHeight
+        ),
+        gridBindings = columnDeps.gridBindings,
+        candidateCallbacks = columnDeps.candidateCallbacks,
+        modifier = modifier,
+        slots = SharedOneHandedColumnSlots(
+            bayContent = { bayModifier ->
+                BoundDeckModuleBay(
+                    module = columnState.primaryBayModule,
+                    onSelectModule = columnState.onSelectPrimaryBayModule,
+                    actions = columnDeps.bayActions,
+                    modifier = bayModifier
+                )
+            },
+            integratedDuoImeContent = { panelModifier ->
+                if (duoImeHost != null) {
+                    IntegratedDuoImePanel(
+                        host = duoImeHost,
+                        modifier = panelModifier,
+                        onOpenSettings = columnState.onOpenSettings
+                    )
+                }
+            },
+            bottomDockContent = {
+                MergedDeckBottomDock(
+                    handMode = columnState.handMode,
+                    sessionBindings = columnDeps.sessionBindings,
+                    dockState = DeckDockToolState(
+                        layoutUnlocked = columnState.layoutUnlocked,
+                        voiceListening = voice.isListening,
+                        voicePartial = voice.partialText,
+                        voiceHintKind = voice.hintKind,
                         isStreamlinedLayout = columnState.isStreamlinedLayout,
-                        auxCollapsed = columnState.auxCollapsed || useIntegratedDuoIme,
-                        onToggleAuxCollapsed = columnState.onToggleAuxCollapsed
+                        pinnedDockTools = columnState.pinnedDockTools,
+                        handMode = columnState.handMode,
+                        activeSession = columnState.activeSession
                     ),
-                    bayActions = columnDeps.bayActions,
-                    gridBindings = columnDeps.gridBindings,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
+                    toolCallbacks = columnDeps.toolCallbacks,
+                    dockHeight = columnState.bottomDockHeightDp.dp
                 )
             }
-
-            HorizontalZoneSplitter(
-                unlocked = columnState.layoutUnlocked,
-                onDragDeltaDp = columnState.onDragKeypadHeight
-            )
-
-            OneHandedLowerKeypadSlot(
-                columnState = columnState,
-                columnDeps = columnDeps,
-                integratedKeyboardDp = integratedKeyboardDp,
-                bayCollapsedForIntegrated = integratedBayBudgetDp < DeckProportionConstraints.MIN_COMPACT_AUX_HEIGHT_DP,
-                modifier = if (useIntegratedDuoIme &&
-                    integratedBayBudgetDp < DeckProportionConstraints.MIN_COMPACT_AUX_HEIGHT_DP
-                ) {
-                    Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                } else {
-                    Modifier.fillMaxWidth()
-                }
-            )
-
-            DeckBottomDockSeparator()
-
-            MergedDeckBottomDock(
-                handMode = columnState.handMode,
-                sessionBindings = columnDeps.sessionBindings,
-                dockState = DeckDockToolState(
-                    layoutUnlocked = columnState.layoutUnlocked,
-                    voiceListening = voice.isListening,
-                    voicePartial = voice.partialText,
-                    voiceHintKind = voice.hintKind,
-                    isStreamlinedLayout = columnState.isStreamlinedLayout,
-                    pinnedDockTools = columnState.pinnedDockTools,
-                    handMode = columnState.handMode,
-                    activeSession = columnState.activeSession
-                ),
-                toolCallbacks = columnDeps.toolCallbacks,
-                dockHeight = columnState.bottomDockHeightDp.dp
-            )
-
-            Spacer(modifier = Modifier.height(columnState.bottomPaddingDp.dp))
-        }
-    }
-}
-
-@Composable
-private fun OneHandedLowerKeypadSlot(
-    columnState: MergedOneHandedColumnState,
-    columnDeps: MergedOneHandedColumnDeps,
-    integratedKeyboardDp: Float,
-    bayCollapsedForIntegrated: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val duoImeHost = LocalDuoShellDuoImeHost.current
-    if (columnState.keyboardMode == KeyboardMode.INTEGRATED_DUOIME && duoImeHost != null) {
-        val panelModifier = if (bayCollapsedForIntegrated) {
-            modifier
-        } else {
-            modifier.height(integratedKeyboardDp.dp)
-        }
-        IntegratedDuoImePanel(
-            host = duoImeHost,
-            modifier = panelModifier,
-            onOpenSettings = columnState.onOpenSettings
         )
-    } else if (columnState.showT9SymbolPanel) {
-        BoundT9SymbolPanel(
-            activeCategory = columnState.modifiers.t9SymbolCategory,
-            heightDp = columnState.effectiveKeypadHeightDp,
-            gridBindings = columnDeps.gridBindings
-        )
-    } else {
-        // Golden Thumb Zone: Full 10x6 Ortholinear Matrix (or 5x4 T9 / 123 panel) lifted above Bottom Dock
-        val hiddenLeftRows = resolveT9HiddenLeftColumnRowCount(
-            t9ModeActive = columnState.t9LeftRailActive,
-            imeSnapshot = columnState.imeSnapshot
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(columnState.effectiveKeypadHeightDp.dp)
-                .padding(horizontal = 2.dp, vertical = 2.dp)
-        ) {
-            BoundMultiTouchDeckGrid(
-                rows = columnState.mergedKeypadRows,
-                modifiers = columnState.modifiers,
-                bindings = columnDeps.gridBindings,
-                layoutOptions = DeckGridLayoutOptions(hiddenLeftColumnRowCount = hiddenLeftRows)
-            )
-            DeckKeypadImeOverlay(
-                config = DeckKeypadImeOverlayConfig(
-                    imeSnapshot = columnState.imeSnapshot,
-                    t9ModeActive = columnState.t9LeftRailActive,
-                    showExpandedGrid = false
-                ),
-                callbacks = columnDeps.candidateCallbacks,
-                gridBindings = columnDeps.gridBindings
-            )
-        }
-    }
+    )
 }
 
 @Composable

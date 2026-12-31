@@ -5,19 +5,10 @@
 package dev.duoshell.app.ui
 
 import android.graphics.Typeface
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import dev.duoshell.app.deck.KeySpec
 import dev.duoshell.app.feedback.KeyFeedbackController
 import dev.duoshell.app.feedback.LocalKeyFeedbackController
@@ -49,9 +40,6 @@ import dev.duoshell.app.ui.components.TrackpadPointerBindings
 import dev.duoshell.app.ui.components.WhiteboardSurfaceBindings
 import dev.duoshell.app.ui.voice.VoiceHintKind
 import dev.duoshell.terminal.TerminalPointerDragMode
-
-private val UPPER_SIX_KEY_CLUSTER_HEIGHT = 104.dp
-private val STREAMLINED_AUX_CLUSTER_HEIGHT = 50.dp
 
 @Stable
 internal data class DeckBayHostActions(
@@ -469,86 +457,30 @@ internal fun DeckUpperAuxPanelBody(
     gridBindings: DeckKeyGridBindings,
     modifier: Modifier = Modifier
 ) {
-    val liftStepper = auxState.liftStepper
-    if (liftStepper != null) {
-        BoxWithConstraints(modifier = modifier) {
-            val showStepper = liftStepper.layoutUnlocked && maxHeight >= 136.dp
-            DeckUpperAuxColumnContent(
-                auxState = auxState,
-                showStepper = showStepper,
-                bayActions = bayActions,
-                gridBindings = gridBindings,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-    } else {
-        DeckUpperAuxColumnContent(
-            auxState = auxState,
-            showStepper = false,
-            bayActions = bayActions,
-            gridBindings = gridBindings,
-            modifier = modifier
-        )
-    }
-}
-
-@Composable
-private fun DeckUpperAuxColumnContent(
-    auxState: DeckUpperAuxState,
-    showStepper: Boolean,
-    bayActions: DeckBayHostActions,
-    gridBindings: DeckKeyGridBindings,
-    modifier: Modifier = Modifier
-) {
-    val liftStepper = auxState.liftStepper
-    Column(
-        modifier = modifier.padding(top = 6.dp, bottom = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        BoundDeckModuleBay(
-            module = auxState.bayModule,
-            onSelectModule = auxState.onSelectBayModule,
-            actions = bayActions,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(horizontal = 6.dp)
-        )
-
-        if (showStepper && liftStepper != null) {
-            BottomOffsetStepperPill(
-                bottomPaddingDp = liftStepper.bottomPaddingDp,
-                onAdjustBottomPadding = liftStepper.onAdjustBottomPadding,
-                modifier = Modifier.padding(horizontal = 6.dp)
-            )
-        }
-
-        if (auxState.isStreamlinedLayout) {
-            AuxStripToggleBar(
-                collapsed = auxState.auxCollapsed,
-                onToggle = auxState.onToggleAuxCollapsed,
-                modifier = Modifier.padding(horizontal = 6.dp)
-            )
-        }
-
-        if (!auxState.isStreamlinedLayout || !auxState.auxCollapsed) {
-            val auxHeight = if (auxState.isStreamlinedLayout) {
-                STREAMLINED_AUX_CLUSTER_HEIGHT
-            } else {
-                UPPER_SIX_KEY_CLUSTER_HEIGHT
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(auxHeight)
-                    .padding(horizontal = 2.dp)
-            ) {
-                BoundMultiTouchDeckGrid(
-                    rows = auxState.auxRows,
-                    modifiers = auxState.modifiers,
-                    bindings = gridBindings
+    SharedUpperAuxPanelBody(
+        auxState = SharedUpperAuxState(
+            auxRows = auxState.auxRows,
+            modifiers = auxState.modifiers,
+            liftStepper = auxState.liftStepper?.let {
+                SharedDeckLiftStepperState(
+                    layoutUnlocked = it.layoutUnlocked,
+                    bottomPaddingDp = it.bottomPaddingDp,
+                    onAdjustBottomPadding = it.onAdjustBottomPadding
                 )
-            }
+            },
+            isStreamlinedLayout = auxState.isStreamlinedLayout,
+            auxCollapsed = auxState.auxCollapsed,
+            onToggleAuxCollapsed = auxState.onToggleAuxCollapsed
+        ),
+        gridBindings = gridBindings,
+        modifier = modifier,
+        bayContent = { bayModifier ->
+            BoundDeckModuleBay(
+                module = auxState.bayModule,
+                onSelectModule = auxState.onSelectBayModule,
+                actions = bayActions,
+                modifier = bayModifier
+            )
         }
-    }
+    )
 }
