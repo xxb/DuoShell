@@ -223,7 +223,7 @@ private fun IosScreensaverOverlaySlot(state: IosRootViewportState) {
         session = snapshot,
         onWake = onWake,
         config = ScreensaverOverlayConfig(
-            screensaverWindowBrightness = state.settings.oledScreensaverBrightness
+            screensaverWindowBrightness = state.settings.screensaverWindowBrightness
         )
     )
 }
