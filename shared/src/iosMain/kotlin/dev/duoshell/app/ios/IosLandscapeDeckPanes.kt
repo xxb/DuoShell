@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import dev.duoime.embed.DuoImeKeyboard
 import dev.duoime.engine.lite.LiteEngineSnapshot
@@ -79,8 +80,15 @@ internal data class IosDeckSharedPaneContext(
     val quickShelfHistory: IosQuickShelfHistoryState,
     val quickShelfCallbacks: IosBayRuntimeCallbacks,
     val onMarkInteraction: () -> Unit,
-    val portraitBoardActive: Boolean
+    val portraitBoardActive: Boolean,
+    val deckAlphaProvider: () -> Float = { 1f },
+    val auroraSuppressed: Boolean = false
 )
+
+internal fun Modifier.iosDeckDim(ctx: IosDeckSharedPaneContext): Modifier =
+    graphicsLayer { alpha = ctx.deckAlphaProvider() }
+
+internal fun IosDeckSharedPaneContext.effectiveAuroraEnergy(): Float = if (auroraSuppressed) 0f else auroraMotion.energy
 
 /**
  * Full-parity iOS two-handed `6×5` split ortholinear thumb deck mirroring Android's
@@ -100,7 +108,8 @@ internal fun IosTwoHandedSplitDeckPane(
         leftSplitterContent = {
             VerticalDeckSplitter(
                 unlocked = settings.layoutUnlocked,
-                onDragDeltaDp = { dx -> ctx.layoutActions.onDragLeftSplitWidth(dx, metrics.screenWidthDp) }
+                onDragDeltaDp = { dx -> ctx.layoutActions.onDragLeftSplitWidth(dx, metrics.screenWidthDp) },
+                modifier = Modifier.iosDeckDim(ctx)
             )
         },
         centerTerminalContent = { terminalModifier ->
@@ -109,7 +118,8 @@ internal fun IosTwoHandedSplitDeckPane(
         rightSplitterContent = {
             VerticalDeckSplitter(
                 unlocked = settings.layoutUnlocked,
-                onDragDeltaDp = { dx -> ctx.layoutActions.onDragRightSplitWidth(dx, metrics.screenWidthDp) }
+                onDragDeltaDp = { dx -> ctx.layoutActions.onDragRightSplitWidth(dx, metrics.screenWidthDp) },
+                modifier = Modifier.iosDeckDim(ctx)
             )
         },
         rightDeckContent = { IosSplitRightWing(ctx) }
@@ -130,7 +140,7 @@ private fun IosSplitLeftWing(ctx: IosDeckSharedPaneContext) {
         visualTheme = settings.visualTheme,
         neonGlassIntensity = settings.neonGlassIntensity,
         auroraPhaseRad = ctx.auroraMotion.phaseRad,
-        auroraEnergy = ctx.auroraMotion.energy,
+        auroraEnergy = ctx.effectiveAuroraEnergy(),
         mirrorHorizontally = false,
         auxState = SharedUpperAuxState(
             auxRows = resolveSplitAuxRows(ctx.layoutConfig, streamlined, isLeft = true),
@@ -150,6 +160,7 @@ private fun IosSplitLeftWing(ctx: IosDeckSharedPaneContext) {
     SharedSplitDeckColumn(
         config = leftConfig,
         gridBindings = ctx.gridBindings,
+        modifier = Modifier.iosDeckDim(ctx),
         bayContent = { bayModifier ->
             IosDeckModuleBay(
                 module = settings.effectiveLeftSplitBayModule(),
@@ -183,7 +194,7 @@ private fun IosSplitRightWing(ctx: IosDeckSharedPaneContext) {
         visualTheme = settings.visualTheme,
         neonGlassIntensity = settings.neonGlassIntensity,
         auroraPhaseRad = ctx.auroraMotion.phaseRad,
-        auroraEnergy = ctx.auroraMotion.energy,
+        auroraEnergy = ctx.effectiveAuroraEnergy(),
         mirrorHorizontally = true,
         auxState = SharedUpperAuxState(
             auxRows = resolveSplitAuxRows(ctx.layoutConfig, streamlined, isLeft = false),
@@ -198,6 +209,7 @@ private fun IosSplitRightWing(ctx: IosDeckSharedPaneContext) {
     SharedSplitDeckColumn(
         config = rightConfig,
         gridBindings = ctx.gridBindings,
+        modifier = Modifier.iosDeckDim(ctx),
         bayContent = { bayModifier ->
             IosDeckModuleBay(
                 module = settings.primaryBayModule,
@@ -242,7 +254,8 @@ internal fun IosOneHandedDeckPane(
                     unlocked = settings.layoutUnlocked,
                     onDragDeltaDp = { dx ->
                         ctx.layoutActions.onDragOneHandedWidth(dx * splitterSign, metrics.screenWidthDp)
-                    }
+                    },
+                    modifier = Modifier.iosDeckDim(ctx)
                 )
             },
             centerTerminalContent = {
@@ -253,7 +266,8 @@ internal fun IosOneHandedDeckPane(
                     unlocked = settings.layoutUnlocked,
                     onDragDeltaDp = { dx ->
                         ctx.layoutActions.onDragOneHandedSideRailWidth(dx, metrics.screenWidthDp)
-                    }
+                    },
+                    modifier = Modifier.iosDeckDim(ctx)
                 )
             },
             sideRailContent = { dockOnRightEdge ->
@@ -292,7 +306,7 @@ private fun IosOneHandedMergedWing(ctx: IosDeckSharedPaneContext, isLeftHanded: 
         visualTheme = settings.visualTheme,
         neonGlassIntensity = settings.neonGlassIntensity,
         auroraPhaseRad = ctx.auroraMotion.phaseRad,
-        auroraEnergy = ctx.auroraMotion.energy,
+        auroraEnergy = ctx.effectiveAuroraEnergy(),
         useIntegratedDuoIme = useIntegratedDuoIme,
         auxState = SharedUpperAuxState(
             auxRows = mergedAuxRows,
@@ -319,6 +333,7 @@ private fun IosOneHandedMergedWing(ctx: IosDeckSharedPaneContext, isLeftHanded: 
         config = columnConfig,
         gridBindings = ctx.gridBindings,
         candidateCallbacks = ctx.candidateCallbacks,
+        modifier = Modifier.iosDeckDim(ctx),
         slots = SharedOneHandedColumnSlots(
             bayContent = { bayModifier ->
                 IosDeckModuleBay(
@@ -388,11 +403,12 @@ private fun IosOneHandedSideRailSlot(
             soundVolume = settings.soundVolume,
             feedbackController = ctx.feedbackPort,
             auroraPhaseRad = ctx.auroraMotion.phaseRad,
-            auroraEnergy = ctx.auroraMotion.energy,
+            auroraEnergy = ctx.effectiveAuroraEnergy(),
             onStrikeContact = ctx.onStrikeContact,
             onKeyDown = railOnKeyDown,
             onKeyUp = railOnKeyUp,
-            onSetCollapsed = ctx.layoutActions.onSetSideRailCollapsed
+            onSetCollapsed = ctx.layoutActions.onSetSideRailCollapsed,
+            modifier = Modifier.iosDeckDim(ctx)
         )
     }
 }

@@ -169,6 +169,24 @@ final class IosSettingsBridgeTests: XCTestCase {
         bridge.handleButton(.dpadUp, pressed: true)
         XCTAssertEqual(factory.handle.sentPayloads, [Data("\u{1B}[27u".utf8), Data("\u{1B}[A".utf8)])
 
+        var swallowNextWake = true
+        let wakeSink = IosSessionGamepadSink(
+            sessionController: controller,
+            settingsRepo: settingsRepo,
+            onQuickMenu: {},
+            onHardwareInteraction: {
+                let wasSleeping = swallowNextWake
+                swallowNextWake = false
+                return wasSleeping
+            }
+        )
+        let wakeBridge = GamepadControllerBridge(sink: wakeSink)
+        factory.handle.sentPayloads.removeAll()
+        wakeBridge.handleButton(.buttonB, pressed: true)
+        XCTAssertTrue(factory.handle.sentPayloads.isEmpty)
+        wakeBridge.handleButton(.buttonB, pressed: true)
+        XCTAssertEqual(factory.handle.sentPayloads, [Data("\u{1B}[27u".utf8)])
+
         // Verify Vision.framework linkage & persistent learning status inside DuoShellShared.framework
         XCTAssertEqual(IosUserLearningStorageKt.iosHandwritingEngineStatusName(), "READY")
         XCTAssertEqual(IosUserLearningStorageKt.iosLearningStorageStatusLabel(), "Persistent")

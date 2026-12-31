@@ -16,9 +16,12 @@ protocol GamepadActionSink: AnyObject {
     func scrollLines(_ deltaLines: Int)
     func adjustFontSize(deltaSp: Float)
     func onToggleQuickMenu()
+    func notifyHardwareInteraction() -> Bool
 }
 
 extension GamepadActionSink {
+    func notifyHardwareInteraction() -> Bool { false }
+
     func encodeActionBytes(_ action: GamepadTerminalAction) -> KotlinByteArray? {
         GamepadTerminalMapperKt.encodeGamepadActionBytes(
             action: action,
@@ -39,15 +42,18 @@ final class IosSessionGamepadSink: GamepadActionSink {
     private let sessionController: IosDuoShellSessionController
     private let settingsRepo: AppSettingsRepository
     private let onQuickMenu: () -> Void
+    private let onHardwareInteraction: () -> Bool
 
     init(
         sessionController: IosDuoShellSessionController,
         settingsRepo: AppSettingsRepository,
-        onQuickMenu: @escaping () -> Void
+        onQuickMenu: @escaping () -> Void,
+        onHardwareInteraction: @escaping () -> Bool = { false }
     ) {
         self.sessionController = sessionController
         self.settingsRepo = settingsRepo
         self.onQuickMenu = onQuickMenu
+        self.onHardwareInteraction = onHardwareInteraction
     }
 
     var isApplicationCursorKeys: Bool {
@@ -86,6 +92,10 @@ final class IosSessionGamepadSink: GamepadActionSink {
 
     func onToggleQuickMenu() {
         DispatchQueue.main.async(execute: onQuickMenu)
+    }
+
+    func notifyHardwareInteraction() -> Bool {
+        onHardwareInteraction()
     }
 }
 
@@ -215,6 +225,10 @@ final class GamepadControllerBridge {
 
     /// Deterministic button entrypoint shared by `GCController` callbacks and unit tests.
     func handleButton(_ button: GamepadButton, pressed: Bool, repeatCount: Int32 = 0) {
+        guard withLock({ enabled }) else { return }
+        if pressed && sink.notifyHardwareInteraction() {
+            return
+        }
         let action: GamepadTerminalAction? = withLock {
             guard enabled else { return nil }
             return GamepadTerminalMapperKt.mapGamepadButton(
@@ -262,6 +276,11 @@ final class GamepadControllerBridge {
             return (trig, modifierState.l1Held, lRes, active)
         }
 
+        let hasTriggerEdge = triggerTrans?.scrollUp == true || triggerTrans?.scrollDown == true
+        let hasAnalogActivity = hasTriggerEdge || leftResult?.immediateStep != nil || hasMotion
+        if hasAnalogActivity && sink.notifyHardwareInteraction() {
+            return
+        }
         if let triggerTrans {
             if triggerTrans.scrollUp {
                 let lines = l1Held ? Self.fastPageScrollLines : Self.standardTriggerScrollLines
@@ -298,6 +317,10 @@ final class GamepadControllerBridge {
             return (scroll, tmux, zoom, active)
         }
 
+        let hasTickOutput = scrollStep != nil || tmuxDir != nil || zoomDelta != 0
+        if hasTickOutput && sink.notifyHardwareInteraction() {
+            return
+        }
         if let scrollStep {
             applyAnalogScroll(scrollStep)
         }

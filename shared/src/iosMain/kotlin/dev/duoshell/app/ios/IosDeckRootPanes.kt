@@ -118,14 +118,15 @@ internal fun IosPortraitDeckPane(
     val settings = ctx.settings
     val metrics = ctx.metrics
     SharedPortraitDeckLayout(
-        bottomDeckModifier = Modifier,
+        bottomDeckModifier = Modifier.iosDeckDim(ctx),
         terminalContent = {
             renderTerminal(Modifier.fillMaxSize(), 0f, null)
         },
         splitterContent = {
             HorizontalZoneSplitter(
                 unlocked = settings.layoutUnlocked,
-                onDragDeltaDp = { dy -> ctx.layoutActions.onDragPortraitKeypadHeight(dy, metrics) }
+                onDragDeltaDp = { dy -> ctx.layoutActions.onDragPortraitKeypadHeight(dy, metrics) },
+                modifier = Modifier.iosDeckDim(ctx)
             )
         },
         bottomDeckContent = {
@@ -153,7 +154,7 @@ private fun IosPortraitBottomDeckBody(ctx: IosDeckSharedPaneContext) {
                 visualTheme = settings.visualTheme,
                 intensity = settings.neonGlassIntensity,
                 auroraPhaseRad = ctx.auroraMotion.phaseRad,
-                auroraEnergy = ctx.auroraMotion.energy
+                auroraEnergy = ctx.effectiveAuroraEnergy()
             )
     ) {
         if (metrics.portraitShowStepper) {
@@ -383,6 +384,7 @@ internal fun IosOverlayDeckPane(
                 modifier = Modifier
                     .fillMaxWidth()
                     .onSizeChanged { overlaySheetHeightPx = it.height }
+                    .iosDeckDim(ctx)
             ) {
                 if (!useIntegratedDuoIme) {
                     SharedOverlayCandidateStrip(ctx.imeSnapshot, ctx.modifiers, ctx.candidateCallbacks)
@@ -431,7 +433,7 @@ private fun IosOverlayDeckSheet(
                 visualTheme = visualTheme,
                 intensity = settings.neonGlassIntensity,
                 auroraPhaseRad = ctx.auroraMotion.phaseRad,
-                auroraEnergy = ctx.auroraMotion.energy
+                auroraEnergy = ctx.effectiveAuroraEnergy()
             )
             .windowInsetsPadding(
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)

@@ -49,6 +49,7 @@ import dev.duoshell.app.settings.KeyboardMode
 import dev.duoshell.app.settings.resolveActiveInputScenario
 import dev.duoshell.app.settings.resolveEffectiveKeyboardMode
 import dev.duoshell.app.ui.DeckViewportMetrics
+import dev.duoshell.app.ui.OledScreensaverState
 import dev.duoshell.app.ui.OledTerminalOutputSource
 import dev.duoshell.app.ui.components.ModifierIndicatorState
 import dev.duoshell.app.ui.components.rememberAuroraMotionState
@@ -75,6 +76,7 @@ import dev.duoshell.terminal.LocalTerminalPalette
 import dev.duoshell.terminal.TerminalPaletteRegistry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.drop
 import platform.UIKit.UIPasteboard
 import platform.UIKit.UIViewController
 
@@ -236,13 +238,7 @@ private fun IosRootDeckContent(
         outputSource = OledTerminalOutputSource(activeTabId, activeEmulator.renderVersion)
     )
     val onMarkInteraction: () -> Unit = remember(screensaver) { { screensaver.recordUserInteraction() } }
-
-    LaunchedEffect(quickMenuOpen, services.modalController) {
-        services.modalController.updateQuickMenuOpen(quickMenuOpen)
-    }
-    LaunchedEffect(screensaver.isScreensaverActive, services.modalController) {
-        services.modalController.updateScreensaverActive(screensaver.isScreensaverActive)
-    }
+    BindIosModalScreensaverSync(services.modalController, quickMenuOpen, screensaver)
 
     val onKeyStrike: () -> Unit = remember(onMarkInteraction) {
         {
@@ -260,9 +256,15 @@ private fun IosRootDeckContent(
             copiedBadgeSeq += 1L
         }
     }
-    val inputRuntime = remember(services.sessionController, services.settingsRepo, services.feedbackBridge) {
-        IosDeckInputRuntime(services.sessionController, services.settingsRepo, services.feedbackBridge)
-    }
+    val inputRuntime =
+        remember(services.sessionController, services.settingsRepo, services.feedbackBridge, onMarkInteraction) {
+            IosDeckInputRuntime(
+                sessionController = services.sessionController,
+                settingsRepo = services.settingsRepo,
+                feedbackBridge = services.feedbackBridge,
+                onMarkInteraction = onMarkInteraction
+            )
+        }
     DisposableEffect(inputRuntime) {
         inputRuntime.start()
         onDispose { inputRuntime.dispose() }
@@ -280,6 +282,7 @@ private fun IosRootDeckContent(
         uiLocale,
         services,
         onKeyStrike,
+        onMarkInteraction,
         onToggleHaptic = { setIosHapticEnabled(services.settingsRepo, !currentSettings.value.hapticEnabled) },
         onToggleSound = { setIosSoundEnabled(services.settingsRepo, !currentSettings.value.soundEnabled) },
         onDismiss = { visibilityHost.hideDeck(hwKeyboardAutoHide) }
@@ -426,6 +429,8 @@ private fun rememberIosPaneContext(
     val monoTypeface = LocalCyberMonoTypeface.current
     val deckVisible = state.visibilityHost.isDeckVisible()
     val portraitBoardActive = state.visibilityHost.state.portraitBoardActive
+    val auroraSuppressed = state.screensaver.isDeckDimmed || state.screensaver.isScreensaverActive
+    val deckAlphaProvider: () -> Float = remember(state.screensaver) { { state.screensaver.deckAlpha } }
     val onOpenSettings: () -> Unit = remember(services.modalController, state.onMarkInteraction) {
         {
             state.onMarkInteraction()
@@ -484,15 +489,36 @@ private fun rememberIosPaneContext(
         effectiveKeyboardMode, state.imeBindings, gridBindings, candidateCallbacks,
         sessionDockState, dockToolState, toolCallbacks, state.layoutActions,
         inputRuntime.feedbackPort, state.extensionRouter, state.onKeyStrike, onOpenSettings,
-        state.quickShelfHistory, state.bayCallbacks, state.onMarkInteraction, portraitBoardActive
+        state.quickShelfHistory, state.bayCallbacks, state.onMarkInteraction, portraitBoardActive,
+        deckAlphaProvider, auroraSuppressed
     ) {
         IosDeckSharedPaneContext(
             settings, metrics, layoutConfig, imeSnapshot, modifiers, state.auroraMotion,
             effectiveKeyboardMode, state.imeBindings, gridBindings, candidateCallbacks,
             sessionDockState, dockToolState, toolCallbacks, state.layoutActions,
             inputRuntime.feedbackPort, state.extensionRouter, state.onKeyStrike, onOpenSettings,
-            state.quickShelfHistory, state.bayCallbacks, state.onMarkInteraction, portraitBoardActive
+            state.quickShelfHistory, state.bayCallbacks, state.onMarkInteraction, portraitBoardActive,
+            deckAlphaProvider, auroraSuppressed
         )
+    }
+}
+
+@Composable
+private fun BindIosModalScreensaverSync(
+    modalController: IosModalHostController,
+    quickMenuOpen: Boolean,
+    screensaver: OledScreensaverState
+) {
+    LaunchedEffect(quickMenuOpen, modalController) {
+        modalController.updateQuickMenuOpen(quickMenuOpen)
+    }
+    LaunchedEffect(screensaver.isScreensaverActive, modalController) {
+        modalController.updateScreensaverActive(screensaver.isScreensaverActive)
+    }
+    LaunchedEffect(modalController, screensaver) {
+        modalController.hardwareInteractionSeq.drop(1).collect {
+            screensaver.dismissScreensaver()
+        }
     }
 }
 
@@ -504,6 +530,7 @@ private fun rememberIosDuoImeEmbedBindings(
     uiLocale: PlatformLocale,
     services: IosRootServices,
     onKeyStrike: () -> Unit,
+    onMarkInteraction: () -> Unit,
     onToggleHaptic: () -> Unit,
     onToggleSound: () -> Unit,
     onDismiss: () -> Unit
@@ -516,10 +543,11 @@ private fun rememberIosDuoImeEmbedBindings(
             DuoShellTerminalExtensionSpec.buildEditorContext(quickInputs = settings.imeQuickInputs)
         )
     }
-    val terminalSink = remember(services.sessionController) {
+    val terminalSink = remember(services.sessionController, onMarkInteraction) {
         DuoShellTerminalInputSink(
             emulatorProvider = { services.sessionController.emulator },
-            sendBytes = { bytes -> services.sessionController.sendInputBytes(bytes) }
+            sendBytes = { bytes -> services.sessionController.sendInputBytes(bytes) },
+            onUserActivity = onMarkInteraction
         )
     }
     val extensionRouter = remember(duoImeState, services.sessionController, terminalSink) {

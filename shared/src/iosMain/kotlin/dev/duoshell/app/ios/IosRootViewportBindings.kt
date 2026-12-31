@@ -158,7 +158,6 @@ internal fun IosRootDeckOverlayLayer(
                     val (orbitX, orbitY) = state.screensaver.orbitOffsetPx
                     translationX = orbitX
                     translationY = orbitY
-                    alpha = state.screensaver.deckAlpha
                 }
         ) {
             IosActiveDeckHost(
@@ -356,12 +355,18 @@ internal fun rememberIosViewportBindings(
                     services.modalController.openHostManager()
                 }
             },
-            onDismissBanner = { onDismissBanner(currentBannerKey.value) },
+            onDismissBanner = {
+                onMarkInteraction()
+                onDismissBanner(currentBannerKey.value)
+            },
             onTapTerminal = {
                 onMarkInteraction()
                 visibilityHost.onTerminalTap(currentAutoHide.value)
             },
-            onFontSizeChange = { nextSp -> setIosTerminalFontSizeSp(services.settingsRepo, nextSp) },
+            onFontSizeChange = { nextSp ->
+                onMarkInteraction()
+                setIosTerminalFontSizeSp(services.settingsRepo, nextSp)
+            },
             onCursorAnchorChanged = onCursorAnchorChanged,
             onTerminalPaneBoundsChanged = onTerminalPaneBoundsChanged
         )

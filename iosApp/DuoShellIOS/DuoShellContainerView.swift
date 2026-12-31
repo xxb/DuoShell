@@ -13,6 +13,8 @@ final class HardwareKeyboardHostingViewController: UIViewController {
     private let childComposeController: UIViewController
     private let isApplicationCursorKeys: () -> Bool
     private let onHardwareKeyData: (Data) -> Void
+    private let onHardwareInteraction: () -> Bool
+    private let isScreensaverActive: () -> Bool
     private var windowActions: DuoShellWindowActions
     private var isKeyboardCaptureEnabled: Bool = true
     private var backgroundColorArgb: Int64
@@ -23,13 +25,17 @@ final class HardwareKeyboardHostingViewController: UIViewController {
         windowActions: DuoShellWindowActions,
         initialBackgroundArgb: Int64,
         isApplicationCursorKeys: @escaping () -> Bool,
-        onHardwareKeyData: @escaping (Data) -> Void
+        onHardwareKeyData: @escaping (Data) -> Void,
+        onHardwareInteraction: @escaping () -> Bool = { false },
+        isScreensaverActive: @escaping () -> Bool = { false }
     ) {
         self.childComposeController = childComposeController
         self.windowActions = windowActions
         self.backgroundColorArgb = initialBackgroundArgb
         self.isApplicationCursorKeys = isApplicationCursorKeys
         self.onHardwareKeyData = onHardwareKeyData
+        self.onHardwareInteraction = onHardwareInteraction
+        self.isScreensaverActive = isScreensaverActive
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -41,7 +47,7 @@ final class HardwareKeyboardHostingViewController: UIViewController {
     override var canBecomeFirstResponder: Bool { isKeyboardCaptureEnabled }
 
     override var keyCommands: [UIKeyCommand]? {
-        guard isKeyboardCaptureEnabled, presentedViewController == nil else { return nil }
+        guard isKeyboardCaptureEnabled, presentedViewController == nil, !isScreensaverActive() else { return nil }
         return cachedKeyCommands
     }
 
@@ -101,6 +107,10 @@ final class HardwareKeyboardHostingViewController: UIViewController {
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         guard isKeyboardCaptureEnabled, presentedViewController == nil else {
             super.pressesBegan(presses, with: event)
+            return
+        }
+        // Swallow the wake key press when dismissing OLED screensaver so no bytes reach the PTY.
+        if presses.contains(where: { $0.key != nil }) && onHardwareInteraction() {
             return
         }
         let appCursorKeys = isApplicationCursorKeys()
@@ -198,7 +208,9 @@ struct DuoShellContainerView: UIViewControllerRepresentable {
             isApplicationCursorKeys: { sessionController.emulator.applicationCursorKeys },
             onHardwareKeyData: { data in
                 IosSshBridgesKt.sendInputData(controller: sessionController, data: data)
-            }
+            },
+            onHardwareInteraction: { modalController.notifyHardwareInteraction() },
+            isScreensaverActive: { modalController.isScreensaverActive }
         )
         host.setKeyboardCaptureEnabled(!isModalPresented)
         return host

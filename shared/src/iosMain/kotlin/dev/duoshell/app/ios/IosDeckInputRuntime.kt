@@ -81,7 +81,8 @@ internal class IosDeckInputRuntime(
     feedbackBridge: IosHostFeedbackBridge,
     private val clipboardTextProvider: () -> String? = { UIPasteboard.generalPasteboard.string },
     private val engineFactory: (AppSettings, DeckInputScenario) -> Pair<LiteLocalEngine, EnglishLexicon?> =
-        ::createDefaultIosLocalEngine
+        ::createDefaultIosLocalEngine,
+    private val onMarkInteraction: () -> Unit = {}
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     internal val terminalSink = IosSessionTerminalSink(sessionController)
@@ -129,7 +130,8 @@ internal class IosDeckInputRuntime(
     )
 
     val keySessionListener: MultiTouchKeySessionListener = createDeckKeySessionListener(
-        dispatcher = dispatcher
+        dispatcher = dispatcher,
+        onMarkInteraction = onMarkInteraction
     )
 
     init {

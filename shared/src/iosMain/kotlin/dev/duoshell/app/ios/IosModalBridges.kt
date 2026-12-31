@@ -123,14 +123,20 @@ class IosModalHostController {
     private val _isAppForeground = MutableStateFlow(true)
     val isAppForeground: StateFlow<Boolean> = _isAppForeground.asStateFlow()
 
+    private val _hardwareInteractionSeq = MutableStateFlow(0L)
+    val hardwareInteractionSeq: StateFlow<Long> = _hardwareInteractionSeq.asStateFlow()
+
     private var quickMenuOpen = false
     private var screensaverActive = false
+
+    val isScreensaverActive: Boolean
+        get() = sharedSynchronized(lock) { screensaverActive }
 
     fun openHostManager() {
         sharedSynchronized(lock) {
             _showSettings.value = false
             _showHostManager.value = true
-            publishPresentedLocked()
+            _isModalPresented.value = _showHostManager.value || _showSettings.value || quickMenuOpen
         }
     }
 
@@ -138,14 +144,14 @@ class IosModalHostController {
         sharedSynchronized(lock) {
             _showSettings.value = false
             _showHostManager.value = !_showHostManager.value
-            publishPresentedLocked()
+            _isModalPresented.value = _showHostManager.value || _showSettings.value || quickMenuOpen
         }
     }
 
     fun dismissHostManager() {
         sharedSynchronized(lock) {
             _showHostManager.value = false
-            publishPresentedLocked()
+            _isModalPresented.value = _showHostManager.value || _showSettings.value || quickMenuOpen
         }
     }
 
@@ -153,14 +159,14 @@ class IosModalHostController {
         sharedSynchronized(lock) {
             _showHostManager.value = false
             _showSettings.value = true
-            publishPresentedLocked()
+            _isModalPresented.value = _showHostManager.value || _showSettings.value || quickMenuOpen
         }
     }
 
     fun dismissSettings() {
         sharedSynchronized(lock) {
             _showSettings.value = false
-            publishPresentedLocked()
+            _isModalPresented.value = _showHostManager.value || _showSettings.value || quickMenuOpen
         }
     }
 
@@ -170,7 +176,7 @@ class IosModalHostController {
             _showSettings.value = false
             quickMenuOpen = false
             screensaverActive = false
-            publishPresentedLocked()
+            _isModalPresented.value = false
         }
     }
 
@@ -178,26 +184,30 @@ class IosModalHostController {
         _isAppForeground.value = foreground
     }
 
+    /**
+     * Records hardware keyboard or gamepad activity. Returns `true` when the OLED screensaver was
+     * active so callers swallow the wake input without forwarding bytes or commands to the session.
+     */
+    fun notifyHardwareInteraction(): Boolean = sharedSynchronized(lock) {
+        val wasScreensaver = screensaverActive
+        screensaverActive = false
+        _hardwareInteractionSeq.value += 1L
+        wasScreensaver
+    }
+
     internal fun updateQuickMenuOpen(open: Boolean) {
         sharedSynchronized(lock) {
             if (quickMenuOpen != open) {
                 quickMenuOpen = open
-                publishPresentedLocked()
+                _isModalPresented.value = _showHostManager.value || _showSettings.value || quickMenuOpen
             }
         }
     }
 
     internal fun updateScreensaverActive(active: Boolean) {
         sharedSynchronized(lock) {
-            if (screensaverActive != active) {
-                screensaverActive = active
-                publishPresentedLocked()
-            }
+            screensaverActive = active
         }
-    }
-
-    private fun publishPresentedLocked() {
-        _isModalPresented.value = _showHostManager.value || _showSettings.value || quickMenuOpen || screensaverActive
     }
 }
 

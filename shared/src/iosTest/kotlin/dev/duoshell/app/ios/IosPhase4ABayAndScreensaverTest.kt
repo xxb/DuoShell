@@ -32,9 +32,16 @@ class IosPhase4ABayAndScreensaverTest {
         assertTrue(controller.isAppForeground.value)
 
         controller.updateScreensaverActive(true)
-        assertTrue(controller.isModalPresented.value)
+        assertFalse(controller.isModalPresented.value)
+        assertTrue(controller.isScreensaverActive)
+        assertTrue(controller.notifyHardwareInteraction())
+        assertEquals(1L, controller.hardwareInteractionSeq.value)
+        assertFalse(controller.isScreensaverActive)
+        assertFalse(controller.notifyHardwareInteraction())
+        assertEquals(2L, controller.hardwareInteractionSeq.value)
         controller.updateScreensaverActive(false)
         assertFalse(controller.isModalPresented.value)
+        assertFalse(controller.isScreensaverActive)
     }
 
     @Test
