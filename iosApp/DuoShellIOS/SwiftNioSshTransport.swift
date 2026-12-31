@@ -77,8 +77,10 @@ internal final class Aes256GcmUmac128EtmProtection: DelegatingOpenSshAesGcmProte
 /// `TofuHostKeyStore`, supports password and CryptoKit Ed25519 key authentication, and opens an
 /// interactive `xterm-256color` PTY shell channel with live `WindowChangeRequest` resizes.
 final class SwiftNioSshTransportFactory: IosSshTransportFactory {
-    // Keep bundled native `macName == nil` implementations first so swift-nio-ssh selects them
-    // directly for both aes256-gcm@openssh.com and aes128-gcm@openssh.com after MAC negotiation.
+    // Keep bundled native `macName == nil` implementations first so swift-nio-ssh selects
+    // them by cipher name after MAC negotiation. The alias classes below declare
+    // `aes256-gcm@openssh.com` to advertise ETM/SHA-2 MAC tokens in KEXINIT;
+    // `aes128-gcm@openssh.com` remains handled via the bundled `macName == nil` entry above.
     internal static let preferredTransportProtectionSchemes: [NIOSSHTransportProtection.Type] =
         Constants.bundledTransportProtectionSchemes.map { $0 as NIOSSHTransportProtection.Type } + [
             Aes256GcmHmacSha256EtmProtection.self,
@@ -219,6 +221,11 @@ internal final class SingleAttemptUserAuthDelegate: NIOSSHClientUserAuthenticati
             return
         }
 
+        if attempted {
+            nextChallengePromise.fail(SwiftNioSshAuthError.authenticationRejected)
+            return
+        }
+
         let requiredMethod: NIOSSHAvailableUserAuthenticationMethods
         let requestedName: String
         switch offer {
@@ -237,11 +244,6 @@ internal final class SingleAttemptUserAuthDelegate: NIOSSHClientUserAuthenticati
             nextChallengePromise.fail(
                 SwiftNioSshAuthError.unsupportedAuthMethod(requested: requestedName, available: availableMethods)
             )
-            return
-        }
-
-        if attempted {
-            nextChallengePromise.fail(SwiftNioSshAuthError.authenticationRejected)
             return
         }
 

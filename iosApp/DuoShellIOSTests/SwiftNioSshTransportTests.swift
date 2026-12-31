@@ -12,12 +12,24 @@ import XCTest
 final class SwiftNioSshTransportTests: XCTestCase {
     func testPreferredTransportProtectionSchemesIncludeBundledAndEtmMacAliases() {
         let schemes = SwiftNioSshTransportFactory.preferredTransportProtectionSchemes
-        let cipherNames = schemes.map { $0.cipherName }
-        XCTAssertTrue(cipherNames.contains("aes256-gcm@openssh.com"))
-        XCTAssertTrue(cipherNames.contains("aes128-gcm@openssh.com"))
-        XCTAssertNil(schemes.first?.macName, "Bundled native schemes must stay first so swift-nio-ssh selects them after MAC negotiation.")
+        XCTAssertGreaterThanOrEqual(schemes.count, 2)
+        let leadingBundled = schemes.prefix(2)
+        XCTAssertTrue(
+            leadingBundled.allSatisfy { $0.macName == nil },
+            "Bundled native schemes must stay first so swift-nio-ssh selects them after MAC negotiation."
+        )
+        XCTAssertEqual(
+            Set(leadingBundled.map { $0.cipherName }),
+            ["aes256-gcm@openssh.com", "aes128-gcm@openssh.com"]
+        )
 
-        let macNames = Set(schemes.compactMap { $0.macName })
+        let aliasSchemes = schemes.filter { $0.macName != nil }
+        XCTAssertTrue(
+            aliasSchemes.allSatisfy { $0.cipherName == "aes256-gcm@openssh.com" },
+            "MAC-advertising aliases declare aes256-gcm@openssh.com."
+        )
+
+        let macNames = Set(aliasSchemes.compactMap { $0.macName })
         XCTAssertTrue(macNames.contains("hmac-sha2-256-etm@openssh.com"))
         XCTAssertTrue(macNames.contains("hmac-sha2-512-etm@openssh.com"))
         XCTAssertTrue(macNames.contains("hmac-sha2-256"))
@@ -97,6 +109,20 @@ final class SwiftNioSshTransportTests: XCTestCase {
         XCTAssertThrowsError(try p2.futureResult.wait()) { error in
             guard case SwiftNioSshAuthError.authenticationRejected = error else {
                 return XCTFail("Expected authenticationRejected, got \(error)")
+            }
+        }
+
+        // Rejected password attempt where server follows up with reduced methods ([.publicKey]) still reports authenticationRejected.
+        let reducedFollowUpDelegate = SingleAttemptUserAuthDelegate(profile: profile, secret: secret)
+        let pReduced1 = loop.makePromise(of: NIOSSHUserAuthenticationOffer?.self)
+        reducedFollowUpDelegate.nextAuthenticationType(availableMethods: .all, nextChallengePromise: pReduced1)
+        XCTAssertEqual(try pReduced1.futureResult.wait()?.username, "tester")
+
+        let pReduced2 = loop.makePromise(of: NIOSSHUserAuthenticationOffer?.self)
+        reducedFollowUpDelegate.nextAuthenticationType(availableMethods: [.publicKey], nextChallengePromise: pReduced2)
+        XCTAssertThrowsError(try pReduced2.futureResult.wait()) { error in
+            guard case SwiftNioSshAuthError.authenticationRejected = error else {
+                return XCTFail("Expected authenticationRejected after reduced follow-up methods, got \(error)")
             }
         }
 
