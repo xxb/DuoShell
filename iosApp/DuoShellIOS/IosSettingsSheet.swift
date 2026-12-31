@@ -25,7 +25,12 @@ struct IosSettingsSheet: View {
     @State private var subscription: (any IosBridgeSubscription)?
     @State private var hwKbSubscription: (any IosBridgeSubscription)?
 
-    private let visualThemeOptions: [IosVisualThemeOption] = IosSettingsBridgeKt.allIosVisualThemes()
+    private var visualThemeOptions: [IosVisualThemeOption] {
+        IosSettingsBridgeKt.allIosVisualThemesForLanguage(
+            appLanguage: selectedLanguage,
+            systemLanguageTag: Locale.preferredLanguages.first ?? "en"
+        )
+    }
     private let languageOptions: [AppLanguage] = IosSettingsBridgeKt.allIosAppLanguages()
     private let paletteOptions: [IosTerminalPaletteOption] = IosSettingsBridgeKt.allIosTerminalPalettes()
     private let bounds: IosSettingsBounds = IosSettingsBridgeKt.iosSettingsBounds()

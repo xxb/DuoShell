@@ -16,6 +16,7 @@ import dev.duoshell.app.settings.DeckVisualTheme
 import dev.duoshell.app.settings.MAX_TERMINAL_FONT_SIZE_SP
 import dev.duoshell.app.settings.MIN_TERMINAL_FONT_SIZE_SP
 import dev.duoshell.app.settings.TerminalColorScheme
+import dev.duoshell.app.ui.i18n.resolveAppStringsForTag
 import dev.duoshell.app.ui.theme.themeSurfaceTokens
 import dev.duoshell.terminal.TerminalPaletteRegistry
 import kotlinx.coroutines.CoroutineScope
@@ -24,6 +25,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val KEY_IOS_AUTO_HIDE_HW_KEYBOARD = "ios_auto_hide_deck_hw_keyboard_v1"
@@ -76,22 +78,22 @@ fun iosSettingsBounds(): IosSettingsBounds = IosSettingsBounds(
 fun createIosAppSettingsRepository(store: SettingsKeyValueStore): AppSettingsRepository =
     AppSettingsRepository(store = store, isEinkDevice = false)
 
-/** Returns all 4 deck visual themes with swatch colors derived from [themeSurfaceTokens]. */
-fun allIosVisualThemes(): List<IosVisualThemeOption> = DeckVisualTheme.entries.map { theme ->
-    val tokens = themeSurfaceTokens(theme)
-    val label = when (theme) {
-        DeckVisualTheme.NEON_LIQUID_GLASS -> "Neon Liquid Glass"
-        DeckVisualTheme.CLASSIC_CHARCOAL -> "Classic Charcoal"
-        DeckVisualTheme.PAPER_PARCHMENT -> "Paper Parchment"
-        DeckVisualTheme.EINK_MONOCHROME -> "E-Ink Monochrome"
+/** Returns all 4 deck visual themes with English labels sourced from `AppStrings`. */
+fun allIosVisualThemes(): List<IosVisualThemeOption> = allIosVisualThemesForLanguage(AppLanguage.EN, "en")
+
+/** Returns all 4 deck visual themes with labels localized via `AppStrings` and swatches from [themeSurfaceTokens]. */
+fun allIosVisualThemesForLanguage(appLanguage: AppLanguage, systemLanguageTag: String): List<IosVisualThemeOption> {
+    val strings = resolveAppStringsForTag(appLanguage, systemLanguageTag)
+    return DeckVisualTheme.entries.map { theme ->
+        val tokens = themeSurfaceTokens(theme)
+        IosVisualThemeOption(
+            theme = theme,
+            displayName = strings.visualThemeLabel(theme),
+            isLight = tokens.isLight,
+            previewBgArgb = tokens.deckBg.toArgb().toLong() and 0xFFFFFFFFL,
+            previewAccentArgb = tokens.primaryAccent.toArgb().toLong() and 0xFFFFFFFFL
+        )
     }
-    IosVisualThemeOption(
-        theme = theme,
-        displayName = label,
-        isLight = tokens.isLight,
-        previewBgArgb = tokens.deckBg.toArgb().toLong() and 0xFFFFFFFFL,
-        previewAccentArgb = tokens.primaryAccent.toArgb().toLong() and 0xFFFFFFFFL
-    )
 }
 
 /** Returns all concrete terminal palettes from [TerminalColorScheme] and [TerminalPaletteRegistry]. */
@@ -188,7 +190,7 @@ fun getIosAutoHideHardwareKeyboard(store: SettingsKeyValueStore): Boolean =
 /** Persists `autoHideHardwareKeyboard` in [store] and notifies all open iOS windows. */
 fun setIosAutoHideHardwareKeyboard(store: SettingsKeyValueStore, enabled: Boolean) {
     store.putString(KEY_IOS_AUTO_HIDE_HW_KEYBOARD, enabled.toString())
-    GlobalAutoHideHardwareKeyboardRevision.value += 1L
+    GlobalAutoHideHardwareKeyboardRevision.update { it + 1L }
 }
 
 /** Reactively observes changes to `autoHideHardwareKeyboard` across open iOS windows. */

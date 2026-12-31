@@ -5,12 +5,15 @@
 package dev.duoshell.app.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,10 +25,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +61,8 @@ import dev.duoshell.terminal.TerminalPaletteSpec
 import kotlinx.coroutines.delay
 
 private const val SELECTION_COPIED_BADGE_MS = 1_200L
+private const val EINK_BLACK_PULSE_MS = 90L
+private const val EINK_WHITE_PULSE_MS = 70L
 
 @Immutable
 data class TerminalConnectionBannerSpec(
@@ -436,6 +443,73 @@ fun PortraitStripPill(label: String, highlighted: Boolean, onClick: () -> Unit, 
             fontFamily = LocalCyberMonoFont.current,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Immutable
+data class EinkHostRefreshHooks(
+    val onInvalidate: () -> Unit,
+    val onPostInvalidate: () -> Unit = onInvalidate
+)
+
+@Composable
+fun BoxScope.EinkAntiGhostingOverlay(
+    einkRefreshSeq: Long,
+    onRequestRefresh: () -> Unit,
+    contentDesc: String,
+    modifier: Modifier = Modifier,
+    hostRefreshHooks: EinkHostRefreshHooks? = null
+) {
+    var lastHandledSeq by remember { mutableLongStateOf(einkRefreshSeq) }
+    var einkPulsePhase by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(einkRefreshSeq) {
+        if (einkRefreshSeq > lastHandledSeq) {
+            lastHandledSeq = einkRefreshSeq
+            try {
+                einkPulsePhase = 1
+                withFrameNanos { }
+                hostRefreshHooks?.onInvalidate?.invoke()
+                delay(EINK_BLACK_PULSE_MS)
+                einkPulsePhase = 2
+                withFrameNanos { }
+                hostRefreshHooks?.onInvalidate?.invoke()
+                delay(EINK_WHITE_PULSE_MS)
+            } finally {
+                einkPulsePhase = 0
+                hostRefreshHooks?.onPostInvalidate?.invoke()
+            }
+        }
+    }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .align(Alignment.BottomEnd)
+            .padding(8.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(EinkMonochromeColors.PureWhite.copy(alpha = 0.92f))
+            .border(1.dp, EinkMonochromeColors.PureBlack, RoundedCornerShape(8.dp))
+            .clickable(onClick = onRequestRefresh)
+            .semantics { contentDescription = contentDesc }
+            .padding(horizontal = 9.dp, vertical = 4.dp)
+    ) {
+        Text(
+            text = "⟳",
+            color = EinkMonochromeColors.PureBlack,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = LocalCyberMonoFont.current
+        )
+    }
+
+    if (einkPulsePhase != 0) {
+        val pulseColor = if (einkPulsePhase == 1) Color.Black else Color.White
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(pulseColor)
         )
     }
 }

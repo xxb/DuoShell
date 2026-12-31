@@ -25,6 +25,7 @@ import dev.duoshell.app.platform.LocalPlatformCapabilities
 import dev.duoshell.app.settings.AppSettings
 import dev.duoshell.app.ssh.ConnectionState
 import dev.duoshell.app.ssh.DisconnectReason
+import dev.duoshell.app.ui.components.EinkAntiGhostingOverlay
 import dev.duoshell.app.ui.components.TerminalConnectionBannerSpec
 import dev.duoshell.app.ui.components.TerminalConnectionOverlayBanner
 import dev.duoshell.app.ui.components.TerminalSelectionCopiedPillOverlay
@@ -34,6 +35,7 @@ import dev.duoshell.app.ui.dock.SessionTabItem
 import dev.duoshell.app.ui.dock.SharedDockToolCallbacks
 import dev.duoshell.app.ui.dock.SharedDockToolState
 import dev.duoshell.app.ui.dock.SharedMergedDeckBottomDock
+import dev.duoshell.app.ui.i18n.LocalAppStrings
 import dev.duoshell.app.ui.theme.LocalCyberMonoTypeface
 import dev.duoshell.terminal.DuoShellTerminalView
 import dev.duoshell.terminal.LocalTerminalPalette
@@ -48,8 +50,10 @@ internal data class IosTerminalViewportBindings(
     val activeEmulator: TerminalEmulator,
     val fontSizeSp: Float,
     val copiedBadgeSeq: Long,
+    val einkRefreshSeq: Long,
     val connectionBannerSpec: TerminalConnectionBannerSpec?,
     val onSelectionCopied: () -> Unit,
+    val onTriggerEinkRefresh: () -> Unit,
     val onRetryConnection: () -> Unit,
     val onDismissBanner: () -> Unit,
     val onTapTerminal: () -> Unit,
@@ -83,7 +87,7 @@ internal fun mapIosConnectionState(
     IosSshConnectionState.CONNECTING -> ConnectionState.CONNECTING to DisconnectReason.NONE
     IosSshConnectionState.ERROR -> ConnectionState.ERROR to DisconnectReason.ABNORMAL_DROP
     IosSshConnectionState.DISCONNECTED -> if (hasProfile) {
-        ConnectionState.DISCONNECTED to DisconnectReason.REMOTE_EOF
+        ConnectionState.DISCONNECTED to DisconnectReason.USER_EOF_EXIT
     } else {
         ConnectionState.SANDBOX to DisconnectReason.NONE
     }
@@ -110,6 +114,7 @@ internal fun IosTerminalViewportPane(
     modifier: Modifier = Modifier
 ) {
     val paletteSpec = LocalTerminalPalette.current
+    val strings = LocalAppStrings.current
     val monoTypeface = LocalCyberMonoTypeface.current ?: remember { defaultMonospaceTypeface() }
     val overlayTopInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
 
@@ -158,17 +163,20 @@ internal fun IosTerminalViewportPane(
                 .windowInsetsPadding(overlayTopInsets)
                 .padding(top = if (bindings.connectionBannerSpec != null) 42.dp else 10.dp)
         )
+
+        if (paletteSpec.isMonochrome) {
+            EinkAntiGhostingOverlay(
+                einkRefreshSeq = bindings.einkRefreshSeq,
+                onRequestRefresh = bindings.onTriggerEinkRefresh,
+                contentDesc = strings.deck.einkFullRefreshAction
+            )
+        }
     }
 }
 
 @Composable
 internal fun IosUnifiedBottomDock(bindings: IosUnifiedDockBindings) {
-    val sessionDockState = remember(
-        bindings.tabs,
-        bindings.activeTabId,
-        bindings.closeArmedTabId,
-        bindings.settings.hapticEnabled
-    ) {
+    val sessionDockState = remember(bindings) {
         SessionDockState(
             tabs = bindings.tabs,
             activeTabId = bindings.activeTabId,

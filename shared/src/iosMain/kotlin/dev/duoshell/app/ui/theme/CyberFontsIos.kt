@@ -16,6 +16,7 @@ import dev.duoshell.app.ios.nsDataToByteArray
 import dev.duoshell.terminal.PlatformTypeface
 import dev.duoshell.terminal.createPlatformTypefaceFromBytes
 import dev.duoshell.terminal.defaultMonospaceTypeface
+import kotlin.concurrent.AtomicInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,19 +45,19 @@ internal object IosCyberFonts {
     )
     val fonts: StateFlow<Pair<PlatformTypeface?, FontFamily>> = _fonts.asStateFlow()
 
-    private var loaded = false
+    private val loaded = AtomicInt(0)
 
     suspend fun ensureLoaded() {
-        if (loaded) return
+        if (loaded.value != 0) return
         loadMutex.withLock {
-            if (loaded) return
+            if (loaded.value != 0) return
             val resolved = withContext(Dispatchers.Default) {
                 loadBundledMapleMonoOrNull()
             }
             if (resolved != null) {
                 _fonts.value = resolved
             }
-            loaded = true
+            loaded.value = 1
         }
     }
 

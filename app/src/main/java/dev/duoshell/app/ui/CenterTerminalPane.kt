@@ -17,16 +17,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,8 +30,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -50,6 +43,8 @@ import dev.duoshell.app.ssh.HerdrBoardSnapshot
 import dev.duoshell.app.ssh.ShellSession
 import dev.duoshell.app.ssh.SshSessionManager
 import dev.duoshell.app.ssh.isHerdrAgentTerminal
+import dev.duoshell.app.ui.components.EinkAntiGhostingOverlay
+import dev.duoshell.app.ui.components.EinkHostRefreshHooks
 import dev.duoshell.app.ui.components.TerminalConnectionBannerSpec
 import dev.duoshell.app.ui.components.TerminalConnectionOverlayBanner
 import dev.duoshell.app.ui.components.TerminalSelectionCopiedPillOverlay
@@ -76,10 +71,6 @@ import dev.duoshell.terminal.TerminalCursorAnchor
 import dev.duoshell.terminal.TerminalPaletteRegistry
 import dev.duoshell.terminal.TerminalPaletteSpec
 import dev.duoshell.terminal.TerminalPointerController
-import kotlinx.coroutines.delay
-
-private const val EINK_BLACK_PULSE_MS = 90L
-private const val EINK_WHITE_PULSE_MS = 70L
 
 private data class CenterTerminalState(
     val terminalFontSizeSp: Float,
@@ -333,7 +324,7 @@ private fun CenterTerminalPane(
         }
 
         if (paletteSpec.isMonochrome) {
-            EinkAntiGhostingOverlay(
+            AndroidEinkRefreshOverlay(
                 einkRefreshSeq = terminalState.einkRefreshSeq,
                 onRequestRefresh = terminalState.onRequestEinkRefresh,
                 contentDesc = strings.deck.einkFullRefreshAction
@@ -454,59 +445,14 @@ private fun TerminalLayoutStretchBanner(
 }
 
 @Composable
-private fun BoxScope.EinkAntiGhostingOverlay(einkRefreshSeq: Long, onRequestRefresh: () -> Unit, contentDesc: String) {
+private fun BoxScope.AndroidEinkRefreshOverlay(
+    einkRefreshSeq: Long,
+    onRequestRefresh: () -> Unit,
+    contentDesc: String
+) {
     val view = LocalView.current
-    var lastHandledSeq by remember { mutableLongStateOf(einkRefreshSeq) }
-    var einkPulsePhase by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(einkRefreshSeq) {
-        if (einkRefreshSeq > lastHandledSeq) {
-            lastHandledSeq = einkRefreshSeq
-            try {
-                einkPulsePhase = 1
-                withFrameNanos { }
-                view.invalidate()
-                delay(EINK_BLACK_PULSE_MS)
-                einkPulsePhase = 2
-                withFrameNanos { }
-                view.invalidate()
-                delay(EINK_WHITE_PULSE_MS)
-            } finally {
-                einkPulsePhase = 0
-                view.postInvalidate()
-            }
-        }
-    }
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .align(Alignment.BottomEnd)
-            .padding(8.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(EinkMonochromeColors.PureWhite.copy(alpha = 0.92f))
-            .border(1.dp, EinkMonochromeColors.PureBlack, RoundedCornerShape(8.dp))
-            .clickable(onClick = onRequestRefresh)
-            .semantics { contentDescription = contentDesc }
-            .padding(horizontal = 9.dp, vertical = 4.dp)
-    ) {
-        Text(
-            text = "⟳",
-            color = EinkMonochromeColors.PureBlack,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = LocalCyberMonoFont.current
-        )
-    }
-
-    if (einkPulsePhase != 0) {
-        val pulseColor = if (einkPulsePhase == 1) Color.Black else Color.White
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(pulseColor)
-        )
-    }
+    val hooks = remember(view) { EinkHostRefreshHooks(view::invalidate, view::postInvalidate) }
+    EinkAntiGhostingOverlay(einkRefreshSeq, onRequestRefresh, contentDesc, hostRefreshHooks = hooks)
 }
 
 @Composable

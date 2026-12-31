@@ -14,12 +14,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.ComposeUIViewController
@@ -38,8 +41,10 @@ import dev.duoshell.app.platform.SettingsKeyValueStore
 import dev.duoshell.app.settings.AppSettings
 import dev.duoshell.app.settings.AppSettingsRepository
 import dev.duoshell.app.settings.DeckProportionConstraints
+import dev.duoshell.app.settings.DeckVisualTheme
 import dev.duoshell.app.ssh.HostProfile
 import dev.duoshell.app.ui.DuoShellViewportMode
+import dev.duoshell.app.ui.components.AuroraMotionState
 import dev.duoshell.app.ui.components.rememberAuroraMotionState
 import dev.duoshell.app.ui.components.resolveTerminalConnectionBannerSpec
 import dev.duoshell.app.ui.dock.rememberEffectiveBottomDockHeightDp
@@ -78,6 +83,93 @@ class IosDeckVisibilityController {
         _hardwareKeyboardAutoHide.value = autoHideActive
     }
 }
+
+@Stable
+internal class IosDeckVisibilityState {
+    var preferOverlay by mutableStateOf(false)
+    var overlayKeyboardVisible by mutableStateOf(true)
+    var landscapeKeyboardVisible by mutableStateOf(true)
+    var activeViewportMode by mutableStateOf(DuoShellViewportMode.PORTRAIT_SINGLE_SCREEN)
+    private var savedPreAutoHideState: Triple<Boolean, Boolean, Boolean>? = null
+
+    fun applyHardwareKeyboardAutoHide(autoHide: Boolean) {
+        if (autoHide) {
+            if (savedPreAutoHideState == null) {
+                savedPreAutoHideState = Triple(preferOverlay, overlayKeyboardVisible, landscapeKeyboardVisible)
+            }
+            preferOverlay = true
+            overlayKeyboardVisible = false
+            landscapeKeyboardVisible = false
+        } else {
+            savedPreAutoHideState?.let { prev ->
+                preferOverlay = prev.first
+                overlayKeyboardVisible = prev.second
+                landscapeKeyboardVisible = prev.third
+                savedPreAutoHideState = null
+            }
+        }
+    }
+
+    fun dismissActiveDeck() {
+        when (activeViewportMode) {
+            DuoShellViewportMode.PORTRAIT_SINGLE_SCREEN -> {
+                preferOverlay = true
+                overlayKeyboardVisible = false
+            }
+            DuoShellViewportMode.SINGLE_SCREEN_OVERLAY -> overlayKeyboardVisible = false
+            DuoShellViewportMode.LANDSCAPE_SPLIT_DECK -> landscapeKeyboardVisible = false
+        }
+    }
+
+    fun toggleOverlayKeyboard(hwKeyboardAutoHide: Boolean) {
+        if (hwKeyboardAutoHide) savedPreAutoHideState = null
+        overlayKeyboardVisible = !overlayKeyboardVisible
+    }
+
+    fun toggleLandscapeKeyboard(hwKeyboardAutoHide: Boolean) {
+        if (hwKeyboardAutoHide) savedPreAutoHideState = null
+        landscapeKeyboardVisible = !landscapeKeyboardVisible
+    }
+
+    fun dockOverlayBack(hwKeyboardAutoHide: Boolean) {
+        if (hwKeyboardAutoHide) savedPreAutoHideState = null
+        preferOverlay = false
+        overlayKeyboardVisible = true
+        landscapeKeyboardVisible = true
+    }
+
+    fun toggleDeckVisibility(viewportMode: DuoShellViewportMode, hwKeyboardAutoHide: Boolean) {
+        if (hwKeyboardAutoHide) savedPreAutoHideState = null
+        when (viewportMode) {
+            DuoShellViewportMode.PORTRAIT_SINGLE_SCREEN -> {
+                preferOverlay = true
+                overlayKeyboardVisible = false
+            }
+            DuoShellViewportMode.SINGLE_SCREEN_OVERLAY -> overlayKeyboardVisible = !overlayKeyboardVisible
+            DuoShellViewportMode.LANDSCAPE_SPLIT_DECK -> landscapeKeyboardVisible = !landscapeKeyboardVisible
+        }
+    }
+
+    fun isDeckVisible(viewportMode: DuoShellViewportMode): Boolean = when (viewportMode) {
+        DuoShellViewportMode.PORTRAIT_SINGLE_SCREEN -> true
+        DuoShellViewportMode.SINGLE_SCREEN_OVERLAY -> overlayKeyboardVisible
+        DuoShellViewportMode.LANDSCAPE_SPLIT_DECK -> landscapeKeyboardVisible
+    }
+
+    fun onTerminalTap(hwKeyboardAutoHide: Boolean) {
+        if (preferOverlay && !overlayKeyboardVisible && !hwKeyboardAutoHide) {
+            overlayKeyboardVisible = true
+        }
+    }
+}
+
+private data class IosRootServices(
+    val sessionController: IosDuoShellSessionController,
+    val settingsRepo: AppSettingsRepository,
+    val feedbackBridge: IosHostFeedbackBridge,
+    val onOpenHostManager: (() -> Unit)?,
+    val onOpenSettings: (() -> Unit)?
+)
 
 /**
  * Primary Swift-callable `UIViewController` entrypoint exported by `DuoShellShared.framework`.
@@ -129,7 +221,7 @@ fun DuoShellIosRootViewController(
  * Unified iOS Compose root consuming the single-source theme, i18n, layout shells, bottom dock,
  * overlay controls, and quick menu shared with Android.
  */
-@Suppress("LongMethod", "LongParameterList")
+@Suppress("LongParameterList")
 @Composable
 fun DuoShellIosRootComposable(
     sessionController: IosDuoShellSessionController,
@@ -149,6 +241,9 @@ fun DuoShellIosRootComposable(
     val einkKaleidoAccent = settings.isKaleidoAccentActive()
     val paletteId = settings.effectiveTerminalPaletteId()
     val terminalPalette = remember(paletteId) { TerminalPaletteRegistry.specFor(paletteId) }
+    val services = remember(sessionController, settingsRepo, feedbackBridge, onOpenHostManager, onOpenSettings) {
+        IosRootServices(sessionController, settingsRepo, feedbackBridge, onOpenHostManager, onOpenSettings)
+    }
 
     DuoShellTheme(
         visualTheme = settings.visualTheme,
@@ -166,95 +261,159 @@ fun DuoShellIosRootComposable(
                 hwKeyboardAutoHide = hwKeyboardAutoHide,
                 einkKaleidoAccent = einkKaleidoAccent,
                 uiLocale = uiLocale,
-                sessionController = sessionController,
-                settingsRepo = settingsRepo,
-                feedbackBridge = feedbackBridge,
-                onOpenHostManager = onOpenHostManager,
-                onOpenSettings = onOpenSettings
+                services = services
             )
         }
     }
 }
 
-@Suppress("LongMethod", "LongParameterList", "CyclomaticComplexMethod")
 @Composable
 private fun IosRootDeckContent(
     settings: AppSettings,
     hwKeyboardAutoHide: Boolean,
     einkKaleidoAccent: Boolean,
     uiLocale: PlatformLocale,
-    sessionController: IosDuoShellSessionController,
-    settingsRepo: AppSettingsRepository,
-    feedbackBridge: IosHostFeedbackBridge,
-    onOpenHostManager: (() -> Unit)?,
-    onOpenSettings: (() -> Unit)?
+    services: IosRootServices
 ) {
-    val connectionState by sessionController.connectionState.collectAsState()
-    val statusMessage by sessionController.statusMessage.collectAsState()
-    val activeProfile by sessionController.activeProfile.collectAsState()
-    val tabs by sessionController.tabs.collectAsState()
-    val activeEmulator by sessionController.activeEmulator.collectAsState()
-
-    var preferOverlay by remember { mutableStateOf(false) }
-    var overlayKeyboardVisible by remember { mutableStateOf(true) }
-    var landscapeKeyboardVisible by remember { mutableStateOf(true) }
-    var savedPreAutoHideState by remember { mutableStateOf<Triple<Boolean, Boolean, Boolean>?>(null) }
-    var activeViewportMode by remember { mutableStateOf(DuoShellViewportMode.PORTRAIT_SINGLE_SCREEN) }
+    val visibility = remember { IosDeckVisibilityState() }
+    val currentVisualTheme = rememberUpdatedState(settings.visualTheme)
+    val currentSettings = rememberUpdatedState(settings)
+    var auroraStrikeSeq by remember { mutableIntStateOf(0) }
     var terminalCursorAnchor by remember { mutableStateOf<TerminalCursorAnchor?>(null) }
     var quickMenuOpen by remember { mutableStateOf(false) }
     var copiedBadgeSeq by remember { mutableLongStateOf(0L) }
+    var einkRefreshSeq by remember { mutableLongStateOf(0L) }
     var closeArmedTabId by remember { mutableStateOf<String?>(null) }
     var bannerDismissedKey by remember { mutableStateOf<String?>(null) }
-    var lastAttemptedProfile by remember { mutableStateOf<HostProfile?>(null) }
-    var auroraStrikeSeq by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(activeProfile) { if (activeProfile != null) lastAttemptedProfile = activeProfile }
+    val activeEmulator by services.sessionController.activeEmulator.collectAsState()
     LaunchedEffect(activeEmulator) { terminalCursorAnchor = null }
-    LaunchedEffect(hwKeyboardAutoHide) {
-        if (hwKeyboardAutoHide) {
-            if (savedPreAutoHideState == null) {
-                savedPreAutoHideState = Triple(preferOverlay, overlayKeyboardVisible, landscapeKeyboardVisible)
-            }
-            preferOverlay = true
-            overlayKeyboardVisible = false
-            landscapeKeyboardVisible = false
-        } else {
-            savedPreAutoHideState?.let { prev ->
-                preferOverlay = prev.first
-                overlayKeyboardVisible = prev.second
-                landscapeKeyboardVisible = prev.third
-                savedPreAutoHideState = null
-            }
-        }
-    }
+    LaunchedEffect(hwKeyboardAutoHide) { visibility.applyHardwareKeyboardAutoHide(hwKeyboardAutoHide) }
 
-    val dismissActiveDeck: () -> Unit = {
-        when (activeViewportMode) {
-            DuoShellViewportMode.PORTRAIT_SINGLE_SCREEN -> {
-                preferOverlay = true
-                overlayKeyboardVisible = false
+    val imeBindings = rememberIosDuoImeEmbedBindings(
+        settings = settings,
+        einkKaleidoAccent = einkKaleidoAccent,
+        uiLocale = uiLocale,
+        services = services,
+        onKeyStrike = {
+            if (currentVisualTheme.value == DeckVisualTheme.NEON_LIQUID_GLASS) {
+                auroraStrikeSeq += 1
             }
-            DuoShellViewportMode.SINGLE_SCREEN_OVERLAY -> overlayKeyboardVisible = false
-            DuoShellViewportMode.LANDSCAPE_SPLIT_DECK -> landscapeKeyboardVisible = false
+        },
+        onToggleHaptic = { setIosHapticEnabled(services.settingsRepo, !currentSettings.value.hapticEnabled) },
+        onToggleSound = { setIosSoundEnabled(services.settingsRepo, !currentSettings.value.soundEnabled) },
+        onDismiss = visibility::dismissActiveDeck
+    )
+    val auroraMotion = rememberAuroraMotionState(settings.visualTheme, auroraStrikeSeq)
+    val viewportBindings = rememberIosViewportBindings(
+        services = services,
+        fontSizeSp = settings.terminalFontSizeSp,
+        copiedBadgeSeq = copiedBadgeSeq,
+        einkRefreshSeq = einkRefreshSeq,
+        bannerDismissedKey = bannerDismissedKey,
+        hwKeyboardAutoHide = hwKeyboardAutoHide,
+        visibility = visibility,
+        onSelectionCopied = { copiedBadgeSeq += 1L },
+        onTriggerEinkRefresh = { einkRefreshSeq += 1L },
+        onDismissBanner = { bannerDismissedKey = it },
+        onCursorAnchorChanged = { terminalCursorAnchor = it }
+    )
+    val effectiveDockHeightDp = rememberEffectiveBottomDockHeightDp()
+    val tabs by services.sessionController.tabs.collectAsState()
+    val mappedTabs = remember(tabs) { mapIosTabsToSessionItems(tabs) }
+    val activeTabId = tabs.firstOrNull { it.isActive }?.id
+
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize().background(themeSurfaceTokens(settings.visualTheme).voidBg)
+    ) {
+        val viewportMode = resolveDuoShellViewportMode(maxWidth.value, maxHeight.value, visibility.preferOverlay)
+        SideEffect { visibility.activeViewportMode = viewportMode }
+        val portraitImeHeightDp = resolvePortraitIntegratedDuoImeHeightDp(
+            screenHeightDp = maxHeight.value,
+            lowerContentHeightDp = DeckProportionConstraints.MIN_INTEGRATED_DUOIME_HEIGHT_DP,
+            effectiveBottomPaddingDp = 0f,
+            effectiveBottomDockHeightDp = effectiveDockHeightDp
+        )
+        val deckVisible = visibility.isDeckVisible(viewportMode)
+        val dockBindings =
+            remember(settings, mappedTabs, activeTabId, closeArmedTabId, effectiveDockHeightDp, deckVisible, services) {
+                IosUnifiedDockBindings(
+                    settings = settings,
+                    tabs = mappedTabs,
+                    activeTabId = activeTabId,
+                    closeArmedTabId = closeArmedTabId,
+                    dockHeightDp = effectiveDockHeightDp,
+                    onSelectTab = services.sessionController::selectTab,
+                    onToggleCloseArm = { tabId, isSandbox, isLongPress ->
+                        closeArmedTabId = resolveNextCloseArmedSessionId(closeArmedTabId, tabId, isSandbox, isLongPress)
+                    },
+                    onCloseTab = services.sessionController::closeTab,
+                    onClearCloseArm = { closeArmedTabId = null },
+                    onCreateTab = { services.sessionController.createLocalTab() },
+                    onOpenHosts = { services.onOpenHostManager?.invoke() },
+                    onOpenSettings = { services.onOpenSettings?.invoke() },
+                    onOpenQuickMenu = { quickMenuOpen = true },
+                    onHideKeyboard = if (deckVisible) visibility::dismissActiveDeck else null
+                )
+            }
+        IosActiveViewportLayout(
+            viewportMode = viewportMode,
+            maxHeightDp = maxHeight.value,
+            portraitImeHeightDp = portraitImeHeightDp,
+            hwKeyboardAutoHide = hwKeyboardAutoHide,
+            cursorAnchor = terminalCursorAnchor,
+            visibility = visibility,
+            auroraMotion = auroraMotion,
+            imeBindings = imeBindings,
+            viewportBindings = viewportBindings,
+            dockBindings = dockBindings,
+            services = services,
+            onOpenQuickMenu = { quickMenuOpen = true }
+        )
+        if (quickMenuOpen) {
+            IosRootQuickMenuOverlay(
+                state = IosQuickMenuHostState(
+                    settings,
+                    LocalTerminalPalette.current.isMonochrome,
+                    deckVisible,
+                    viewportMode
+                ),
+                actions = IosQuickMenuActions(
+                    onToggleDeckVisibility = { visibility.toggleDeckVisibility(viewportMode, hwKeyboardAutoHide) },
+                    onDockSingleScreenDeck = { visibility.dockOverlayBack(hwKeyboardAutoHide) },
+                    onTriggerEinkRefresh = { einkRefreshSeq += 1L },
+                    onOpenSettings = { services.onOpenSettings?.invoke() },
+                    onDismiss = { quickMenuOpen = false }
+                )
+            )
         }
     }
+}
+
+@Suppress("LongParameterList")
+@Composable
+private fun rememberIosDuoImeEmbedBindings(
+    settings: AppSettings,
+    einkKaleidoAccent: Boolean,
+    uiLocale: PlatformLocale,
+    services: IosRootServices,
+    onKeyStrike: () -> Unit,
+    onToggleHaptic: () -> Unit,
+    onToggleSound: () -> Unit,
+    onDismiss: () -> Unit
+): IosDuoImeEmbedBindings {
     val duoImeState = rememberIosDuoImeState(
-        hostCallbacks = createIosKeyboardHostCallbacks(
-            feedbackBridge = feedbackBridge,
-            onKeyStrike = { auroraStrikeSeq += 1 },
-            onDismiss = dismissActiveDeck
-        )
+        hostCallbacks = createIosKeyboardHostCallbacks(services.feedbackBridge, onKeyStrike, onDismiss)
     )
     LaunchedEffect(duoImeState, settings.imeQuickInputs) {
         duoImeState.controller.updateEditorContext(
             DuoShellTerminalExtensionSpec.buildEditorContext(quickInputs = settings.imeQuickInputs)
         )
     }
-
-    val terminalSink = remember(sessionController) {
+    val terminalSink = remember(services.sessionController) {
         DuoShellTerminalInputSink(
-            emulatorProvider = { sessionController.emulator },
-            sendBytes = { bytes -> sessionController.sendInputBytes(bytes) }
+            emulatorProvider = { services.sessionController.emulator },
+            sendBytes = { bytes -> services.sessionController.sendInputBytes(bytes) }
         )
     }
     val chromePolicy = remember(settings.visualTheme, einkKaleidoAccent, settings.neonGlassIntensity, uiLocale) {
@@ -266,27 +425,63 @@ private fun IosRootDeckContent(
             pins = IOS_DUOIME_PINS
         )
     }
-    val hostChrome = remember(settingsRepo, onOpenSettings, settings.hapticEnabled, settings.soundEnabled) {
+    val hostChrome = remember(services.onOpenSettings, settings.hapticEnabled, settings.soundEnabled, onDismiss) {
         HostChrome(
-            onOpenSettings = onOpenSettings,
-            onDismiss = dismissActiveDeck,
+            onOpenSettings = services.onOpenSettings,
+            onDismiss = onDismiss,
             hapticEnabled = settings.hapticEnabled,
-            onToggleHaptic = { enabled -> setIosHapticEnabled(settingsRepo, enabled) },
+            onToggleHaptic = onToggleHaptic,
             soundEnabled = settings.soundEnabled,
-            onToggleSound = { enabled -> setIosSoundEnabled(settingsRepo, enabled) },
+            onToggleSound = onToggleSound,
             canUseClipboard = false,
-            onExportSketchPngBytes = { pngBytes -> copyPngBytesToIosPasteboard(pngBytes) }
+            onExportSketchPngBytes = ::copyPngBytesToIosPasteboard
         )
     }
-    val auroraMotion = rememberAuroraMotionState(settings.visualTheme, auroraStrikeSeq)
-    val effectiveBottomDockHeightDp = rememberEffectiveBottomDockHeightDp()
-    val mappedTabs = remember(tabs) { mapIosTabsToSessionItems(tabs) }
+    return remember(duoImeState, terminalSink, chromePolicy, hostChrome) {
+        IosDuoImeEmbedBindings(duoImeState, terminalSink, chromePolicy, hostChrome)
+    }
+}
+
+@Suppress("LongParameterList")
+@Composable
+private fun rememberIosViewportBindings(
+    services: IosRootServices,
+    fontSizeSp: Float,
+    copiedBadgeSeq: Long,
+    einkRefreshSeq: Long,
+    bannerDismissedKey: String?,
+    hwKeyboardAutoHide: Boolean,
+    visibility: IosDeckVisibilityState,
+    onSelectionCopied: () -> Unit,
+    onTriggerEinkRefresh: () -> Unit,
+    onDismissBanner: (String?) -> Unit,
+    onCursorAnchorChanged: (TerminalCursorAnchor?) -> Unit
+): IosTerminalViewportBindings {
+    val connectionState by services.sessionController.connectionState.collectAsState()
+    val statusMessage by services.sessionController.statusMessage.collectAsState()
+    val activeProfile by services.sessionController.activeProfile.collectAsState()
+    val tabs by services.sessionController.tabs.collectAsState()
+    val activeEmulator by services.sessionController.activeEmulator.collectAsState()
     val activeTab = tabs.firstOrNull { it.isActive }
+    val activeTabId = activeTab?.id
+    val lastAttemptedByTab = remember { mutableStateMapOf<String, HostProfile>() }
+
+    LaunchedEffect(activeTabId, activeProfile) {
+        val profile = activeProfile
+        if (activeTabId != null && profile != null) {
+            lastAttemptedByTab[activeTabId] = profile
+        }
+    }
+    LaunchedEffect(tabs) {
+        val liveIds = tabs.mapTo(mutableSetOf()) { it.id }
+        lastAttemptedByTab.keys.retainAll(liveIds)
+    }
+
     val (activeConnState, activeDisconnectReason) = mapIosConnectionState(
         state = connectionState,
         hasProfile = activeTab?.profileId != null
     )
-    val bannerKey = "${activeTab?.id}|$connectionState|$statusMessage"
+    val bannerKey = "$activeTabId|$connectionState|$statusMessage"
     val bannerSpec = resolveTerminalConnectionBannerSpec(
         isSandbox = activeTab?.profileId == null && connectionState != IosSshConnectionState.ERROR,
         connectionState = activeConnState,
@@ -295,153 +490,89 @@ private fun IosRootDeckContent(
         bannerDismissed = bannerDismissedKey == bannerKey,
         strings = LocalAppStrings.current
     )
-    val viewportBindings = IosTerminalViewportBindings(
-        sessionController = sessionController,
-        activeEmulator = activeEmulator,
-        fontSizeSp = settings.terminalFontSizeSp,
-        copiedBadgeSeq = copiedBadgeSeq,
-        connectionBannerSpec = bannerSpec,
-        onSelectionCopied = { copiedBadgeSeq += 1L },
-        onRetryConnection = {
-            val target = activeProfile ?: lastAttemptedProfile
-            if (target != null) {
-                bannerDismissedKey = null
-                sessionController.connect(target)
-            } else {
-                onOpenHostManager?.invoke()
-            }
-        },
-        onDismissBanner = { bannerDismissedKey = bannerKey },
-        onTapTerminal = {
-            if (preferOverlay && !overlayKeyboardVisible && !hwKeyboardAutoHide) {
-                overlayKeyboardVisible = true
-            }
-        },
-        onFontSizeChange = { nextSp -> setIosTerminalFontSizeSp(settingsRepo, nextSp) },
-        onCursorAnchorChanged = { anchor -> terminalCursorAnchor = anchor }
-    )
+    val currentAutoHide = rememberUpdatedState(hwKeyboardAutoHide)
+    val currentBannerKey = rememberUpdatedState(bannerKey)
+    val currentActiveTabId = rememberUpdatedState(activeTabId)
+    val currentActiveProfile = rememberUpdatedState(activeProfile)
 
-    BoxWithConstraints(
-        modifier = Modifier.fillMaxSize().background(themeSurfaceTokens(settings.visualTheme).voidBg)
-    ) {
-        val viewportMode = resolveDuoShellViewportMode(maxWidth.value, maxHeight.value, preferOverlay)
-        SideEffect { activeViewportMode = viewportMode }
-        val portraitImeHeightDp = resolvePortraitIntegratedDuoImeHeightDp(
-            screenHeightDp = maxHeight.value,
-            lowerContentHeightDp = DeckProportionConstraints.MIN_INTEGRATED_DUOIME_HEIGHT_DP,
-            effectiveBottomPaddingDp = 0f,
-            effectiveBottomDockHeightDp = effectiveBottomDockHeightDp
-        )
-        val deckVisible = when (viewportMode) {
-            DuoShellViewportMode.PORTRAIT_SINGLE_SCREEN -> true
-            DuoShellViewportMode.SINGLE_SCREEN_OVERLAY -> overlayKeyboardVisible
-            DuoShellViewportMode.LANDSCAPE_SPLIT_DECK -> landscapeKeyboardVisible
-        }
-        val dockBindings = IosUnifiedDockBindings(
-            settings = settings,
-            tabs = mappedTabs,
-            activeTabId = activeTab?.id,
-            closeArmedTabId = closeArmedTabId,
-            dockHeightDp = effectiveBottomDockHeightDp,
-            onSelectTab = { tabId -> sessionController.selectTab(tabId) },
-            onToggleCloseArm = { tabId, isSandbox, isLongPress ->
-                closeArmedTabId = resolveNextCloseArmedSessionId(closeArmedTabId, tabId, isSandbox, isLongPress)
+    return remember(services, activeEmulator, fontSizeSp, copiedBadgeSeq, einkRefreshSeq, bannerSpec) {
+        IosTerminalViewportBindings(
+            sessionController = services.sessionController,
+            activeEmulator = activeEmulator,
+            fontSizeSp = fontSizeSp,
+            copiedBadgeSeq = copiedBadgeSeq,
+            einkRefreshSeq = einkRefreshSeq,
+            connectionBannerSpec = bannerSpec,
+            onSelectionCopied = onSelectionCopied,
+            onTriggerEinkRefresh = onTriggerEinkRefresh,
+            onRetryConnection = {
+                val target = currentActiveProfile.value ?: currentActiveTabId.value?.let { lastAttemptedByTab[it] }
+                if (target != null) {
+                    onDismissBanner(null)
+                    services.sessionController.connect(target)
+                } else {
+                    services.onOpenHostManager?.invoke()
+                }
             },
-            onCloseTab = { tabId -> sessionController.closeTab(tabId) },
-            onClearCloseArm = { closeArmedTabId = null },
-            onCreateTab = { sessionController.createLocalTab() },
-            onOpenHosts = { onOpenHostManager?.invoke() },
-            onOpenSettings = { onOpenSettings?.invoke() },
-            onOpenQuickMenu = { quickMenuOpen = true },
-            onHideKeyboard = if (deckVisible) dismissActiveDeck else null
+            onDismissBanner = { onDismissBanner(currentBannerKey.value) },
+            onTapTerminal = { visibility.onTerminalTap(currentAutoHide.value) },
+            onFontSizeChange = { nextSp -> setIosTerminalFontSizeSp(services.settingsRepo, nextSp) },
+            onCursorAnchorChanged = onCursorAnchorChanged
         )
-        val renderTerminal: @Composable (Modifier, Float, ((Int) -> Unit)?) -> Unit =
-            { terminalMod, panPx, onTerminalHeightPx ->
-                IosTerminalViewportPane(viewportBindings, panPx, onTerminalHeightPx, terminalMod)
-            }
+    }
+}
 
-        when (viewportMode) {
-            DuoShellViewportMode.PORTRAIT_SINGLE_SCREEN -> IosPortraitDeckPane(
-                portraitImeHeightDp,
-                auroraMotion,
-                duoImeState,
-                terminalSink,
-                chromePolicy,
-                hostChrome,
-                dockBindings,
-                renderTerminal
-            )
-            DuoShellViewportMode.SINGLE_SCREEN_OVERLAY -> IosOverlayDeckPane(
-                overlayKeyboardVisible,
-                {
-                    if (hwKeyboardAutoHide) savedPreAutoHideState = null
-                    overlayKeyboardVisible = !overlayKeyboardVisible
-                },
-                {
-                    if (hwKeyboardAutoHide) savedPreAutoHideState = null
-                    preferOverlay = false
-                    overlayKeyboardVisible = true
-                    landscapeKeyboardVisible = true
-                },
-                { quickMenuOpen = true },
-                terminalCursorAnchor,
-                portraitImeHeightDp,
-                auroraMotion,
-                duoImeState,
-                terminalSink,
-                chromePolicy,
-                hostChrome,
-                dockBindings,
-                renderTerminal
-            )
-            DuoShellViewportMode.LANDSCAPE_SPLIT_DECK -> IosLandscapeSplitDeckPane(
-                maxHeight.value,
-                landscapeKeyboardVisible,
-                {
-                    if (hwKeyboardAutoHide) savedPreAutoHideState = null
-                    landscapeKeyboardVisible = !landscapeKeyboardVisible
-                },
-                auroraMotion,
-                duoImeState,
-                terminalSink,
-                chromePolicy,
-                hostChrome,
-                sessionController,
-                feedbackBridge,
-                dockBindings,
-                renderTerminal
-            )
+@Suppress("LongParameterList")
+@Composable
+private fun IosActiveViewportLayout(
+    viewportMode: DuoShellViewportMode,
+    maxHeightDp: Float,
+    portraitImeHeightDp: Float,
+    hwKeyboardAutoHide: Boolean,
+    cursorAnchor: TerminalCursorAnchor?,
+    visibility: IosDeckVisibilityState,
+    auroraMotion: AuroraMotionState,
+    imeBindings: IosDuoImeEmbedBindings,
+    viewportBindings: IosTerminalViewportBindings,
+    dockBindings: IosUnifiedDockBindings,
+    services: IosRootServices,
+    onOpenQuickMenu: () -> Unit
+) {
+    val renderTerminal: @Composable (Modifier, Float, ((Int) -> Unit)?) -> Unit =
+        { terminalMod, panPx, onTerminalHeightPx ->
+            IosTerminalViewportPane(viewportBindings, panPx, onTerminalHeightPx, terminalMod)
         }
-
-        if (quickMenuOpen) {
-            IosRootQuickMenuOverlay(
-                settings = settings,
-                isTerminalEink = LocalTerminalPalette.current.isMonochrome,
-                deckVisible = deckVisible,
-                viewportMode = viewportMode,
-                onToggleDeckVisibility = {
-                    if (hwKeyboardAutoHide) savedPreAutoHideState = null
-                    when (viewportMode) {
-                        DuoShellViewportMode.PORTRAIT_SINGLE_SCREEN -> {
-                            preferOverlay = true
-                            overlayKeyboardVisible = false
-                        }
-                        DuoShellViewportMode.SINGLE_SCREEN_OVERLAY ->
-                            overlayKeyboardVisible = !overlayKeyboardVisible
-                        DuoShellViewportMode.LANDSCAPE_SPLIT_DECK ->
-                            landscapeKeyboardVisible = !landscapeKeyboardVisible
-                    }
-                },
-                onDockSingleScreenDeck = {
-                    if (hwKeyboardAutoHide) savedPreAutoHideState = null
-                    preferOverlay = false
-                    overlayKeyboardVisible = true
-                    landscapeKeyboardVisible = true
-                },
-                onOpenSettings = { onOpenSettings?.invoke() },
-                onDismiss = { quickMenuOpen = false }
-            )
-        }
+    when (viewportMode) {
+        DuoShellViewportMode.PORTRAIT_SINGLE_SCREEN -> IosPortraitDeckPane(
+            portraitImeHeightDp = portraitImeHeightDp,
+            auroraMotion = auroraMotion,
+            imeBindings = imeBindings,
+            dockBindings = dockBindings,
+            renderTerminal = renderTerminal
+        )
+        DuoShellViewportMode.SINGLE_SCREEN_OVERLAY -> IosOverlayDeckPane(
+            overlayKeyboardVisible = visibility.overlayKeyboardVisible,
+            onToggleOverlayKeyboard = { visibility.toggleOverlayKeyboard(hwKeyboardAutoHide) },
+            onDockOverlayBack = { visibility.dockOverlayBack(hwKeyboardAutoHide) },
+            onOpenQuickMenu = onOpenQuickMenu,
+            cursorAnchor = cursorAnchor,
+            portraitImeHeightDp = portraitImeHeightDp,
+            auroraMotion = auroraMotion,
+            imeBindings = imeBindings,
+            dockBindings = dockBindings,
+            renderTerminal = renderTerminal
+        )
+        DuoShellViewportMode.LANDSCAPE_SPLIT_DECK -> IosLandscapeSplitDeckPane(
+            heightDp = maxHeightDp,
+            landscapeKeyboardVisible = visibility.landscapeKeyboardVisible,
+            onToggleLandscapeKeyboard = { visibility.toggleLandscapeKeyboard(hwKeyboardAutoHide) },
+            auroraMotion = auroraMotion,
+            imeBindings = imeBindings,
+            sessionController = services.sessionController,
+            feedbackBridge = services.feedbackBridge,
+            dockBindings = dockBindings,
+            renderTerminal = renderTerminal
+        )
     }
 }
 

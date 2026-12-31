@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -76,15 +77,27 @@ import dev.duoshell.terminal.TerminalCursorAnchor
 private const val IOS_LANDSCAPE_SIDE_RAIL_WIDTH_DP = 76f
 private const val OVERLAY_CURSOR_PAN_DURATION_MS = 150
 
-@Suppress("LongParameterList")
+@Immutable
+internal data class IosDuoImeEmbedBindings(
+    val duoImeState: DuoImeState,
+    val terminalSink: DuoShellTerminalInputSink,
+    val chromePolicy: ChromePolicy,
+    val hostChrome: HostChrome
+)
+
+@Immutable
+internal data class IosQuickMenuHostState(
+    val settings: AppSettings,
+    val isTerminalEink: Boolean,
+    val deckVisible: Boolean,
+    val viewportMode: DuoShellViewportMode
+)
+
 @Composable
 internal fun IosPortraitDeckPane(
     portraitImeHeightDp: Float,
     auroraMotion: AuroraMotionState,
-    duoImeState: DuoImeState,
-    terminalSink: DuoShellTerminalInputSink,
-    chromePolicy: ChromePolicy,
-    hostChrome: HostChrome,
+    imeBindings: IosDuoImeEmbedBindings,
     dockBindings: IosUnifiedDockBindings,
     renderTerminal: @Composable (Modifier, Float, ((Int) -> Unit)?) -> Unit
 ) {
@@ -114,10 +127,10 @@ internal fun IosPortraitDeckPane(
         bottomDeckContent = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 DuoImeKeyboard(
-                    state = duoImeState,
-                    sink = terminalSink,
-                    chromePolicy = chromePolicy,
-                    hostChrome = hostChrome,
+                    state = imeBindings.duoImeState,
+                    sink = imeBindings.terminalSink,
+                    chromePolicy = imeBindings.chromePolicy,
+                    hostChrome = imeBindings.hostChrome,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(portraitImeHeightDp.dp)
@@ -138,10 +151,7 @@ internal fun IosOverlayDeckPane(
     cursorAnchor: TerminalCursorAnchor?,
     portraitImeHeightDp: Float,
     auroraMotion: AuroraMotionState,
-    duoImeState: DuoImeState,
-    terminalSink: DuoShellTerminalInputSink,
-    chromePolicy: ChromePolicy,
-    hostChrome: HostChrome,
+    imeBindings: IosDuoImeEmbedBindings,
     dockBindings: IosUnifiedDockBindings,
     renderTerminal: @Composable (Modifier, Float, ((Int) -> Unit)?) -> Unit
 ) {
@@ -228,10 +238,10 @@ internal fun IosOverlayDeckPane(
                     )
             ) {
                 DuoImeKeyboard(
-                    state = duoImeState,
-                    sink = terminalSink,
-                    chromePolicy = chromePolicy,
-                    hostChrome = hostChrome,
+                    state = imeBindings.duoImeState,
+                    sink = imeBindings.terminalSink,
+                    chromePolicy = imeBindings.chromePolicy,
+                    hostChrome = imeBindings.hostChrome,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(portraitImeHeightDp.dp)
@@ -249,10 +259,7 @@ internal fun IosLandscapeSplitDeckPane(
     landscapeKeyboardVisible: Boolean,
     onToggleLandscapeKeyboard: () -> Unit,
     auroraMotion: AuroraMotionState,
-    duoImeState: DuoImeState,
-    terminalSink: DuoShellTerminalInputSink,
-    chromePolicy: ChromePolicy,
-    hostChrome: HostChrome,
+    imeBindings: IosDuoImeEmbedBindings,
     sessionController: IosDuoShellSessionController,
     feedbackBridge: IosHostFeedbackBridge,
     dockBindings: IosUnifiedDockBindings,
@@ -261,15 +268,11 @@ internal fun IosLandscapeSplitDeckPane(
     val visualTheme = LocalDeckVisualTheme.current
     val intensity = LocalNeonGlassIntensity.current
     val railWidth: Dp = IOS_LANDSCAPE_SIDE_RAIL_WIDTH_DP.dp
-    val centerBackdrop = Modifier.deckAuroraBackdrop(
-        visualTheme = visualTheme,
-        intensity = intensity,
-        auroraPhaseRad = auroraMotion.phaseRad,
-        auroraEnergy = auroraMotion.energy
-    )
-    val sendSpecial: (SpecialKey) -> Unit = { key ->
-        feedbackBridge.performKeyHaptic(strong = false)
-        sessionController.sendInputBytes(sessionController.emulator.encodeSpecialKey(key))
+    val sendSpecial = remember(feedbackBridge, sessionController) {
+        { key: SpecialKey ->
+            feedbackBridge.performKeyHaptic(strong = false)
+            sessionController.sendInputBytes(sessionController.emulator.encodeSpecialKey(key))
+        }
     }
 
     SharedLandscapeSplitLayout(
@@ -301,13 +304,23 @@ internal fun IosLandscapeSplitDeckPane(
                 )
             ) {
                 renderTerminal(Modifier.weight(1f).fillMaxWidth(), 0f, null)
-                Column(modifier = Modifier.fillMaxWidth().then(centerBackdrop)) {
+                // Read auroraMotion inside the lower Column so decay frames never recompose the terminal.
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .deckAuroraBackdrop(
+                            visualTheme = visualTheme,
+                            intensity = intensity,
+                            auroraPhaseRad = auroraMotion.phaseRad,
+                            auroraEnergy = auroraMotion.energy
+                        )
+                ) {
                     if (landscapeKeyboardVisible) {
                         DuoImeKeyboard(
-                            state = duoImeState,
-                            sink = terminalSink,
-                            chromePolicy = chromePolicy,
-                            hostChrome = hostChrome,
+                            state = imeBindings.duoImeState,
+                            sink = imeBindings.terminalSink,
+                            chromePolicy = imeBindings.chromePolicy,
+                            hostChrome = imeBindings.hostChrome,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(
@@ -349,43 +362,43 @@ internal fun IosLandscapeSplitDeckPane(
     )
 }
 
-@Suppress("LongParameterList")
+@Immutable
+internal data class IosQuickMenuActions(
+    val onToggleDeckVisibility: () -> Unit,
+    val onDockSingleScreenDeck: () -> Unit,
+    val onTriggerEinkRefresh: () -> Unit,
+    val onOpenSettings: () -> Unit,
+    val onDismiss: () -> Unit
+)
+
 @Composable
-internal fun IosRootQuickMenuOverlay(
-    settings: AppSettings,
-    isTerminalEink: Boolean,
-    deckVisible: Boolean,
-    viewportMode: DuoShellViewportMode,
-    onToggleDeckVisibility: () -> Unit,
-    onDockSingleScreenDeck: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    val callbacks = remember(onToggleDeckVisibility, onDockSingleScreenDeck, onOpenSettings, onDismiss) {
+internal fun IosRootQuickMenuOverlay(state: IosQuickMenuHostState, actions: IosQuickMenuActions) {
+    val callbacks = remember(actions) {
         DeckQuickMenuCallbacks(
             onSelectLayoutStyle = {},
             onToggleAuxCollapsed = {},
             onTogglePinTool = {},
-            onToggleDeckVisibility = onToggleDeckVisibility,
-            onDockSingleScreenDeck = onDockSingleScreenDeck,
+            onToggleDeckVisibility = actions.onToggleDeckVisibility,
+            onDockSingleScreenDeck = actions.onDockSingleScreenDeck,
+            onTriggerEinkRefresh = actions.onTriggerEinkRefresh,
             onToggleLayoutLock = {},
             onCycleHandMode = {},
             onEnterScreensaver = {},
             onOpenSshSync = {},
-            onOpenSettings = onOpenSettings,
-            onDismiss = onDismiss
+            onOpenSettings = actions.onOpenSettings,
+            onDismiss = actions.onDismiss
         )
     }
     DeckQuickMenuOverlay(
-        settings = settings,
+        settings = state.settings,
         sshSyncAvailable = false,
         callbacks = callbacks,
         dualScreen = QuickMenuDualScreenState(
             available = false,
             active = false,
-            activeTerminalEink = isTerminalEink,
-            deckVisible = deckVisible,
-            singleScreenOverlayActive = viewportMode == DuoShellViewportMode.SINGLE_SCREEN_OVERLAY
+            activeTerminalEink = state.isTerminalEink,
+            deckVisible = state.deckVisible,
+            singleScreenOverlayActive = state.viewportMode == DuoShellViewportMode.SINGLE_SCREEN_OVERLAY
         ),
         capabilities = DuoShellPlatformCapabilities.IosDefault
     )
