@@ -11,6 +11,7 @@ import dev.duoshell.app.platform.sharedSynchronized
 import dev.duoshell.app.ssh.GeneratedSshKeyPair
 import dev.duoshell.app.ssh.HostSecret
 import dev.duoshell.app.ssh.TrustedHostKeyEntry
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -133,6 +134,12 @@ class IosModalHostController {
 
     val isScreensaverActive: Boolean
         get() = sharedSynchronized(lock) { screensaverActive }
+
+    @Volatile
+    internal var activeFontStepHandler: ((Float) -> Unit)? = null
+
+    @Volatile
+    internal var activeFontSetHandler: ((Float) -> Unit)? = null
 
     private val hasAnyModalOpenLocked: Boolean
         get() = listOf(

@@ -11,10 +11,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -279,75 +282,80 @@ fun SharedExpandedHerdrBoardModal(
         onDismissRequest = callbacks.onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.90f),
-            shape = RoundedCornerShape(14.dp),
-            color = Color.Transparent,
-            shadowElevation = if (visualTheme.isEink) 0.dp else 20.dp
+        Box(
+            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+            contentAlignment = Alignment.Center
         ) {
-            Column(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .liquidGlassPanel(
-                        visualTheme = visualTheme,
-                        intensity = intensity,
-                        cornerRadius = 14.dp,
-                        classicFill = if (visualTheme.isEink) EinkMonochromeColors.PureWhite else tokens.panelBg,
-                        classicBorder = tokens.border,
-                        glassFill = NeonGlassColors.GlassOverlay.copy(alpha = 0.94f),
-                        topLeftRim = NeonGlassColors.NeonCyanSoft.copy(alpha = 0.48f + 0.24f * intensity),
-                        bottomRightRim = NeonGlassColors.NeonPink.copy(alpha = 0.34f + 0.24f * intensity),
-                        topSheenAlpha = 0.12f,
-                        ambientAuroraOverlay = !visualTheme.isEink,
-                        strokeWidthDp = 1.25.dp
-                    )
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            Surface(
+                modifier = Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.90f),
+                shape = RoundedCornerShape(14.dp),
+                color = Color.Transparent,
+                shadowElevation = if (visualTheme.isEink) 0.dp else 20.dp
             ) {
-                HerdrModalHeader(
-                    props = HerdrModalHeaderProps(
-                        snapshot?.let { "${strings.modalTitle} · ${it.targetLabel}" } ?: strings.modalTitle,
-                        isRefreshing,
-                        boardState.viewMode,
-                        modeToggleLabel,
-                        strings.closeLabel
-                    ),
-                    onToggleViewMode = {
-                        callbacks.onMarkInteraction()
-                        boardState.toggleViewMode()
-                    },
-                    onRefresh = {
-                        callbacks.onMarkInteraction()
-                        callbacks.onRefresh()
-                    },
-                    onDismiss = {
-                        callbacks.onMarkInteraction()
-                        callbacks.onDismiss()
+                Column(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .liquidGlassPanel(
+                            visualTheme = visualTheme,
+                            intensity = intensity,
+                            cornerRadius = 14.dp,
+                            classicFill = if (visualTheme.isEink) EinkMonochromeColors.PureWhite else tokens.panelBg,
+                            classicBorder = tokens.border,
+                            glassFill = NeonGlassColors.GlassOverlay.copy(alpha = 0.94f),
+                            topLeftRim = NeonGlassColors.NeonCyanSoft.copy(alpha = 0.48f + 0.24f * intensity),
+                            bottomRightRim = NeonGlassColors.NeonPink.copy(alpha = 0.34f + 0.24f * intensity),
+                            topSheenAlpha = 0.12f,
+                            ambientAuroraOverlay = !visualTheme.isEink,
+                            strokeWidthDp = 1.25.dp
+                        )
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    HerdrModalHeader(
+                        props = HerdrModalHeaderProps(
+                            snapshot?.let { "${strings.modalTitle} · ${it.targetLabel}" } ?: strings.modalTitle,
+                            isRefreshing,
+                            boardState.viewMode,
+                            modeToggleLabel,
+                            strings.closeLabel
+                        ),
+                        onToggleViewMode = {
+                            callbacks.onMarkInteraction()
+                            boardState.toggleViewMode()
+                        },
+                        onRefresh = {
+                            callbacks.onMarkInteraction()
+                            callbacks.onRefresh()
+                        },
+                        onDismiss = {
+                            callbacks.onMarkInteraction()
+                            callbacks.onDismiss()
+                        }
+                    )
+                    if (snapshot != null && snapshot.terminals.isNotEmpty()) {
+                        HerdrTargetSwitcherStrip(snapshot.terminals, snapshot.targetAddress, 26.dp) { entry ->
+                            callbacks.onMarkInteraction()
+                            callbacks.onSelectTarget(entry.address, computeHerdrTargetHint(entry))
+                            boardState.requestImmediateRefresh()
+                        }
                     }
-                )
-                if (snapshot != null && snapshot.terminals.isNotEmpty()) {
-                    HerdrTargetSwitcherStrip(snapshot.terminals, snapshot.targetAddress, 26.dp) { entry ->
-                        callbacks.onMarkInteraction()
-                        callbacks.onSelectTarget(entry.address, computeHerdrTargetHint(entry))
-                        boardState.requestImmediateRefresh()
-                    }
+                    HerdrModalBodyBox(
+                        state = HerdrModalBodyState(
+                            snapshot,
+                            connectionState,
+                            error,
+                            strings,
+                            shouldShowLive,
+                            liveEmulator,
+                            effectivePalette
+                        ),
+                        onRefresh = {
+                            callbacks.onMarkInteraction()
+                            callbacks.onRefresh()
+                        },
+                        modifier = Modifier.weight(1f).fillMaxWidth()
+                    )
                 }
-                HerdrModalBodyBox(
-                    state = HerdrModalBodyState(
-                        snapshot,
-                        connectionState,
-                        error,
-                        strings,
-                        shouldShowLive,
-                        liveEmulator,
-                        effectivePalette
-                    ),
-                    onRefresh = {
-                        callbacks.onMarkInteraction()
-                        callbacks.onRefresh()
-                    },
-                    modifier = Modifier.weight(1f).fillMaxWidth()
-                )
             }
         }
     }

@@ -119,6 +119,9 @@ final class DuoShellIosHostRuntime: ObservableObject {
             },
             onHardwareInteraction: { [weak modals] in
                 modals?.notifyHardwareInteraction() ?? false
+            },
+            onAdjustFontSize: { [weak self] deltaSp in
+                self?.adjustFontSize(deltaSp: deltaSp)
             }
         )
         self.gamepadBridge = GamepadControllerBridge(sink: sink, initiallyEnabled: false)
@@ -172,13 +175,18 @@ final class DuoShellIosHostRuntime: ObservableObject {
     }
 
     func adjustFontSize(deltaSp: Float) {
-        let current = IosSettingsBridgeKt.currentAppSettings(repo: services.settingsRepo).terminalFontSizeSp
-        IosSettingsBridgeKt.setIosTerminalFontSizeSp(repo: services.settingsRepo, fontSizeSp: current + deltaSp)
+        IosSettingsBridgeKt.adjustIosTerminalFontSize(
+            repo: services.settingsRepo,
+            deltaSp: deltaSp,
+            modalController: modalController
+        )
     }
 
     func resetFontSize() {
-        let defaultSp = IosSettingsBridgeKt.iosSettingsBounds().defaultFontSizeSp
-        IosSettingsBridgeKt.setIosTerminalFontSizeSp(repo: services.settingsRepo, fontSizeSp: defaultSp)
+        IosSettingsBridgeKt.resetIosTerminalFontSize(
+            repo: services.settingsRepo,
+            modalController: modalController
+        )
     }
 
     func openHostManager() {

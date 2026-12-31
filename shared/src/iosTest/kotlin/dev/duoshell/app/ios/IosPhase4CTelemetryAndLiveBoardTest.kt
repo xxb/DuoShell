@@ -5,7 +5,9 @@
 package dev.duoshell.app.ios
 
 import dev.duoshell.app.platform.InMemorySettingsKeyValueStore
+import dev.duoshell.app.settings.AppSettings
 import dev.duoshell.app.settings.AppSettingsRepository
+import dev.duoshell.app.ssh.AuthMethod
 import dev.duoshell.app.ssh.ConnectionState
 import dev.duoshell.app.ssh.HerdrBoardSnapshot
 import dev.duoshell.app.ssh.HerdrTerminalEntry
@@ -13,8 +15,9 @@ import dev.duoshell.app.ssh.HostProfile
 import dev.duoshell.app.ssh.HostSecret
 import dev.duoshell.app.ssh.HostTelemetryTracker
 import dev.duoshell.app.ssh.OutOfBandTimeoutException
-import dev.duoshell.app.ssh.SshAuthMethod
 import dev.duoshell.app.ssh.sampleRemoteTelemetry
+import dev.duoshell.app.ui.components.applyActiveTerminalFontSizeUpdate
+import dev.duoshell.app.ui.components.stepActiveTerminalFontSize
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -98,7 +101,7 @@ private fun sampleProfile(): HostProfile = HostProfile(
     host = "192.0.2.10",
     port = 22,
     username = "dev",
-    authMethod = SshAuthMethod.PASSWORD
+    authMethod = AuthMethod.PASSWORD
 )
 
 class IosPhase4CTelemetryAndLiveBoardTest {
@@ -223,5 +226,52 @@ class IosPhase4CTelemetryAndLiveBoardTest {
             runtime.dispose()
             controller.dispose()
         }
+    }
+
+    @Test
+    fun adjustAndResetFontSizeRespectFontLockHandlersAndFallback() {
+        val repo = AppSettingsRepository(store = InMemorySettingsKeyValueStore(), isEinkDevice = false)
+        val defaultSp = AppSettings().terminalFontSizeSp
+        val modals = IosModalHostController()
+
+        // Without handlers registered, falls back to updating global terminalFontSizeSp.
+        adjustIosTerminalFontSize(repo, deltaSp = 2f, modalController = modals)
+        assertEquals(defaultSp + 2f, repo.settings.value.terminalFontSizeSp)
+        resetIosTerminalFontSize(repo, modalController = modals)
+        assertEquals(defaultSp, repo.settings.value.terminalFontSizeSp)
+
+        // With Herdr font-lock active and handlers registered, mutates locked size without changing global size.
+        val snap = HerdrBoardSnapshot(
+            sessionId = "s1",
+            targetAddress = "t1",
+            targetHint = "watch",
+            targetLabel = "t1 · watch",
+            terminals = listOf(HerdrTerminalEntry("t1", "watch", "", "", "", "live", null, "sh")),
+            rawText = "ok",
+            compactLines = emptyList(),
+            dedupKey = "ok",
+            sampledAtMs = 1_000L
+        )
+        repo.update {
+            it.copy(
+                terminalFontSizeSp = 15f,
+                herdrBoardTarget = "t1",
+                herdrBoardLockedFontSizeSp = 18f
+            )
+        }
+        modals.activeFontStepHandler = { deltaSp ->
+            repo.update { current -> stepActiveTerminalFontSize(current, deltaSp, "t1", snap).first }
+        }
+        modals.activeFontSetHandler = { nextSp ->
+            repo.update { current -> applyActiveTerminalFontSizeUpdate(current, nextSp, "t1", snap).first }
+        }
+
+        adjustIosTerminalFontSize(repo, deltaSp = 1f, modalController = modals)
+        assertEquals(19f, repo.settings.value.herdrBoardLockedFontSizeSp)
+        assertEquals(15f, repo.settings.value.terminalFontSizeSp)
+
+        resetIosTerminalFontSize(repo, modalController = modals)
+        assertEquals(defaultSp, repo.settings.value.herdrBoardLockedFontSizeSp)
+        assertEquals(15f, repo.settings.value.terminalFontSizeSp)
     }
 }

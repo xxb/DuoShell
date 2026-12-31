@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -66,7 +67,9 @@ import dev.duoshell.app.ui.components.SharedTelemetryPollingEffect
 import dev.duoshell.app.ui.components.SketchHapticSettings
 import dev.duoshell.app.ui.components.TelemetryPollingRequest
 import dev.duoshell.app.ui.components.TheaterSignalBus
+import dev.duoshell.app.ui.components.applyActiveTerminalFontSizeUpdate
 import dev.duoshell.app.ui.components.resolveTerminalConnectionBannerSpec
+import dev.duoshell.app.ui.components.stepActiveTerminalFontSize
 import dev.duoshell.app.ui.components.toHerdrBoardStrings
 import dev.duoshell.app.ui.components.toOrbitalFeed
 import dev.duoshell.app.ui.dock.SessionDockState
@@ -502,6 +505,34 @@ internal fun IosLiveBayPollingEffects(
     val settings = state.settings
     val deckVisible = state.visibilityHost.isDeckVisible()
     val boardActive = state.visibilityHost.state.portraitBoardActive
+    val services = state.services
+    val herdrBoardState = state.herdrBoardState
+    DisposableEffect(services.modalController, services.settingsRepo, services.sessionController, herdrBoardState) {
+        val stepHandler: (Float) -> Unit = { deltaSp ->
+            val focused = services.sessionController.activeHerdrTerminal.value
+            val snap = herdrBoardState.snapshotFor(services.sessionController.activeTabId.value)
+            services.settingsRepo.update { current ->
+                stepActiveTerminalFontSize(current, deltaSp, focused, snap).first
+            }
+        }
+        val setHandler: (Float) -> Unit = { nextSp ->
+            val focused = services.sessionController.activeHerdrTerminal.value
+            val snap = herdrBoardState.snapshotFor(services.sessionController.activeTabId.value)
+            services.settingsRepo.update { current ->
+                applyActiveTerminalFontSizeUpdate(current, nextSp, focused, snap).first
+            }
+        }
+        services.modalController.activeFontStepHandler = stepHandler
+        services.modalController.activeFontSetHandler = setHandler
+        onDispose {
+            if (services.modalController.activeFontStepHandler === stepHandler) {
+                services.modalController.activeFontStepHandler = null
+            }
+            if (services.modalController.activeFontSetHandler === setHandler) {
+                services.modalController.activeFontSetHandler = null
+            }
+        }
+    }
     SharedTelemetryPollingEffect(
         telemetryState = state.telemetryState,
         request = TelemetryPollingRequest(
