@@ -37,9 +37,11 @@ import dev.duoshell.app.ui.components.SketchHapticSettings
 import dev.duoshell.app.ui.components.TheaterRotationBinding
 import dev.duoshell.app.ui.components.TheaterSignalBus
 import dev.duoshell.app.ui.components.TrackpadPointerBindings
+import dev.duoshell.app.ui.components.TrackpadPointerHostCallbacks
+import dev.duoshell.app.ui.components.TrackpadPointerTarget
 import dev.duoshell.app.ui.components.WhiteboardSurfaceBindings
+import dev.duoshell.app.ui.components.buildSharedTrackpadPointerBindings
 import dev.duoshell.app.ui.voice.VoiceHintKind
-import dev.duoshell.terminal.TerminalPointerDragMode
 
 @Stable
 internal data class DeckBayHostActions(
@@ -213,80 +215,23 @@ internal fun buildDeckBayHostActions(uiState: DuoShellUiState, actions: DuoShell
 }
 
 private fun buildTrackpadPointerBindings(uiState: DuoShellUiState, actions: DuoShellActions): TrackpadPointerBindings {
-    val pointer = uiState.terminalPointer
     val activeSessionProvider = { uiState.streams.activeSession }
-    return TrackpadPointerBindings(
-        pointerController = pointer,
-        onMovePointer = { dxDp, dyDp ->
-            uiState.screensaver.recordUserInteraction()
-            val session = activeSessionProvider()
-            val emulator = session?.emulator
-            if (emulator != null) {
-                pointer.moveByDp(dxDp, dyDp, emulator) { col1, row1 ->
-                    if (pointer.dragMode == TerminalPointerDragMode.REMOTE_MOUSE_DRAG &&
-                        pointer.isSameDragSession(session.id)
-                    ) {
-                        emulator.encodeMouseDragOrNull(col1, row1)?.let { bytes ->
-                            actions.keyInput.onTerminalDirectInput(session, bytes)
-                        }
-                    }
+    return buildSharedTrackpadPointerBindings(
+        pointerController = uiState.terminalPointer,
+        target = TrackpadPointerTarget(
+            activeSessionIdProvider = { activeSessionProvider()?.id },
+            activeEmulatorProvider = { activeSessionProvider()?.emulator }
+        ),
+        callbacks = TrackpadPointerHostCallbacks(
+            onMarkInteraction = uiState.screensaver::recordUserInteraction,
+            onSendDirectInput = { bytes ->
+                activeSessionProvider()?.let { session ->
+                    actions.keyInput.onTerminalDirectInput(session, bytes)
                 }
-            }
-        },
-        onPrimaryClick = {
-            uiState.screensaver.recordUserInteraction()
-            val session = activeSessionProvider() ?: return@TrackpadPointerBindings
-            pointer.clickAtPointer(
-                button = 0,
-                emulator = session.emulator,
-                sendRemoteBytes = { bytes -> actions.keyInput.onTerminalDirectInput(session, bytes) },
-                onCopyLocalText = actions.keyInput.onCopyTerminalText
-            )
-        },
-        onSecondaryClick = {
-            uiState.screensaver.recordUserInteraction()
-            val session = activeSessionProvider() ?: return@TrackpadPointerBindings
-            pointer.clickAtPointer(
-                button = 2,
-                emulator = session.emulator,
-                sendRemoteBytes = { bytes -> actions.keyInput.onTerminalDirectInput(session, bytes) },
-                onCopyLocalText = actions.keyInput.onCopyTerminalText
-            )
-        },
-        onBeginDrag = { lock ->
-            uiState.screensaver.recordUserInteraction()
-            val session = activeSessionProvider() ?: return@TrackpadPointerBindings
-            pointer.beginPointerDrag(
-                sessionId = session.id,
-                emulator = session.emulator,
-                sendRemoteBytes = { bytes -> actions.keyInput.onTerminalDirectInput(session, bytes) },
-                lock = lock
-            )
-        },
-        onEndDrag = { cancel, requireMovement ->
-            uiState.screensaver.recordUserInteraction()
-            val session = activeSessionProvider() ?: return@TrackpadPointerBindings
-            pointer.endPointerDrag(
-                emulator = session.emulator,
-                onCopyLocalText = actions.keyInput.onCopyTerminalText,
-                cancel = cancel,
-                requireMovementForLocalCopy = requireMovement
-            )
-        },
-        onTwoFingerVerticalScroll = { scrollUp, fastPage ->
-            uiState.screensaver.recordUserInteraction()
-            val session = activeSessionProvider()
-            val wheelSeq = if (!fastPage && session != null) {
-                pointer.encodePointerWheelOrNull(session.emulator, scrollUp)
-            } else {
-                null
-            }
-            if (wheelSeq != null && session != null) {
-                actions.keyInput.onTerminalDirectInput(session, wheelSeq)
-            } else {
-                actions.keyInput.onTrackpadVertical(scrollUp, fastPage)
-            }
-        }
+            },
+            onCopyLocalText = actions.keyInput.onCopyTerminalText,
+            onFallbackVerticalScroll = actions.keyInput.onTrackpadVertical
+        )
     )
 }
 

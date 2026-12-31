@@ -7,6 +7,7 @@ package dev.duoshell.app.ios
 import androidx.compose.runtime.Immutable
 import dev.duoshell.app.settings.AppSettings
 import dev.duoshell.app.settings.AppSettingsRepository
+import dev.duoshell.app.settings.DeckBayModule
 import dev.duoshell.app.settings.DeckInputScenario
 import dev.duoshell.app.settings.DeckLayoutStyle
 import dev.duoshell.app.settings.DockToolAction
@@ -19,6 +20,9 @@ import dev.duoshell.app.ui.adjustPortraitKeypadHeight
 import dev.duoshell.app.ui.adjustSplitLeftDeckWidth
 import dev.duoshell.app.ui.adjustSplitRightDeckWidth
 import dev.duoshell.app.ui.applyOneHandedSideRailSplitterDrag
+import dev.duoshell.app.ui.selectLeftSplitBayModuleSettings
+import dev.duoshell.app.ui.selectPortraitBayModuleSettings
+import dev.duoshell.app.ui.selectPrimaryBayModuleSettings
 
 @Immutable
 internal data class IosDeckLayoutActions(
@@ -36,25 +40,23 @@ internal data class IosDeckLayoutActions(
     val onCycleHandMode: () -> Unit,
     val onSetSideRailCollapsed: (Boolean) -> Unit,
     val onToggleScenarioT9: (DeckInputScenario) -> Unit,
-    val onSelectKeyboardMode: (KeyboardMode) -> Unit
+    val onSelectKeyboardMode: (KeyboardMode) -> Unit,
+    val onSelectPrimaryBayModule: (DeckBayModule) -> Unit,
+    val onSelectLeftSplitBayModule: (DeckBayModule) -> Unit,
+    val onSelectPortraitBayModule: (DeckBayModule) -> Unit,
+    val onTogglePortraitBayExpanded: () -> Unit,
+    val onSetPortraitBayExpanded: (Boolean) -> Unit
 )
 
 internal fun createIosDeckLayoutActions(
     settingsRepo: AppSettingsRepository,
-    inputRuntime: IosDeckInputRuntime
+    inputRuntime: IosDeckInputRuntime,
+    visibilityHost: IosDeckVisibilityHost = IosDeckVisibilityHost()
 ): IosDeckLayoutActions = IosDeckLayoutActions(
-    onDragLeftSplitWidth = { dx, w ->
-        settingsRepo.update { adjustSplitLeftDeckWidth(it, dx, w) }
-    },
-    onDragRightSplitWidth = { dx, w ->
-        settingsRepo.update { adjustSplitRightDeckWidth(it, -dx, w) }
-    },
-    onDragOneHandedWidth = { delta, w ->
-        settingsRepo.update { adjustOneHandedDeckWidth(it, delta, w) }
-    },
-    onDragOneHandedSideRailWidth = { dx, w ->
-        settingsRepo.update { applyOneHandedSideRailSplitterDrag(it, dx, w) }
-    },
+    onDragLeftSplitWidth = { dx, w -> settingsRepo.update { adjustSplitLeftDeckWidth(it, dx, w) } },
+    onDragRightSplitWidth = { dx, w -> settingsRepo.update { adjustSplitRightDeckWidth(it, -dx, w) } },
+    onDragOneHandedWidth = { delta, w -> settingsRepo.update { adjustOneHandedDeckWidth(it, delta, w) } },
+    onDragOneHandedSideRailWidth = { dx, w -> settingsRepo.update { applyOneHandedSideRailSplitterDrag(it, dx, w) } },
     onDragKeypadHeight = { dy, metrics ->
         settingsRepo.update {
             adjustKeypadHeight(it, dy, metrics.screenHeightDp, metrics.effectiveBottomDockHeightDp)
@@ -70,27 +72,15 @@ internal fun createIosDeckLayoutActions(
             adjustBottomPadding(it, delta, metrics.screenHeightDp, metrics.effectiveBottomDockHeightDp)
         }
     },
-    onSelectLayoutStyle = { style ->
-        settingsRepo.update { it.copy(deckLayoutStyle = style) }
-    },
+    onSelectLayoutStyle = { style -> settingsRepo.update { it.copy(deckLayoutStyle = style) } },
     onToggleAuxCollapsed = {
         settingsRepo.update { it.copy(streamlinedAuxCollapsed = !it.streamlinedAuxCollapsed) }
     },
-    onTogglePinTool = { tool ->
-        settingsRepo.update { it.togglePinnedDockTool(tool) }
-    },
-    onToggleLayoutLock = {
-        settingsRepo.update { it.copy(layoutUnlocked = !it.layoutUnlocked) }
-    },
-    onCycleHandMode = {
-        settingsRepo.update { it.copy(handMode = it.handMode.nextCycle()) }
-    },
-    onSetSideRailCollapsed = { collapsed ->
-        settingsRepo.update { it.copy(oneHandedSideRailCollapsed = collapsed) }
-    },
-    onToggleScenarioT9 = { scenario ->
-        inputRuntime.toggleScenarioT9(scenario)
-    },
+    onTogglePinTool = { tool -> settingsRepo.update { it.togglePinnedDockTool(tool) } },
+    onToggleLayoutLock = { settingsRepo.update { it.copy(layoutUnlocked = !it.layoutUnlocked) } },
+    onCycleHandMode = { settingsRepo.update { it.copy(handMode = it.handMode.nextCycle()) } },
+    onSetSideRailCollapsed = { collapsed -> settingsRepo.update { it.copy(oneHandedSideRailCollapsed = collapsed) } },
+    onToggleScenarioT9 = { scenario -> inputRuntime.toggleScenarioT9(scenario) },
     onSelectKeyboardMode = { mode ->
         inputRuntime.dispatcher.clearPreEdit()
         val normalized = normalizeIosKeyboardMode(mode)
@@ -101,5 +91,14 @@ internal fun createIosDeckLayoutActions(
                 showIntegratedDuoImeRolloutHint = false
             )
         }
+    },
+    onSelectPrimaryBayModule = { mod -> settingsRepo.update { selectPrimaryBayModuleSettings(it, mod) } },
+    onSelectLeftSplitBayModule = { mod -> settingsRepo.update { selectLeftSplitBayModuleSettings(it, mod) } },
+    onSelectPortraitBayModule = { mod -> settingsRepo.update { selectPortraitBayModuleSettings(it, mod) } },
+    onTogglePortraitBayExpanded = {
+        visibilityHost.state.portraitBoardActive = !visibilityHost.state.portraitBoardActive
+    },
+    onSetPortraitBayExpanded = { expanded ->
+        visibilityHost.state.portraitBoardActive = expanded
     }
 )

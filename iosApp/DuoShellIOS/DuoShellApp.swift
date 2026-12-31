@@ -116,6 +116,9 @@ final class DuoShellIosHostRuntime: ObservableObject {
             settingsRepo: services.settingsRepo,
             onQuickMenu: { [weak modals] in
                 modals?.toggleHostManager()
+            },
+            onHardwareInteraction: { [weak modals] in
+                modals?.notifyHardwareInteraction() ?? false
             }
         )
         self.gamepadBridge = GamepadControllerBridge(sink: sink, initiallyEnabled: false)
@@ -147,17 +150,24 @@ final class DuoShellIosHostRuntime: ObservableObject {
         }
     }
 
+    private func performWindowAction(_ action: (DuoShellIosHostRuntime) -> Void) {
+        if modalController.notifyHardwareInteraction() {
+            return
+        }
+        action(self)
+    }
+
     func makeFocusedActions() -> DuoShellWindowActions {
         DuoShellWindowActions(
-            newTab: { [weak self] in _ = self?.sessionController.createLocalTab(title: nil) },
-            closeTab: { [weak self] in self?.sessionController.closeActiveTab() },
-            selectTabIndex: { [weak self] idx in self?.sessionController.selectTabAtIndex(index: Int32(idx)) },
-            openHosts: { [weak self] in self?.openHostManager() },
-            openSettings: { [weak self] in self?.openSettings() },
-            clearTerminal: { [weak self] in self?.sessionController.clearActiveTerminal() },
-            fontSizeUp: { [weak self] in self?.adjustFontSize(deltaSp: 1.0) },
-            fontSizeDown: { [weak self] in self?.adjustFontSize(deltaSp: -1.0) },
-            fontSizeReset: { [weak self] in self?.resetFontSize() }
+            newTab: { [weak self] in self?.performWindowAction { _ = $0.sessionController.createLocalTab(title: nil) } },
+            closeTab: { [weak self] in self?.performWindowAction { $0.sessionController.closeActiveTab() } },
+            selectTabIndex: { [weak self] idx in self?.performWindowAction { $0.sessionController.selectTabAtIndex(index: Int32(idx)) } },
+            openHosts: { [weak self] in self?.performWindowAction { $0.openHostManager() } },
+            openSettings: { [weak self] in self?.performWindowAction { $0.openSettings() } },
+            clearTerminal: { [weak self] in self?.performWindowAction { $0.sessionController.clearActiveTerminal() } },
+            fontSizeUp: { [weak self] in self?.performWindowAction { $0.adjustFontSize(deltaSp: 1.0) } },
+            fontSizeDown: { [weak self] in self?.performWindowAction { $0.adjustFontSize(deltaSp: -1.0) } },
+            fontSizeReset: { [weak self] in self?.performWindowAction { $0.resetFontSize() } }
         )
     }
 
@@ -277,6 +287,7 @@ private struct DuoShellWindowRootView: View {
             if scenePhase == .active {
                 DuoShellIosHostRuntime.activeSceneRuntime = runtime
             }
+            runtime.modalController.setAppForeground(foreground: scenePhase == .active)
             runtime.gamepadBridge.setEnabled(isGamepadActive)
             runtime.gamepadBridge.startObservingControllers()
             runtime.keyboardMonitor.start()
@@ -285,6 +296,7 @@ private struct DuoShellWindowRootView: View {
             if phase == .active {
                 DuoShellIosHostRuntime.activeSceneRuntime = runtime
             }
+            runtime.modalController.setAppForeground(foreground: phase == .active)
         }
         .onChange(of: isGamepadActive) { active in
             runtime.gamepadBridge.setEnabled(active)

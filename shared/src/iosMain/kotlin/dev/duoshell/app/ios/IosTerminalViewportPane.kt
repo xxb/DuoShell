@@ -41,6 +41,7 @@ import dev.duoshell.terminal.InlineImePreEdit
 import dev.duoshell.terminal.LocalTerminalPalette
 import dev.duoshell.terminal.TerminalCursorAnchor
 import dev.duoshell.terminal.TerminalEmulator
+import dev.duoshell.terminal.TerminalPointerController
 import dev.duoshell.terminal.defaultMonospaceTypeface
 import platform.UIKit.UIPasteboard
 
@@ -50,11 +51,13 @@ internal data class IosTerminalViewportBindings(
     val activeEmulator: TerminalEmulator,
     val fontSizeSp: Float,
     val processRowFontScale: Float = DEFAULT_PROCESS_ROW_FONT_SCALE,
+    val pointerController: TerminalPointerController? = null,
     val copiedBadgeSeq: Long,
     val einkRefreshSeq: Long,
     val connectionBannerSpec: TerminalConnectionBannerSpec?,
     val inlinePreEdit: InlineImePreEdit? = null,
     val onSelectionCopied: () -> Unit,
+    val onLocalSelectionCopy: ((String) -> Unit)? = null,
     val onTriggerEinkRefresh: () -> Unit,
     val onRetryConnection: () -> Unit,
     val onDismissBanner: () -> Unit,
@@ -124,9 +127,14 @@ internal fun IosTerminalViewportPane(
             onRemoteBytes = { bytes -> bindings.sessionController.sendInputBytes(bytes) },
             onTap = bindings.onTapTerminal,
             onCursorAnchorChanged = bindings.onCursorAnchorChanged,
+            pointerController = bindings.pointerController,
             onLocalSelectionCopy = { copied ->
-                UIPasteboard.generalPasteboard.string = copied
-                bindings.onSelectionCopied()
+                if (bindings.onLocalSelectionCopy != null) {
+                    bindings.onLocalSelectionCopy.invoke(copied)
+                } else {
+                    UIPasteboard.generalPasteboard.string = copied
+                    bindings.onSelectionCopied()
+                }
             },
             modifier = Modifier
                 .fillMaxSize()

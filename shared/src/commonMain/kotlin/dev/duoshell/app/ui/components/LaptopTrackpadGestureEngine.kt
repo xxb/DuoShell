@@ -8,13 +8,13 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 
-internal data class TrackpadPointerSample(
+data class TrackpadPointerSample(
     val id: Long,
     val xDp: Float,
     val yDp: Float
 )
 
-internal sealed interface TrackpadGestureAction {
+sealed interface TrackpadGestureAction {
     data class MovePointer(val dxDp: Float, val dyDp: Float) : TrackpadGestureAction
     data object PrimaryClick : TrackpadGestureAction
     data object SecondaryClick : TrackpadGestureAction
@@ -24,7 +24,7 @@ internal sealed interface TrackpadGestureAction {
     data class HorizontalStep(val moveRight: Boolean) : TrackpadGestureAction
 }
 
-internal enum class TrackpadGesturePhase {
+enum class TrackpadGesturePhase {
     IDLE,
     SINGLE_UNDECIDED,
     SINGLE_POTENTIAL_TAP_DRAG,
@@ -44,7 +44,7 @@ internal enum class TrackpadGesturePhase {
  * - 2-finger vertical/horizontal glide -> VerticalScroll / HorizontalStep with staggered-liftoff cooldown
  */
 @Suppress("TooManyFunctions")
-internal class LaptopTrackpadGestureEngine {
+class LaptopTrackpadGestureEngine {
     var phase: TrackpadGesturePhase = TrackpadGesturePhase.IDLE
         private set
 
@@ -85,13 +85,18 @@ internal class LaptopTrackpadGestureEngine {
         eventTimeMs: Long,
         dragLockActive: Boolean
     ): List<TrackpadGestureAction> {
-        if (pointers.isEmpty()) return emptyList()
-        if (pointers.size >= 2) {
-            lastTapUpTimeMs = Long.MIN_VALUE
-            enterTwoFingerUndecided(pointers[0], pointers[1], eventTimeMs)
-            return emptyList()
+        when {
+            pointers.isEmpty() -> Unit
+            pointers.size >= 2 -> {
+                lastTapUpTimeMs = Long.MIN_VALUE
+                enterTwoFingerUndecided(pointers[0], pointers[1], eventTimeMs)
+            }
+            else -> beginSingleGesture(pointers[0], eventTimeMs, dragLockActive)
         }
-        val p = pointers[0]
+        return emptyList()
+    }
+
+    private fun beginSingleGesture(p: TrackpadPointerSample, eventTimeMs: Long, dragLockActive: Boolean) {
         activeId = p.id
         downX = p.xDp
         downY = p.yDp
@@ -99,30 +104,26 @@ internal class LaptopTrackpadGestureEngine {
         prevY = p.yDp
         downTimeMs = eventTimeMs
         maxTravelFromDown = 0f
-
         val inDoubleTapWindow = !dragLockActive &&
             lastTapUpTimeMs != Long.MIN_VALUE &&
             eventTimeMs >= lastTapUpTimeMs &&
             (eventTimeMs - lastTapUpTimeMs) <= DOUBLE_TAP_WINDOW_MS &&
             hypot(p.xDp - lastTapUpX, p.yDp - lastTapUpY) <= DOUBLE_TAP_SLOP_DP
-
         phase = if (inDoubleTapWindow) {
             TrackpadGesturePhase.SINGLE_POTENTIAL_TAP_DRAG
         } else {
             TrackpadGesturePhase.SINGLE_UNDECIDED
         }
-        return emptyList()
     }
 
     fun updatePointers(
         pointers: List<TrackpadPointerSample>,
         eventTimeMs: Long,
         dragLockActive: Boolean
-    ): List<TrackpadGestureAction> {
-        if (pointers.isEmpty()) {
-            return handleAllPointersUp(eventTimeMs, dragLockActive)
-        }
-        return when (phase) {
+    ): List<TrackpadGestureAction> = if (pointers.isEmpty()) {
+        handleAllPointersUp(eventTimeMs, dragLockActive)
+    } else {
+        when (phase) {
             TrackpadGesturePhase.IDLE -> startGesture(pointers, eventTimeMs, dragLockActive)
             TrackpadGesturePhase.SINGLE_UNDECIDED,
             TrackpadGesturePhase.SINGLE_POTENTIAL_TAP_DRAG,
@@ -205,43 +206,46 @@ internal class LaptopTrackpadGestureEngine {
     }
 
     private fun handleTwoFingerPhaseUpdate(pointers: List<TrackpadPointerSample>): List<TrackpadGestureAction> {
-        if (pointers.size < 2) {
-            val remaining = pointers[0]
-            twoFingerTapStillEligible = phase == TrackpadGesturePhase.TWO_FINGER_UNDECIDED
-            cooldownOriginX = remaining.xDp
-            cooldownOriginY = remaining.yDp
-            phase = TrackpadGesturePhase.TWO_FINGER_COOLDOWN
-            return emptyList()
+        val first = if (pointers.size >= 2) pointers.firstOrNull { it.id == pairFirstId } else null
+        val second = if (pointers.size >= 2) pointers.firstOrNull { it.id == pairSecondId } else null
+        return if (first == null || second == null) {
+            val tapEligible = pointers.size < 2 && phase == TrackpadGesturePhase.TWO_FINGER_UNDECIDED
+            enterTwoFingerCooldown(pointers[0], tapEligible)
+            emptyList()
+        } else {
+            advanceTwoFingerCentroid(first, second)
         }
-        val first = pointers.firstOrNull { it.id == pairFirstId }
-        val second = pointers.firstOrNull { it.id == pairSecondId }
-        if (first == null || second == null) {
-            val p = pointers[0]
-            twoFingerTapStillEligible = false
-            cooldownOriginX = p.xDp
-            cooldownOriginY = p.yDp
-            phase = TrackpadGesturePhase.TWO_FINGER_COOLDOWN
-            return emptyList()
-        }
+    }
 
+    private fun enterTwoFingerCooldown(remaining: TrackpadPointerSample, tapEligible: Boolean) {
+        twoFingerTapStillEligible = tapEligible
+        cooldownOriginX = remaining.xDp
+        cooldownOriginY = remaining.yDp
+        phase = TrackpadGesturePhase.TWO_FINGER_COOLDOWN
+    }
+
+    private fun advanceTwoFingerCentroid(
+        first: TrackpadPointerSample,
+        second: TrackpadPointerSample
+    ): List<TrackpadGestureAction> {
         val cx = (first.xDp + second.xDp) * 0.5f
         val cy = (first.yDp + second.yDp) * 0.5f
         val dx = cx - prevCentroidX
         val dy = cy - prevCentroidY
         prevCentroidX = cx
         prevCentroidY = cy
-
         val totalDist = hypot(cx - centroidDownX, cy - centroidDownY)
         twoFingerMaxTravel = max(twoFingerMaxTravel, totalDist)
-
-        if (phase == TrackpadGesturePhase.TWO_FINGER_UNDECIDED) {
-            if (totalDist <= POINTER_MOVE_SLOP_DP) return emptyList()
-            phase = TrackpadGesturePhase.TWO_FINGER_SCROLLING
-            twoFingerTapStillEligible = false
-            lastTapUpTimeMs = Long.MIN_VALUE
-            return consumeTwoFingerScrollDelta(cx - centroidDownX, cy - centroidDownY)
+        return when {
+            phase == TrackpadGesturePhase.TWO_FINGER_UNDECIDED && totalDist <= POINTER_MOVE_SLOP_DP -> emptyList()
+            phase == TrackpadGesturePhase.TWO_FINGER_UNDECIDED -> {
+                phase = TrackpadGesturePhase.TWO_FINGER_SCROLLING
+                twoFingerTapStillEligible = false
+                lastTapUpTimeMs = Long.MIN_VALUE
+                consumeTwoFingerScrollDelta(cx - centroidDownX, cy - centroidDownY)
+            }
+            else -> consumeTwoFingerScrollDelta(dx, dy)
         }
-        return consumeTwoFingerScrollDelta(dx, dy)
     }
 
     private fun handleCooldownPhaseUpdate(pointers: List<TrackpadPointerSample>): List<TrackpadGestureAction> {

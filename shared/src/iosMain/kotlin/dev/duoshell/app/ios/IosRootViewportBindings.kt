@@ -7,6 +7,8 @@
 
 package dev.duoshell.app.ios
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -19,9 +21,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import dev.duoime.embed.KeyboardHostCallbacks
+import dev.duoshell.app.feedback.LocalDeckKeyFeedbackPort
 import dev.duoshell.app.feedback.LocalKeyMotionSuppressed
 import dev.duoshell.app.ime.duo.IntegratedExtensionButtonRouter
+import dev.duoshell.app.ime.duo.KeyboardModeQuickSwitch
+import dev.duoshell.app.ime.duo.LocalKeyboardModeQuickSwitch
 import dev.duoshell.app.platform.SettingsKeyValueStore
 import dev.duoshell.app.settings.AppSettings
 import dev.duoshell.app.settings.AppSettingsRepository
@@ -29,8 +35,14 @@ import dev.duoshell.app.settings.DeckHandMode
 import dev.duoshell.app.settings.DeckInputScenario
 import dev.duoshell.app.ssh.HostProfile
 import dev.duoshell.app.ui.DeckOverlayAnchorState
+import dev.duoshell.app.ui.OledScreensaverState
 import dev.duoshell.app.ui.components.AuroraMotionState
 import dev.duoshell.app.ui.components.EnglishBubbleUiState
+import dev.duoshell.app.ui.components.LocalTrackpadPointerBindings
+import dev.duoshell.app.ui.components.ScreensaverDisplayState
+import dev.duoshell.app.ui.components.ScreensaverOverlayConfig
+import dev.duoshell.app.ui.components.ScreensaverSessionSnapshot
+import dev.duoshell.app.ui.components.SharedOledScreensaverOverlay
 import dev.duoshell.app.ui.components.resolveTerminalConnectionBannerSpec
 import dev.duoshell.app.ui.dock.SessionDockState
 import dev.duoshell.app.ui.dock.resolveNextCloseArmedSessionId
@@ -39,6 +51,7 @@ import dev.duoshell.app.ui.theme.isEink
 import dev.duoshell.terminal.InlineImePreEdit
 import dev.duoshell.terminal.LocalTerminalPalette
 import dev.duoshell.terminal.TerminalCursorAnchor
+import dev.duoshell.terminal.TerminalPointerController
 import platform.UIKit.UIImage
 import platform.UIKit.UIPasteboard
 
@@ -56,6 +69,7 @@ internal data class IosRootServices(
 internal data class IosRootViewportState(
     val settings: AppSettings,
     val hwKeyboardAutoHide: Boolean,
+    val isAppForeground: Boolean,
     val services: IosRootServices,
     val inputRuntime: IosDeckInputRuntime,
     val layoutActions: IosDeckLayoutActions,
@@ -64,13 +78,19 @@ internal data class IosRootViewportState(
     val extensionRouter: IntegratedExtensionButtonRouter,
     val anchors: DeckOverlayAnchorState,
     val auroraMotion: AuroraMotionState,
+    val screensaver: OledScreensaverState,
+    val pointerController: TerminalPointerController,
+    val quickShelfHistory: IosQuickShelfHistoryState,
+    val bayCallbacks: IosBayRuntimeCallbacks,
     val onKeyStrike: () -> Unit,
+    val onMarkInteraction: () -> Unit,
     val onOpenQuickMenu: () -> Unit,
     val onCloseQuickMenu: () -> Unit,
     val quickMenuOpen: Boolean,
     val copiedBadgeSeq: Long,
     val einkRefreshSeq: Long,
     val onSelectionCopied: () -> Unit,
+    val onCopyTerminalText: (String) -> Unit,
     val onTriggerEinkRefresh: () -> Unit,
     val bannerDismissedKey: String?,
     val onDismissBanner: (String?) -> Unit
@@ -112,19 +132,44 @@ internal fun IosRootDeckOverlayLayer(
 ) {
     val isOverlayActive = state.visibilityHost.isSingleScreenOverlayActive()
     val deckVisible = state.visibilityHost.isDeckVisible()
+    val trackpadPointerBindings = rememberIosTrackpadPointerBindings(
+        pointerController = state.pointerController,
+        services = state.services,
+        inputRuntime = state.inputRuntime,
+        onMarkInteraction = state.onMarkInteraction,
+        onCopyLocalText = state.onCopyTerminalText
+    )
+    val modeQuickSwitch = remember(ctx.effectiveKeyboardMode, state.layoutActions) {
+        KeyboardModeQuickSwitch(
+            activeMode = ctx.effectiveKeyboardMode,
+            onSelectMode = state.layoutActions.onSelectKeyboardMode
+        )
+    }
     CompositionLocalProvider(
         LocalKeyMotionSuppressed provides ctx.settings.visualTheme.isEink,
-        dev.duoshell.app.feedback.LocalDeckKeyFeedbackPort provides state.inputRuntime.feedbackPort
+        LocalDeckKeyFeedbackPort provides state.inputRuntime.feedbackPort,
+        LocalTrackpadPointerBindings provides trackpadPointerBindings,
+        LocalKeyboardModeQuickSwitch provides modeQuickSwitch
     ) {
-        IosActiveDeckHost(
-            ctx,
-            viewportBindings,
-            state.anchors,
-            state.visibilityHost,
-            state.hwKeyboardAutoHide,
-            state.onOpenQuickMenu
-        )
-        IosCandidateOverlays(ctx, state.anchors, englishBubbleState, deckVisible, isOverlayActive)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val (orbitX, orbitY) = state.screensaver.orbitOffsetPx
+                    translationX = orbitX
+                    translationY = orbitY
+                }
+        ) {
+            IosActiveDeckHost(
+                ctx,
+                viewportBindings,
+                state.anchors,
+                state.visibilityHost,
+                state.hwKeyboardAutoHide,
+                state.onOpenQuickMenu
+            )
+            IosCandidateOverlays(ctx, state.anchors, englishBubbleState, deckVisible, isOverlayActive)
+        }
         if (state.quickMenuOpen) {
             IosRootQuickMenuOverlay(
                 state = IosQuickMenuHostState(
@@ -139,17 +184,48 @@ internal fun IosRootDeckOverlayLayer(
                     onToggleDeckVisibility = { state.visibilityHost.toggleDeckVisibility(state.hwKeyboardAutoHide) },
                     onDockSingleScreenDeck = { state.visibilityHost.dockSingleScreenDeck(state.hwKeyboardAutoHide) },
                     onTriggerEinkRefresh = state.onTriggerEinkRefresh,
+                    onEnterScreensaver = {
+                        state.onCloseQuickMenu()
+                        state.screensaver.activateManualScreensaver()
+                    },
                     onOpenSettings = ctx.onOpenSettings,
                     onDismiss = state.onCloseQuickMenu
                 )
             )
         }
-        IosUnifiedModalsHost(
-            settings = state.settings,
-            metrics = ctx.metrics,
-            services = state.services
-        )
+        IosUnifiedModalsHost(settings = state.settings, metrics = ctx.metrics, services = state.services)
+        IosScreensaverOverlaySlot(state)
     }
+}
+
+@Composable
+private fun IosScreensaverOverlaySlot(state: IosRootViewportState) {
+    val active = state.screensaver.isScreensaverActive
+    val tabs by state.services.sessionController.tabs.collectAsState()
+    val connectionState by state.services.sessionController.connectionState.collectAsState()
+    val activeTab = tabs.firstOrNull { it.isActive }
+    val (mappedState, _) = mapIosConnectionState(connectionState, hasProfile = activeTab?.profileId != null)
+    val snapshot = if (active) {
+        ScreensaverSessionSnapshot(
+            sessionTitle = activeTab?.title,
+            connectionState = mappedState,
+            lastTerminalOutputRealtimeMs = state.screensaver.lastTerminalOutputRealtimeMs
+        )
+    } else {
+        ScreensaverSessionSnapshot()
+    }
+    val onWake: () -> Unit = remember(state.screensaver) { { state.screensaver.dismissScreensaver() } }
+    SharedOledScreensaverOverlay(
+        displayState = ScreensaverDisplayState(
+            active = active,
+            isUiStarted = state.isAppForeground
+        ),
+        session = snapshot,
+        onWake = onWake,
+        config = ScreensaverOverlayConfig(
+            screensaverWindowBrightness = state.settings.screensaverWindowBrightness
+        )
+    )
 }
 
 @Suppress("LongParameterList")
@@ -190,6 +266,7 @@ internal fun rememberIosViewportBindings(
     services: IosRootServices,
     fontSizeSp: Float,
     processRowFontScale: Float,
+    pointerController: TerminalPointerController,
     copiedBadgeSeq: Long,
     einkRefreshSeq: Long,
     bannerDismissedKey: String?,
@@ -197,6 +274,8 @@ internal fun rememberIosViewportBindings(
     inlinePreEdit: InlineImePreEdit?,
     visibilityHost: IosDeckVisibilityHost,
     onSelectionCopied: () -> Unit,
+    onLocalSelectionCopy: (String) -> Unit,
+    onMarkInteraction: () -> Unit,
     onTriggerEinkRefresh: () -> Unit,
     onDismissBanner: (String?) -> Unit,
     onCursorAnchorChanged: (TerminalCursorAnchor?) -> Unit,
@@ -245,23 +324,29 @@ internal fun rememberIosViewportBindings(
         activeEmulator,
         fontSizeSp,
         processRowFontScale,
+        pointerController,
         copiedBadgeSeq,
         einkRefreshSeq,
         bannerSpec,
-        inlinePreEdit
+        inlinePreEdit,
+        onLocalSelectionCopy,
+        onMarkInteraction
     ) {
         IosTerminalViewportBindings(
             sessionController = services.sessionController,
             activeEmulator = activeEmulator,
             fontSizeSp = fontSizeSp,
             processRowFontScale = processRowFontScale,
+            pointerController = pointerController,
             copiedBadgeSeq = copiedBadgeSeq,
             einkRefreshSeq = einkRefreshSeq,
             connectionBannerSpec = bannerSpec,
             inlinePreEdit = inlinePreEdit,
             onSelectionCopied = onSelectionCopied,
+            onLocalSelectionCopy = onLocalSelectionCopy,
             onTriggerEinkRefresh = onTriggerEinkRefresh,
             onRetryConnection = {
+                onMarkInteraction()
                 val target = currentActiveProfile.value ?: currentActiveTabId.value?.let { lastAttemptedByTab[it] }
                 if (target != null) {
                     onDismissBanner(null)
@@ -270,9 +355,18 @@ internal fun rememberIosViewportBindings(
                     services.modalController.openHostManager()
                 }
             },
-            onDismissBanner = { onDismissBanner(currentBannerKey.value) },
-            onTapTerminal = { visibilityHost.onTerminalTap(currentAutoHide.value) },
-            onFontSizeChange = { nextSp -> setIosTerminalFontSizeSp(services.settingsRepo, nextSp) },
+            onDismissBanner = {
+                onMarkInteraction()
+                onDismissBanner(currentBannerKey.value)
+            },
+            onTapTerminal = {
+                onMarkInteraction()
+                visibilityHost.onTerminalTap(currentAutoHide.value)
+            },
+            onFontSizeChange = { nextSp ->
+                onMarkInteraction()
+                setIosTerminalFontSizeSp(services.settingsRepo, nextSp)
+            },
             onCursorAnchorChanged = onCursorAnchorChanged,
             onTerminalPaneBoundsChanged = onTerminalPaneBoundsChanged
         )

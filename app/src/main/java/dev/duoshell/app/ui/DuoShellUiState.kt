@@ -64,10 +64,10 @@ import dev.duoshell.app.ui.components.TheaterSignalBus
 import dev.duoshell.app.ui.components.buildPhysicsSceneFromDuoBoard
 import dev.duoshell.app.ui.components.encodeSketchPhysicsScene
 import dev.duoshell.app.ui.components.rememberAuroraMotionState
+import dev.duoshell.app.ui.components.rememberSharedTerminalPointerController
 import dev.duoshell.app.ui.components.toHerdrBoardStrings
 import dev.duoshell.app.ui.i18n.LocalAppStrings
 import dev.duoshell.terminal.TerminalPointerController
-import dev.duoshell.terminal.TerminalPointerDragMode
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -78,8 +78,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val POINTER_IDLE_HIDE_DELAY_MS = 6_000L
-private const val SELECTION_FLASH_HOLD_MS = 500L
 private const val SKETCH_HOST_STATUS_HIDE_DELAY_MS = 2_600L
 
 /**
@@ -721,7 +719,7 @@ fun rememberDuoShellUiState(
     val streamsState = rememberUpdatedState(streams)
     val dialogs = rememberDuoShellDialogState(sessions = streams.sessions)
     val deckVisibility = remember { DeckVisibilityState() }
-    val terminalPointer = rememberTerminalPointerController(streams.activeSession?.id)
+    val terminalPointer = rememberSharedTerminalPointerController(streams.activeSession?.id)
     val screensaver = remember {
         OledScreensaverState(initialSettings = streams.settings)
     }
@@ -829,27 +827,6 @@ fun rememberDuoShellUiState(
             duoImeHost = duoImeHost
         )
     }
-}
-
-@Composable
-private fun rememberTerminalPointerController(activeSessionId: String?): TerminalPointerController {
-    val terminalPointer = remember { TerminalPointerController() }
-    LaunchedEffect(activeSessionId) {
-        terminalPointer.onSessionChanged(activeSessionId)
-    }
-    LaunchedEffect(terminalPointer.lastPointerInteractionSeq, terminalPointer.dragMode) {
-        if (terminalPointer.visible && terminalPointer.dragMode == TerminalPointerDragMode.NONE) {
-            delay(POINTER_IDLE_HIDE_DELAY_MS)
-            terminalPointer.hidePointerIfIdle()
-        }
-    }
-    LaunchedEffect(terminalPointer.selectionFlashSeq) {
-        if (terminalPointer.selectionFlashSeq > 0L && terminalPointer.dragMode == TerminalPointerDragMode.NONE) {
-            delay(SELECTION_FLASH_HOLD_MS)
-            terminalPointer.clearLocalSelection()
-        }
-    }
-    return terminalPointer
 }
 
 @Suppress("LongParameterList")

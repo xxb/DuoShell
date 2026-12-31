@@ -170,7 +170,7 @@ class SharedPhase2B2DocksAndLayoutsTest {
         assertTrue("≡" in streamlined)
         assertFalse("📖" in streamlined)
         assertFalse("🎙" in streamlined)
-        assertFalse("🌙" in streamlined)
+        assertTrue("🌙" in streamlined)
         assertFalse("⇅" in streamlined)
 
         val classicRight = buildRightDockButtonSpecs(false, toolState, callbacks, env).map { it.label }
@@ -178,12 +178,12 @@ class SharedPhase2B2DocksAndLayoutsTest {
         assertTrue("🔓" in classicRight)
         assertFalse("📖" in classicRight)
         assertFalse("🎙" in classicRight)
-        assertFalse("🌙" in classicRight)
+        assertTrue("🌙" in classicRight)
 
         val merged = buildMergedDockButtonSpecs(DeckHandMode.LEFT_ONE_HANDED, false, toolState, callbacks, env)
             .map { it.label }
         assertTrue(AppStringsEn.dockMergedHandToggleLabel(DeckHandMode.LEFT_ONE_HANDED) in merged)
         assertTrue("🔓" in merged)
-        assertFalse("🌙" in merged)
+        assertTrue("🌙" in merged)
     }
 }

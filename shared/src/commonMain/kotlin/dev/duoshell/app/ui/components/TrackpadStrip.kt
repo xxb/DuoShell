@@ -2,11 +2,10 @@
  * MIT License
  * Copyright (c) 2026 DuoShell Contributors
  */
+@file:Suppress("MatchingDeclarationName")
+
 package dev.duoshell.app.ui.components
 
-import android.os.SystemClock
-import android.view.HapticFeedbackConstants
-import android.view.View
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -26,8 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,16 +36,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.AwaitPointerEventScope
-import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.duoshell.app.feedback.KeyFeedbackController
+import dev.duoshell.app.feedback.DeckKeyFeedbackPort
+import dev.duoshell.app.feedback.LocalDeckKeyFeedbackPort
 import dev.duoshell.app.settings.AppSettings
 import dev.duoshell.app.settings.DeckVisualTheme
 import dev.duoshell.app.ui.i18n.LocalAppStrings
@@ -62,53 +58,7 @@ import dev.duoshell.app.ui.theme.ParchmentColors
 import dev.duoshell.app.ui.theme.isEink
 import dev.duoshell.app.ui.theme.isParchment
 import dev.duoshell.app.ui.theme.themeSurfaceTokens
-import dev.duoshell.terminal.TerminalPointerController
 import dev.duoshell.terminal.TerminalPointerDragMode
-import kotlin.math.abs
-
-@Stable
-internal data class TrackpadPointerBindings(
-    val pointerController: TerminalPointerController,
-    val onMovePointer: (dxDp: Float, dyDp: Float) -> Unit,
-    val onPrimaryClick: () -> Unit,
-    val onSecondaryClick: () -> Unit,
-    val onBeginDrag: (lock: Boolean) -> Unit,
-    val onEndDrag: (cancel: Boolean, requireMovementForLocalCopy: Boolean) -> Unit,
-    val onTwoFingerVerticalScroll: (scrollUp: Boolean, fastPage: Boolean) -> Unit
-)
-
-internal val LocalTrackpadPointerBindings = compositionLocalOf<TrackpadPointerBindings?> { null }
-
-internal const val TRACKPAD_CLICK_BAR_MIN_HEIGHT_DP = 76f
-private const val TRACKPAD_CLICK_BAR_HEIGHT_RATIO = 0.22f
-private const val TRACKPAD_CLICK_BAR_MIN_BUTTON_DP = 34f
-private const val TRACKPAD_CLICK_BAR_MAX_BUTTON_DP = 56f
-
-internal fun resolveTrackpadClickBarHeightDp(containerHeightDp: Float): Float {
-    if (!containerHeightDp.isFinite() || containerHeightDp < TRACKPAD_CLICK_BAR_MIN_HEIGHT_DP) return 0f
-    return (containerHeightDp * TRACKPAD_CLICK_BAR_HEIGHT_RATIO)
-        .coerceIn(TRACKPAD_CLICK_BAR_MIN_BUTTON_DP, TRACKPAD_CLICK_BAR_MAX_BUTTON_DP)
-}
-
-private class TrackpadFeedbackEnv(
-    val view: View,
-    val hapticEnabledProvider: () -> Boolean,
-    val hapticStrengthProvider: () -> Int,
-    val feedbackProvider: () -> KeyFeedbackController?
-)
-
-private class TrackpadCallbackEnv(
-    val pointerBindingsProvider: () -> TrackpadPointerBindings?,
-    val legacyVerticalProvider: () -> (Boolean, Boolean) -> Unit,
-    val horizontalProvider: () -> (Boolean) -> Unit
-)
-
-private class TrackpadGestureDispatchEnv(
-    val densityProvider: () -> Float,
-    val feedback: TrackpadFeedbackEnv,
-    val callbacks: TrackpadCallbackEnv,
-    val onTouchesChanged: (List<Offset>) -> Unit
-)
 
 private data class TrackpadButtonPalette(
     val classicBg: Color,
@@ -120,7 +70,7 @@ private data class TrackpadButtonPalette(
 )
 
 /**
- * Unified laptop-style Cyberdeck Trackpad Strip:
+ * Unified laptop-style Cyberdeck Trackpad Strip shared across Android and iOS:
  * - 1-finger glide moves the terminal virtual pointer continuously
  * - 1-finger tap clicks; 1-finger double-tap & drag (or hold) drag-selects
  * - 2-finger vertical/horizontal glide scrolls smoothly; 2-finger tap emits secondary click
@@ -133,11 +83,11 @@ fun TrackpadStrip(
     onVerticalScrollStep: (scrollUp: Boolean, fastPage: Boolean) -> Unit,
     onHorizontalStep: (moveRight: Boolean) -> Unit,
     hapticStrength: Int = AppSettings.DEFAULT_HAPTIC_STRENGTH,
-    feedbackController: KeyFeedbackController? = null,
+    feedbackController: DeckKeyFeedbackPort? = LocalDeckKeyFeedbackPort.current,
     modifier: Modifier = Modifier
 ) {
     val pointerBindings = LocalTrackpadPointerBindings.current
-    val view = LocalView.current
+    val platformHaptic = LocalHapticFeedback.current
     val density = LocalDensity.current.density
     val visualTheme = LocalDeckVisualTheme.current
     val intensity = LocalNeonGlassIntensity.current
@@ -162,11 +112,11 @@ fun TrackpadStrip(
         }
     }
 
-    val env = remember(view) {
+    val env = remember(platformHaptic) {
         TrackpadGestureDispatchEnv(
             densityProvider = { currentDensity },
             feedback = TrackpadFeedbackEnv(
-                view = view,
+                platformHaptic = platformHaptic,
                 hapticEnabledProvider = { currentHaptic },
                 hapticStrengthProvider = { currentStrength },
                 feedbackProvider = { currentFeedback }
@@ -198,23 +148,14 @@ fun TrackpadStrip(
                 isSelecting = isSelecting,
                 engine = engine,
                 env = env,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
+                modifier = Modifier.weight(1f).fillMaxWidth()
             )
             if (clickBarHeightDp > 0f && localBindings != null) {
                 TrackpadSlimClickBar(
                     dragLockActive = dragLockActive,
                     bindings = localBindings,
                     barHeight = clickBarHeightDp.dp,
-                    onTickHaptic = {
-                        triggerTrackpadHaptic(
-                            view = view,
-                            feedbackController = currentFeedback,
-                            hapticEnabled = currentHaptic,
-                            hapticStrength = currentStrength
-                        )
-                    }
+                    onTickHaptic = { triggerTrackpadHaptic(env.feedback) }
                 )
             }
         }
@@ -235,8 +176,7 @@ private fun TrackpadTouchSurface(
     val isGlass = visualTheme == DeckVisualTheme.NEON_LIQUID_GLASS
     val tokens = themeSurfaceTokens(visualTheme)
     val corner = if (isGlass) 10.dp else 8.dp
-    val touched = activeTouches.isNotEmpty()
-    val highlighted = touched || isSelecting
+    val highlighted = activeTouches.isNotEmpty() || isSelecting
 
     Box(
         modifier = modifier
@@ -269,14 +209,8 @@ private fun TrackpadTouchSurface(
                 runTrackpadSurfaceGestures(engine, env)
             }
     ) {
-        TrackpadSurfaceCanvas(
-            visualTheme = visualTheme,
-            activeTouches = activeTouches
-        )
-        TrackpadSurfaceHeaderRow(
-            visualTheme = visualTheme,
-            isSelecting = isSelecting
-        )
+        TrackpadSurfaceCanvas(visualTheme = visualTheme, activeTouches = activeTouches)
+        TrackpadSurfaceHeaderRow(visualTheme = visualTheme, isSelecting = isSelecting)
     }
 }
 
@@ -342,9 +276,7 @@ private fun TrackpadSurfaceHeaderRow(visualTheme: DeckVisualTheme, isSelecting: 
     }
     val hintColor = if (isSelecting && !visualTheme.isEink) tokens.primaryAccent else labelColor
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -385,9 +317,7 @@ private fun TrackpadSlimClickBar(
     var leftButtonHeld by remember { mutableStateOf(false) }
 
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(barHeight),
+        modifier = Modifier.fillMaxWidth().height(barHeight),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         TrackpadClickBarButton(
@@ -424,7 +354,6 @@ private fun TrackpadSlimClickBar(
                     }
                 }
         )
-
         TrackpadClickBarButton(
             label = if (dragLockActive) strings.deck.trackpadSelectFinishButton else strings.deck.trackpadSelectLockButton,
             active = dragLockActive,
@@ -549,187 +478,5 @@ private fun TrackpadClickBarButton(
             softWrap = false,
             overflow = TextOverflow.Ellipsis
         )
-    }
-}
-
-private suspend fun PointerInputScope.runTrackpadSurfaceGestures(
-    engine: LaptopTrackpadGestureEngine,
-    env: TrackpadGestureDispatchEnv
-) {
-    val bindings = env.callbacks.pointerBindingsProvider()
-    if (bindings == null) {
-        runLegacyTrackpadScrollGesture(env)
-        return
-    }
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false)
-        down.consume()
-        val safeDensity = env.densityProvider().coerceAtLeast(0.5f)
-        env.onTouchesChanged(listOf(down.position))
-
-        val downSample =
-            TrackpadPointerSample(down.id.value, down.position.x / safeDensity, down.position.y / safeDensity)
-        val dragLocked = env.callbacks.pointerBindingsProvider()?.pointerController?.dragLockActive == true
-        val startActions = engine.startGesture(listOf(downSample), down.uptimeMillis, dragLocked)
-        dispatchTrackpadActions(startActions, env)
-
-        val potentialHoldStartMs = if (engine.isWaitingForHoldDrag) SystemClock.uptimeMillis() else 0L
-        try {
-            processTrackpadSurfaceLoop(engine, env, potentialHoldStartMs)
-        } finally {
-            env.onTouchesChanged(emptyList())
-            if (engine.phase != TrackpadGesturePhase.IDLE) {
-                dispatchTrackpadActions(engine.cancelGesture(), env)
-            }
-        }
-    }
-}
-
-private suspend fun AwaitPointerEventScope.processTrackpadSurfaceLoop(
-    engine: LaptopTrackpadGestureEngine,
-    env: TrackpadGestureDispatchEnv,
-    initialHoldStartMs: Long
-) {
-    var potentialHoldStartMs = initialHoldStartMs
-    while (true) {
-        val event = if (engine.isWaitingForHoldDrag) {
-            val remaining = (
-                LaptopTrackpadGestureEngine.TAP_DRAG_HOLD_MS -
-                    (SystemClock.uptimeMillis() - potentialHoldStartMs)
-                ).coerceAtLeast(1L)
-            val timedEvent = withTimeoutOrNull(remaining) { awaitPointerEvent() }
-            if (timedEvent == null) {
-                dispatchTrackpadActions(engine.onHoldTimeout(), env)
-                continue
-            }
-            timedEvent
-        } else {
-            awaitPointerEvent()
-        }
-
-        val pressed = event.changes.filter { it.pressed }
-        event.changes.forEach { it.consume() }
-        env.onTouchesChanged(pressed.map { it.position })
-
-        val safeDensity = env.densityProvider().coerceAtLeast(0.5f)
-        val samples = pressed.map {
-            TrackpadPointerSample(it.id.value, it.position.x / safeDensity, it.position.y / safeDensity)
-        }
-        val eventTimeMs = event.changes.maxOfOrNull { it.uptimeMillis } ?: SystemClock.uptimeMillis()
-        val dragLocked = env.callbacks.pointerBindingsProvider()?.pointerController?.dragLockActive == true
-        val wasWaiting = engine.isWaitingForHoldDrag
-        val actions = engine.updatePointers(samples, eventTimeMs, dragLocked)
-        if (!wasWaiting && engine.isWaitingForHoldDrag) {
-            potentialHoldStartMs = SystemClock.uptimeMillis()
-        }
-        dispatchTrackpadActions(actions, env)
-        if (pressed.isEmpty()) break
-    }
-}
-
-private fun dispatchTrackpadActions(actions: List<TrackpadGestureAction>, env: TrackpadGestureDispatchEnv) {
-    if (actions.isEmpty()) return
-    val bindings = env.callbacks.pointerBindingsProvider()
-    val hapticEnabled = env.feedback.hapticEnabledProvider()
-    val hapticStrength = env.feedback.hapticStrengthProvider()
-    val feedback = env.feedback.feedbackProvider()
-
-    for (action in actions) {
-        when (action) {
-            is TrackpadGestureAction.MovePointer -> bindings?.onMovePointer?.invoke(action.dxDp, action.dyDp)
-            TrackpadGestureAction.PrimaryClick -> {
-                triggerTrackpadHaptic(env.feedback.view, feedback, hapticEnabled, hapticStrength)
-                bindings?.onPrimaryClick?.invoke()
-            }
-            TrackpadGestureAction.SecondaryClick -> {
-                triggerTrackpadHaptic(env.feedback.view, feedback, hapticEnabled, hapticStrength)
-                bindings?.onSecondaryClick?.invoke()
-            }
-            TrackpadGestureAction.BeginDrag -> {
-                triggerTrackpadHaptic(env.feedback.view, feedback, hapticEnabled, hapticStrength)
-                bindings?.onBeginDrag?.invoke(false)
-            }
-            is TrackpadGestureAction.EndDrag -> bindings?.onEndDrag?.invoke(action.cancel, false)
-            is TrackpadGestureAction.VerticalScroll -> {
-                triggerTrackpadHaptic(env.feedback.view, feedback, hapticEnabled, hapticStrength)
-                if (bindings != null) {
-                    bindings.onTwoFingerVerticalScroll(action.scrollUp, action.fastPage)
-                } else {
-                    env.callbacks.legacyVerticalProvider().invoke(action.scrollUp, action.fastPage)
-                }
-            }
-            is TrackpadGestureAction.HorizontalStep -> {
-                triggerTrackpadHaptic(env.feedback.view, feedback, hapticEnabled, hapticStrength)
-                env.callbacks.horizontalProvider().invoke(action.moveRight)
-            }
-        }
-    }
-}
-
-private suspend fun PointerInputScope.runLegacyTrackpadScrollGesture(env: TrackpadGestureDispatchEnv) {
-    val safeDensity = env.densityProvider().coerceAtLeast(0.5f)
-    val vStepPx = 26f * safeDensity
-    val hStepPx = 22f * safeDensity
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false)
-        down.consume()
-        env.onTouchesChanged(listOf(down.position))
-        var prev = down.position
-        var carryY = 0f
-        var carryX = 0f
-        try {
-            do {
-                val event = awaitPointerEvent()
-                val change = event.changes.firstOrNull { it.pressed }
-                if (change != null) {
-                    change.consume()
-                    val delta = change.position - prev
-                    prev = change.position
-                    env.onTouchesChanged(listOf(change.position))
-                    if (abs(delta.y) >= abs(delta.x)) {
-                        carryY += delta.y
-                        val steps = (carryY / vStepPx).toInt()
-                        if (steps != 0) {
-                            carryY -= steps * vStepPx
-                            triggerTrackpadHaptic(
-                                env.feedback.view,
-                                env.feedback.feedbackProvider(),
-                                env.feedback.hapticEnabledProvider(),
-                                env.feedback.hapticStrengthProvider()
-                            )
-                            env.callbacks.legacyVerticalProvider().invoke(steps > 0, abs(delta.y) > vStepPx * 2.8f)
-                        }
-                    } else {
-                        carryX += delta.x
-                        val steps = (carryX / hStepPx).toInt()
-                        if (steps != 0) {
-                            carryX -= steps * hStepPx
-                            triggerTrackpadHaptic(
-                                env.feedback.view,
-                                env.feedback.feedbackProvider(),
-                                env.feedback.hapticEnabledProvider(),
-                                env.feedback.hapticStrengthProvider()
-                            )
-                            env.callbacks.horizontalProvider().invoke(steps > 0)
-                        }
-                    }
-                }
-            } while (event.changes.any { it.pressed })
-        } finally {
-            env.onTouchesChanged(emptyList())
-        }
-    }
-}
-
-private fun triggerTrackpadHaptic(
-    view: View,
-    feedbackController: KeyFeedbackController?,
-    hapticEnabled: Boolean,
-    hapticStrength: Int
-) {
-    if (feedbackController != null) {
-        feedbackController.onTrackpadTick(hapticEnabled, hapticStrength)
-    } else if (hapticEnabled) {
-        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
     }
 }

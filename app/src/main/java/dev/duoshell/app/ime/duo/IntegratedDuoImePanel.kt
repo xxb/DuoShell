@@ -52,14 +52,6 @@ import dev.duoshell.app.ui.theme.themeSurfaceTokens
 
 val LocalDuoShellDuoImeHost = staticCompositionLocalOf<DuoShellDuoImeHost?> { null }
 
-@Immutable
-data class KeyboardModeQuickSwitch(
-    val activeMode: KeyboardMode,
-    val onSelectMode: (KeyboardMode) -> Unit
-)
-
-val LocalKeyboardModeQuickSwitch = staticCompositionLocalOf<KeyboardModeQuickSwitch?> { null }
-
 /**
  * Optional PR-3 whiteboard hook allowing DuoShell's unified whiteboard bay to plug host actions,
  * PNG export, shape snap feedback, and single-active-editor gating into [IntegratedDuoImePanel]
