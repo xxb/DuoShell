@@ -7,9 +7,7 @@ package dev.duoshell.app.ui.components
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.ClipboardManager
-import androidx.compose.ui.platform.NativeClipboard
 import androidx.compose.ui.platform.TextToolbar
 import androidx.compose.ui.platform.TextToolbarStatus
 import androidx.compose.ui.text.AnnotatedString
@@ -18,27 +16,23 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-internal const val BOOK_SELECTION_AUTOCOPY_DELAY_MS_NORMAL = 900L
-internal const val BOOK_SELECTION_AUTOCOPY_DELAY_MS_EINK = 1_200L
+const val BOOK_SELECTION_AUTOCOPY_DELAY_MS_NORMAL = 900L
+const val BOOK_SELECTION_AUTOCOPY_DELAY_MS_EINK = 1_200L
 
-internal enum class BookCopyFlashKind {
+enum class BookCopyFlashKind {
     ALL,
     SELECTION
 }
 
-internal fun resolveBookSelectionDebounceMs(isEink: Boolean): Long =
+fun resolveBookSelectionDebounceMs(isEink: Boolean): Long =
     if (isEink) BOOK_SELECTION_AUTOCOPY_DELAY_MS_EINK else BOOK_SELECTION_AUTOCOPY_DELAY_MS_NORMAL
 
-internal fun resolveBookReaderSelectionColors(palette: BookReaderPalette): TextSelectionColors = TextSelectionColors(
+fun resolveBookReaderSelectionColors(palette: BookReaderPalette): TextSelectionColors = TextSelectionColors(
     handleColor = if (palette.isEink && !palette.kaleidoAccent) palette.ink else palette.accent,
     backgroundColor = palette.selectionBg
 )
 
-internal fun handleBookReaderDismissRequest(
-    isSelectionActive: Boolean,
-    onClearSelection: () -> Unit,
-    onDismiss: () -> Unit
-) {
+fun handleBookReaderDismissRequest(isSelectionActive: Boolean, onClearSelection: () -> Unit, onDismiss: () -> Unit) {
     if (isSelectionActive) {
         onClearSelection()
     } else {
@@ -47,12 +41,12 @@ internal fun handleBookReaderDismissRequest(
 }
 
 @Immutable
-internal data class BookSelectionUiSnapshot(
+data class BookSelectionUiSnapshot(
     val isActive: Boolean = false,
     val canCopy: Boolean = false
 )
 
-internal class BookReaderAutoCopyTextToolbar(
+class BookReaderAutoCopyTextToolbar(
     private val scope: CoroutineScope,
     private val debounceDelayMsProvider: () -> Long,
     private val isScrollingProvider: () -> Boolean,
@@ -151,26 +145,13 @@ internal class BookReaderAutoCopyTextToolbar(
     }
 }
 
-internal class BookReaderSelectionClipboardManager(
+class BookReaderSelectionClipboardManager(
     private val delegate: ClipboardManager,
     private val onCopySelectedText: (String) -> Unit
-) : ClipboardManager {
-    // Route directly through onCopySelectedText (ClipboardCopyCoordinator) so system clipboard is written once.
+) : ClipboardManager by delegate {
+    // Route directly through onCopySelectedText so system clipboard is written once.
     override fun setText(annotatedString: AnnotatedString) {
         if (annotatedString.text.isEmpty()) return
         onCopySelectedText(annotatedString.text)
     }
-
-    override fun getText(): AnnotatedString? = delegate.getText()
-
-    override fun hasText(): Boolean = delegate.hasText()
-
-    override fun getClip(): ClipEntry? = delegate.getClip()
-
-    override fun setClip(clipEntry: ClipEntry?) {
-        delegate.setClip(clipEntry)
-    }
-
-    override val nativeClipboard: NativeClipboard
-        get() = delegate.nativeClipboard
 }

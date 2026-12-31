@@ -26,6 +26,9 @@ interface OutOfBandExecSession {
 
     suspend fun execOutOfBand(command: String, timeoutMs: Long): Result<String>
 
+    suspend fun execOutOfBand(command: String, timeoutMs: Long, maxOutputBytes: Int): Result<String> =
+        execOutOfBand(command = command, timeoutMs = timeoutMs)
+
     suspend fun streamOutOfBandPty(
         command: String,
         cols: Int,

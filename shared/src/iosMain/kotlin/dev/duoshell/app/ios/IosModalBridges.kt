@@ -130,6 +130,7 @@ class IosModalHostController {
     private var quickMenuOpen = false
     private var _expandedWhiteboardOpen = false
     private var _expandedHerdrBoardOpen = false
+    private var _bookReaderOpen = false
     private var screensaverActive = false
 
     val isScreensaverActive: Boolean
@@ -147,7 +148,8 @@ class IosModalHostController {
             _showSettings.value,
             quickMenuOpen,
             _expandedWhiteboardOpen,
-            _expandedHerdrBoardOpen
+            _expandedHerdrBoardOpen,
+            _bookReaderOpen
         ).any { it }
 
     internal var expandedWhiteboardOpen: Boolean
@@ -167,6 +169,17 @@ class IosModalHostController {
             sharedSynchronized(lock) {
                 if (_expandedHerdrBoardOpen != value) {
                     _expandedHerdrBoardOpen = value
+                    _isModalPresented.value = hasAnyModalOpenLocked
+                }
+            }
+        }
+
+    internal var bookReaderOpen: Boolean
+        get() = sharedSynchronized(lock) { _bookReaderOpen }
+        set(value) {
+            sharedSynchronized(lock) {
+                if (_bookReaderOpen != value) {
+                    _bookReaderOpen = value
                     _isModalPresented.value = hasAnyModalOpenLocked
                 }
             }
@@ -217,6 +230,7 @@ class IosModalHostController {
             quickMenuOpen = false
             _expandedWhiteboardOpen = false
             _expandedHerdrBoardOpen = false
+            _bookReaderOpen = false
             screensaverActive = false
             _isModalPresented.value = false
         }

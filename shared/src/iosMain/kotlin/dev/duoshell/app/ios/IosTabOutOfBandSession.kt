@@ -7,6 +7,7 @@ package dev.duoshell.app.ios
 import dev.duoshell.app.ssh.ConnectionState
 import dev.duoshell.app.ssh.DEFAULT_OUT_OF_BAND_OUTPUT_BYTES
 import dev.duoshell.app.ssh.HostProfile
+import dev.duoshell.app.ssh.MAX_OUT_OF_BAND_OUTPUT_BYTES
 import dev.duoshell.app.ssh.OutOfBandExecSession
 import dev.duoshell.app.ssh.OutOfBandTimeoutException
 import kotlin.concurrent.AtomicInt
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 private const val DEFAULT_OBSERVE_CONNECT_TIMEOUT_MS = 6_000
+private const val MIN_OUT_OF_BAND_OUTPUT_BYTES = 1024
 
 /**
  * Per-tab iOS adapter exposing [IosDuoShellSessionController]'s SwiftNIO SSH out-of-band
@@ -48,16 +50,23 @@ internal class IosTabOutOfBandSession(
     override val activeSourceTag: String?
         get() = controller.activeSourceTagFor(tab)
 
-    override suspend fun execOutOfBand(command: String, timeoutMs: Long): Result<String> {
+    override suspend fun execOutOfBand(command: String, timeoutMs: Long): Result<String> = execOutOfBand(
+        command = command,
+        timeoutMs = timeoutMs,
+        maxOutputBytes = DEFAULT_OUT_OF_BAND_OUTPUT_BYTES
+    )
+
+    override suspend fun execOutOfBand(command: String, timeoutMs: Long, maxOutputBytes: Int): Result<String> {
         val handle = controller.activeHandleFor(tab)
             ?: return Result.failure(IllegalStateException("SSH session not connected"))
         val safeTimeoutMs = timeoutMs.coerceAtLeast(250L)
+        val safeMaxBytes = maxOutputBytes.coerceIn(MIN_OUT_OF_BAND_OUTPUT_BYTES, MAX_OUT_OF_BAND_OUTPUT_BYTES)
         return suspendCancellableCoroutine { cont ->
             val resumed = AtomicInt(0)
             val streamHandle = handle.execOutOfBand(
                 command = command,
                 timeoutMs = safeTimeoutMs,
-                maxOutputBytes = DEFAULT_OUT_OF_BAND_OUTPUT_BYTES
+                maxOutputBytes = safeMaxBytes
             ) { execResult ->
                 if (resumed.compareAndSet(0, 1) && cont.isActive) {
                     val outcome = when {

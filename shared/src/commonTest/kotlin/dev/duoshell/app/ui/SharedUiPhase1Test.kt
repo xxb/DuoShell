@@ -186,10 +186,10 @@ class SharedUiPhase1Test {
             callbacks = callbacks,
             env = DockButtonStyleEnv(tokens, AppStringsEn, capabilities = DuoShellPlatformCapabilities.IosDefault)
         ).map { it.label }
-        assertFalse("📖" in iosButtons)
+        assertTrue("📖" in iosButtons)
         assertFalse("🎙" in iosButtons)
         assertTrue("⌄" in iosButtons)
-        assertTrue("⚙" in iosButtons)
+        assertFalse("⚙" in iosButtons)
         assertTrue("≡" in iosButtons)
 
         val quickMenuCallbacks = DeckQuickMenuCallbacks(

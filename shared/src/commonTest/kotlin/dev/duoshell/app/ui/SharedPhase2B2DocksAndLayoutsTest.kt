@@ -168,7 +168,7 @@ class SharedPhase2B2DocksAndLayoutsTest {
         assertTrue("⚙" in streamlined)
         assertTrue("⌄" in streamlined)
         assertTrue("≡" in streamlined)
-        assertFalse("📖" in streamlined)
+        assertTrue("📖" in streamlined)
         assertFalse("🎙" in streamlined)
         assertTrue("🌙" in streamlined)
         assertFalse("⇅" in streamlined)
@@ -176,7 +176,7 @@ class SharedPhase2B2DocksAndLayoutsTest {
         val classicRight = buildRightDockButtonSpecs(false, toolState, callbacks, env).map { it.label }
         assertTrue(AppStringsEn.deck.dockOneHandedToggle in classicRight)
         assertTrue("🔓" in classicRight)
-        assertFalse("📖" in classicRight)
+        assertTrue("📖" in classicRight)
         assertFalse("🎙" in classicRight)
         assertTrue("🌙" in classicRight)
 
