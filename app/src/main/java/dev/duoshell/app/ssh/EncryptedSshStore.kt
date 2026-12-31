@@ -199,26 +199,6 @@ class AesGcmSshVaultCipher(
 }
 
 @Serializable
-enum class SshVaultEntryKind {
-    CONFIG,
-    PRIVATE_KEY,
-    PUBLIC_KEY,
-    KNOWN_HOSTS,
-    AUTHORIZED_KEYS,
-    OTHER
-}
-
-@Serializable
-data class SshVaultEntryMetadata(
-    val logicalPath: String,
-    val blobName: String,
-    val sha256Hex: String,
-    val kind: SshVaultEntryKind,
-    val updatedAtMs: Long,
-    val sizeBytes: Long
-)
-
-@Serializable
 data class SshVaultSnapshotInfo(
     val snapshotId: String,
     val reason: String,

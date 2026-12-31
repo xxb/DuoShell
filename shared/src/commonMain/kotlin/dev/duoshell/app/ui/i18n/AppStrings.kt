@@ -240,6 +240,17 @@ interface SettingsStrings {
     val remoteMicAutoExportDesc: String
     val remoteMicRecordingBadge: String
     val remoteMicPermissionNeededBadge: String
+
+    val hardwareKeyboardSectionTitle: String
+    val hardwareKeyboardAutoHideTitle: String
+    val hardwareKeyboardAutoHideDesc: String
+    val iosEngineSectionTitle: String
+    val iosHandwritingLabel: String
+    val iosHandwritingReadyValue: String
+    val iosWordLearningLabel: String
+    val iosWordLearningPersistentValue: String
+    val iosWordLearningSessionOnlyValue: String
+    val iosWordLearningErrorValue: String
 }
 
 @Immutable
@@ -388,6 +399,31 @@ interface SshStrings {
     val downloadErrorTimeout: String
     val downloadErrorWriteFailed: String
     val downloadErrorTransferFailed: String
+
+    val disconnectButton: String
+    val connectedBadge: String
+    val connectingBadge: String
+    val sshPasswordKeychainLabel: String
+    val authPrivateKeyEd25519Chip: String
+    val importSshConfigButton: String
+    val importSshConfigTitle: String
+    val importChooseFileButton: String
+    val importPasteHint: String
+    val importParsePreviewButton: String
+    val importParserNotesTitle: String
+    val importPreviewSelectedLabel: String
+    val importSelectedButton: String
+    val importAllDuplicatesNotice: String
+    val importConfigTooLargeError: String
+    val tofuSectionTitle: String
+    val tofuResetButton: String
+    val keyDirectPemHint: String
+    val keyDirectPemLabel: String
+    val passwordRequiredError: String
+    val showPasswordLabel: String
+    val hidePasswordLabel: String
+    val keyGeneratedKeychainNotice: String
+    val publicKeySectionHint: String
 }
 
 @Immutable

@@ -101,14 +101,20 @@ fun DuoShellIosRootViewController(
     sessionController: IosDuoShellSessionController? = null,
     settingsRepo: AppSettingsRepository? = null,
     deckVisibilityController: IosDeckVisibilityController? = null,
-    onOpenHostManager: (() -> Unit)? = null,
-    onOpenSettings: (() -> Unit)? = null
+    modalController: IosModalHostController? = null,
+    hostModalBridge: IosHostModalBridge? = null
 ): UIViewController = ComposeUIViewController {
     val resolvedSettingsRepo = remember(settingsRepo, settingsStore) {
         settingsRepo ?: AppSettingsRepository(store = settingsStore, isEinkDevice = false)
     }
     val resolvedDeckVisibility = remember(deckVisibilityController) {
         deckVisibilityController ?: IosDeckVisibilityController()
+    }
+    val resolvedModalController = remember(modalController) {
+        modalController ?: IosModalHostController()
+    }
+    val resolvedHostModalBridge = remember(hostModalBridge) {
+        hostModalBridge ?: DefaultInMemoryIosHostModalBridge()
     }
     val ownsController = sessionController == null
     val resolvedController = remember(sessionController, transportFactory, credentialStore, settingsStore) {
@@ -126,26 +132,28 @@ fun DuoShellIosRootViewController(
     DuoShellIosRootComposable(
         sessionController = resolvedController,
         settingsRepo = resolvedSettingsRepo,
+        settingsStore = settingsStore,
         feedbackBridge = feedbackBridge,
         deckVisibilityController = resolvedDeckVisibility,
-        onOpenHostManager = onOpenHostManager,
-        onOpenSettings = onOpenSettings
+        modalController = resolvedModalController,
+        hostModalBridge = resolvedHostModalBridge
     )
 }
 
 /**
  * Unified iOS Compose root consuming the exact same theme, i18n, split/one-handed/portrait/overlay
- * deck layouts, ortholinear thumb matrices, candidate bars, docks, and quick menu as Android.
+ * deck layouts, ortholinear thumb matrices, candidate bars, docks, quick menu, and modals as Android.
  */
 @Suppress("LongParameterList")
 @Composable
 fun DuoShellIosRootComposable(
     sessionController: IosDuoShellSessionController,
     settingsRepo: AppSettingsRepository,
+    settingsStore: SettingsKeyValueStore = remember { NSUserDefaultsSettingsStore() },
     feedbackBridge: IosHostFeedbackBridge = DefaultIosHostFeedbackBridge(),
     deckVisibilityController: IosDeckVisibilityController = remember { IosDeckVisibilityController() },
-    onOpenHostManager: (() -> Unit)? = null,
-    onOpenSettings: (() -> Unit)? = null
+    modalController: IosModalHostController = remember { IosModalHostController() },
+    hostModalBridge: IosHostModalBridge = remember { DefaultInMemoryIosHostModalBridge() }
 ) {
     val settings by settingsRepo.settings.collectAsState()
     val hwKeyboardAutoHide by deckVisibilityController.hardwareKeyboardAutoHide.collectAsState()
@@ -157,8 +165,22 @@ fun DuoShellIosRootComposable(
     val einkKaleidoAccent = settings.isKaleidoAccentActive()
     val paletteId = settings.effectiveTerminalPaletteId()
     val terminalPalette = remember(paletteId) { TerminalPaletteRegistry.specFor(paletteId) }
-    val services = remember(sessionController, settingsRepo, feedbackBridge, onOpenHostManager, onOpenSettings) {
-        IosRootServices(sessionController, settingsRepo, feedbackBridge, onOpenHostManager, onOpenSettings)
+    val services = remember(
+        sessionController,
+        settingsRepo,
+        settingsStore,
+        feedbackBridge,
+        modalController,
+        hostModalBridge
+    ) {
+        IosRootServices(
+            sessionController,
+            settingsRepo,
+            settingsStore,
+            feedbackBridge,
+            modalController,
+            hostModalBridge
+        )
     }
 
     DuoShellTheme(
@@ -193,6 +215,10 @@ private fun IosRootDeckContent(
     var copiedBadgeSeq by remember { mutableLongStateOf(0L) }
     var einkRefreshSeq by remember { mutableLongStateOf(0L) }
     var bannerDismissedKey by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(quickMenuOpen, services.modalController) {
+        services.modalController.updateQuickMenuOpen(quickMenuOpen)
+    }
 
     val onKeyStrike = remember {
         {
@@ -309,7 +335,8 @@ private fun IosRootDeckViewport(state: IosRootViewportState) {
                 sessionDockState
             )
             val viewportBindings = rememberIosViewportBindings(
-                services, settings.terminalFontSizeSp, state.copiedBadgeSeq, state.einkRefreshSeq,
+                services, settings.terminalFontSizeSp, settings.agentProcessFontScale,
+                state.copiedBadgeSeq, state.einkRefreshSeq,
                 state.bannerDismissedKey, state.hwKeyboardAutoHide, inlinePreEdit, state.visibilityHost,
                 state.onSelectionCopied, state.onTriggerEinkRefresh, state.onDismissBanner,
                 { it?.let(state.anchors::updateTerminalCursorAnchor) },
@@ -336,11 +363,11 @@ private fun rememberIosPaneContext(
     val inputRuntime = state.inputRuntime
     val monoTypeface = LocalCyberMonoTypeface.current
     val deckVisible = state.visibilityHost.isDeckVisible()
-    val onOpenSettings: () -> Unit = remember(services) {
-        {
-            services.onOpenSettings?.invoke()
-            Unit
-        }
+    val onOpenSettings: () -> Unit = remember(services.modalController) {
+        { services.modalController.openSettings() }
+    }
+    val onOpenHosts: () -> Unit = remember(services.modalController) {
+        { services.modalController.openHostManager() }
     }
     val gridBindings = remember(inputRuntime, settings, monoTypeface, state.anchors, state.onKeyStrike) {
         inputRuntime.buildGridBindings(settings, monoTypeface, state.onKeyStrike, state.anchors::reportKeyStrikeAnchor)
@@ -349,15 +376,15 @@ private fun rememberIosPaneContext(
         inputRuntime.buildCandidateActions(services.settingsRepo::update)
     }
     val toolCallbacks = remember(
-        services,
         state.layoutActions,
         state.visibilityHost,
         state.hwKeyboardAutoHide,
         deckVisible,
+        onOpenHosts,
         onOpenSettings
     ) {
         SharedDockToolCallbacks(
-            onOpenHosts = { services.onOpenHostManager?.invoke() },
+            onOpenHosts = onOpenHosts,
             onOpenSettings = onOpenSettings,
             onCycleHandMode = state.layoutActions.onCycleHandMode,
             onToggleLayoutLock = state.layoutActions.onToggleLayoutLock,
@@ -431,16 +458,19 @@ private fun rememberIosDuoImeEmbedBindings(
             pins = IOS_DUOIME_PINS
         )
     }
+    val onOpenSettings: () -> Unit = remember(services.modalController) {
+        { services.modalController.openSettings() }
+    }
     val hostChrome = remember(
         duoImeState,
         extensionRouter,
-        services.onOpenSettings,
+        onOpenSettings,
         settings.hapticEnabled,
         settings.soundEnabled,
         onDismiss
     ) {
         HostChrome(
-            onOpenSettings = services.onOpenSettings,
+            onOpenSettings = onOpenSettings,
             onDismiss = onDismiss,
             onExtensionButton = extensionRouter::handleExtensionButton,
             onExtensionButtonLongPress = { button ->

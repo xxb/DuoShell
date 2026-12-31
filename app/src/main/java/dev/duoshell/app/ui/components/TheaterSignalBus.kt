@@ -53,7 +53,7 @@ private const val TONE_MIN_PIXELS = 3
  * to the currently active Cyber Theater cartridge without altering bay signatures.
  */
 @Stable
-class TheaterSignalBus {
+class TheaterSignalBus : TheaterDisplaySignalPort {
     private val _impulses = MutableSharedFlow<TheaterKeyImpulse>(
         replay = 0,
         extraBufferCapacity = 32,
@@ -65,7 +65,7 @@ class TheaterSignalBus {
     val latestImpulse: StateFlow<TheaterKeyImpulse?> = _latestImpulse.asStateFlow()
 
     private val _displayedMatchup = MutableStateFlow<TheaterMatchup?>(null)
-    val displayedMatchup: StateFlow<TheaterMatchup?> = _displayedMatchup.asStateFlow()
+    override val displayedMatchup: StateFlow<TheaterMatchup?> = _displayedMatchup.asStateFlow()
     private val _manualJumpSeq = MutableStateFlow(0L)
     val manualJumpSeq: StateFlow<Long> = _manualJumpSeq.asStateFlow()
     private val displayedByOwner = LinkedHashMap<Any, TheaterMatchup>()
@@ -88,7 +88,7 @@ class TheaterSignalBus {
         }
     }
 
-    fun notifyManualMatchupSelected() {
+    override fun notifyManualMatchupSelected() {
         _manualJumpSeq.value += 1L
     }
 

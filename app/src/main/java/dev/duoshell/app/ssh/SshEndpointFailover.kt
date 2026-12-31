@@ -39,9 +39,6 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 
-internal const val DEFAULT_SSH_PORT = 22
-internal const val MIN_SSH_PORT = 1
-internal const val MAX_SSH_PORT = 65_535
 internal const val DEFAULT_TCP_PROBE_TIMEOUT_MS = 2_800
 internal const val DEFAULT_JSCH_CONNECT_TIMEOUT_MS = 30_000
 private const val DNS_POLL_SLICE_MS = 40L
@@ -57,42 +54,6 @@ private val probeDnsExecutor = ThreadPoolExecutor(
     SynchronousQueue()
 ) { runnable ->
     Thread(runnable, "duoshell-dns-probe").apply { isDaemon = true }
-}
-
-/**
- * Concrete `(host, port)` target resolved from a [HostProfile] primary or fallback entry.
- */
-data class HostEndpoint(
-    val host: String,
-    val port: Int,
-    val isPrimary: Boolean = false
-) {
-    val label: String
-        get() = if (host.contains(':')) "[$host]:$port" else "$host:$port"
-}
-
-sealed interface EndpointParseResult {
-    data class Valid(
-        val host: String,
-        val explicitPort: Int?
-    ) : EndpointParseResult {
-        fun resolve(defaultPort: Int): HostEndpoint = HostEndpoint(
-            host = host,
-            port = explicitPort ?: defaultPort,
-            isPrimary = false
-        )
-
-        fun normalizedSpec(): String = when {
-            explicitPort != null && host.contains(':') -> "[$host]:$explicitPort"
-            explicitPort != null -> "$host:$explicitPort"
-            else -> host
-        }
-    }
-
-    data class Invalid(
-        val errorMessage: String,
-        val errorKind: EndpointErrorKind = EndpointErrorKind.GENERIC
-    ) : EndpointParseResult
 }
 
 sealed interface EndpointProbeResult {
@@ -226,108 +187,6 @@ internal class CancellableJschSocketFactory(
     override fun getInputStream(socket: Socket): InputStream = socket.getInputStream()
 
     override fun getOutputStream(socket: Socket): OutputStream = socket.getOutputStream()
-}
-
-internal fun validatePrimaryPort(portText: String): Int? {
-    val trimmed = portText.trim()
-    if (trimmed.isEmpty()) return DEFAULT_SSH_PORT
-    return parseStrictPort(trimmed)
-}
-
-internal fun parseStrictPort(portText: String): Int? {
-    if (portText.isEmpty() || !portText.all { it in '0'..'9' }) return null
-    return portText.toIntOrNull()?.takeIf { it in MIN_SSH_PORT..MAX_SSH_PORT }
-}
-
-internal fun parseEndpointSpec(rawSpec: String): EndpointParseResult {
-    val trimmed = rawSpec.trim()
-    val precheckError = validateEndpointPrecheck(trimmed)
-    if (precheckError != null) {
-        return precheckError
-    }
-    return if (trimmed.startsWith("[")) {
-        parseBracketedIpv6Spec(trimmed)
-    } else {
-        parseUnbracketedSpec(trimmed)
-    }
-}
-
-private fun validateEndpointPrecheck(trimmed: String): EndpointParseResult.Invalid? = when {
-    trimmed.isEmpty() -> EndpointParseResult.Invalid("备用地址不能为空", EndpointErrorKind.EMPTY)
-    trimmed.any { it.isWhitespace() } ->
-        EndpointParseResult.Invalid("地址不能包含空白字符", EndpointErrorKind.WHITESPACE)
-    trimmed.contains('@') ->
-        EndpointParseResult.Invalid("请仅填写主机名或 IP，无需包含 user@", EndpointErrorKind.CONTAINS_USER)
-    trimmed.contains('/') || trimmed.contains('\\') ->
-        EndpointParseResult.Invalid("主机名或 IP 格式无效", EndpointErrorKind.INVALID_HOST_CHARS)
-    else -> null
-}
-
-private fun parseBracketedIpv6Spec(spec: String): EndpointParseResult {
-    val closeIdx = spec.indexOf(']')
-    if (closeIdx <= 1) {
-        return EndpointParseResult.Invalid("IPv6 方括号格式无效", EndpointErrorKind.IPV6_BRACKET_FORMAT)
-    }
-    val ipv6 = spec.substring(1, closeIdx)
-    if (!ipv6.contains(':') || ipv6.contains('[')) {
-        return EndpointParseResult.Invalid(
-            "方括号内必须是有效的 IPv6 地址",
-            EndpointErrorKind.IPV6_INVALID_INNER
-        )
-    }
-    val rest = spec.substring(closeIdx + 1)
-    if (rest.isEmpty()) {
-        return EndpointParseResult.Valid(host = ipv6, explicitPort = null)
-    }
-    if (!rest.startsWith(":")) {
-        return EndpointParseResult.Invalid(
-            "IPv6 后仅支持 :port 端口格式",
-            EndpointErrorKind.IPV6_PORT_FORMAT
-        )
-    }
-    val port = parseStrictPort(rest.substring(1))
-        ?: return EndpointParseResult.Invalid(
-            "端口必须在 $MIN_SSH_PORT-$MAX_SSH_PORT 之间",
-            EndpointErrorKind.INVALID_PORT_RANGE
-        )
-    return EndpointParseResult.Valid(host = ipv6, explicitPort = port)
-}
-
-private fun parseUnbracketedSpec(spec: String): EndpointParseResult {
-    if (spec.contains('[') || spec.contains(']')) {
-        return EndpointParseResult.Invalid("IPv6 括号位置无效", EndpointErrorKind.IPV6_BRACKET_POSITION)
-    }
-    val firstColon = spec.indexOf(':')
-    val lastColon = spec.lastIndexOf(':')
-    if (firstColon < 0) {
-        return EndpointParseResult.Valid(host = spec, explicitPort = null)
-    }
-    if (firstColon != lastColon) {
-        return EndpointParseResult.Valid(host = spec, explicitPort = null)
-    }
-    if (firstColon == 0) {
-        return EndpointParseResult.Invalid("主机名或 IP 不能为空", EndpointErrorKind.EMPTY_HOST)
-    }
-    val hostPart = spec.substring(0, firstColon)
-    val portPart = spec.substring(firstColon + 1)
-    if (portPart.isEmpty()) {
-        return EndpointParseResult.Invalid("冒号后缺少端口号", EndpointErrorKind.MISSING_PORT_AFTER_COLON)
-    }
-    val port = parseStrictPort(portPart)
-        ?: return EndpointParseResult.Invalid(
-            "端口必须在 $MIN_SSH_PORT-$MAX_SSH_PORT 之间",
-            EndpointErrorKind.INVALID_PORT_RANGE
-        )
-    return EndpointParseResult.Valid(host = hostPart, explicitPort = port)
-}
-
-internal fun normalizePrimaryHost(rawHost: String): String {
-    val trimmed = rawHost.trim()
-    if (trimmed.startsWith("[") && trimmed.endsWith("]") && trimmed.length > 2) {
-        val inner = trimmed.substring(1, trimmed.length - 1)
-        if (inner.contains(':')) return inner
-    }
-    return trimmed
 }
 
 /**
@@ -693,39 +552,6 @@ internal fun formatAllEndpointsUnreachableMessage(attempts: List<EndpointAttempt
     if (attempts.isEmpty()) return "No valid SSH endpoints configured"
     val summary = attempts.joinToString("; ") { "${it.endpoint.label} ${it.reason}" }
     return "All endpoints unreachable: $summary"
-}
-
-internal fun moveFallbackHost(entries: List<String>, index: Int, delta: Int): List<String> {
-    val target = index + delta
-    if (index !in entries.indices || target !in entries.indices || index == target) return entries
-    return entries.toMutableList().apply {
-        val item = removeAt(index)
-        add(target, item)
-    }
-}
-
-internal fun isDuplicateFallbackEntry(
-    rawEntry: String,
-    primaryHost: String,
-    primaryPort: Int,
-    previousEntries: List<String>
-): Boolean {
-    val parsed = parseEndpointSpec(rawEntry) as? EndpointParseResult.Valid ?: return false
-    val candidate = parsed.resolve(primaryPort)
-    val key = candidate.host.lowercase(Locale.ROOT) to candidate.port
-    val cleanPrimary = normalizePrimaryHost(primaryHost)
-    if (cleanPrimary.isNotEmpty() && (cleanPrimary.lowercase(Locale.ROOT) to primaryPort) == key) {
-        return true
-    }
-    return previousEntries.any { prevRaw ->
-        val prevParsed = parseEndpointSpec(prevRaw) as? EndpointParseResult.Valid ?: return@any false
-        val prevResolved = prevParsed.resolve(primaryPort)
-        (prevResolved.host.lowercase(Locale.ROOT) to prevResolved.port) == key
-    }
-}
-
-internal fun normalizeSavedFallbackHosts(entries: List<String>): List<String> = entries.mapNotNull { raw ->
-    (parseEndpointSpec(raw) as? EndpointParseResult.Valid)?.normalizedSpec()
 }
 
 internal fun isAuthPhaseLogMessage(message: String?): Boolean {

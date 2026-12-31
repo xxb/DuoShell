@@ -223,5 +223,20 @@ class SharedUiPhase1Test {
             listOf(DockToolAction.LAYOUT_LOCK, DockToolAction.HAND_MODE, DockToolAction.SETTINGS),
             iosEntries.map { it.action }
         )
+
+        val androidCaps = DuoShellPlatformCapabilities.AndroidDefault
+        assertTrue(androidCaps.supportsScreenOrientationLock)
+        assertTrue(androidCaps.supportsRemoteMicForwarding)
+        assertTrue(androidCaps.supportsCustomKeySoundSynthesis)
+        assertTrue(androidCaps.supportsModuleBay)
+        assertTrue(androidCaps.supportsGamepadStickRadar)
+
+        val iosCaps = DuoShellPlatformCapabilities.IosDefault
+        assertFalse(iosCaps.supportsScreenOrientationLock)
+        assertFalse(iosCaps.supportsRemoteMicForwarding)
+        assertFalse(iosCaps.supportsCustomKeySoundSynthesis)
+        assertFalse(iosCaps.supportsModuleBay)
+        assertFalse(iosCaps.supportsGamepadStickRadar)
+        assertTrue(iosCaps.supportsHardwareKeyboardAutoHide)
     }
 }

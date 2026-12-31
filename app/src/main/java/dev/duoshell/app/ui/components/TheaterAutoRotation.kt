@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import dev.duoshell.app.settings.AppSettings
 import dev.duoshell.app.settings.DEFAULT_THEATER_ROTATION_SECONDS
 import dev.duoshell.app.settings.TheaterMatchup
 import dev.duoshell.app.settings.TheaterRotationMode
@@ -180,34 +179,6 @@ internal class TheaterAutoRotator(
         elapsedActiveSec = 0f
         climaxGuardSec = 0f
     }
-}
-
-internal fun resolveSettingsRotationSelection(
-    current: AppSettings,
-    targetMode: TheaterRotationMode,
-    liveDisplayedMatchup: TheaterMatchup?
-): AppSettings {
-    val pinnedMatchup = if (targetMode == TheaterRotationMode.OFF &&
-        current.theaterRotationMode != TheaterRotationMode.OFF &&
-        liveDisplayedMatchup != null
-    ) {
-        liveDisplayedMatchup
-    } else {
-        current.theaterMatchup
-    }
-    return current.copy(
-        theaterMatchup = pinnedMatchup,
-        theaterRotationMode = targetMode
-    )
-}
-
-internal fun resolveSettingsHighlightedMatchup(
-    settings: AppSettings,
-    liveDisplayedMatchup: TheaterMatchup?
-): TheaterMatchup = if (settings.theaterRotationMode != TheaterRotationMode.OFF && liveDisplayedMatchup != null) {
-    liveDisplayedMatchup
-} else {
-    settings.theaterMatchup
 }
 
 internal fun isTheaterHighMoment(matchup: TheaterMatchup, state: BattlePublishState): Boolean {

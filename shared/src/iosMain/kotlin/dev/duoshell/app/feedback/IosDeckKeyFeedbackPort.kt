@@ -67,6 +67,11 @@ class IosDeckKeyFeedbackPort(
         triggerDebounced(strong = false, minGapNs = TRACKPAD_TICK_GAP_NS)
     }
 
+    override fun previewHapticStrength(strength: Int) {
+        if (strength <= 0) return
+        bridge.performKeyHaptic(strong = strength >= STRONG_HAPTIC_PREVIEW_THRESHOLD)
+    }
+
     private fun triggerDebounced(strong: Boolean, minGapNs: Long) {
         val shouldFire = sharedSynchronized(lock) {
             val now = nanoClockNs()
@@ -88,5 +93,6 @@ class IosDeckKeyFeedbackPort(
         const val FLICK_SELECT_GAP_NS = 12_000_000L
         const val KEY_REPEAT_GAP_NS = 30_000_000L
         const val TRACKPAD_TICK_GAP_NS = 22_000_000L
+        const val STRONG_HAPTIC_PREVIEW_THRESHOLD = 60
     }
 }

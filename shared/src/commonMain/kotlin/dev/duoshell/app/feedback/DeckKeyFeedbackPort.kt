@@ -66,6 +66,15 @@ interface DeckKeyFeedbackPort {
     )
 
     fun onTrackpadTick(hapticEnabled: Boolean, hapticStrength: Int) = Unit
+
+    fun previewHapticStrength(strength: Int) = Unit
+
+    fun playSoundPreview(
+        style: KeySoundStyle,
+        volume: Float,
+        bandConfig: BandInstrumentConfig = BandInstrumentConfig(),
+        previewStep: Int = 0
+    ) = Unit
 }
 
 object NoOpDeckKeyFeedbackPort : DeckKeyFeedbackPort {

@@ -268,6 +268,17 @@ object AppStringsZhCn : AppStrings {
             "打开 SSH 终端时自动设置环境变量，多台主机无需修改 sshd 配置即可即连即用。"
         override val remoteMicRecordingBadge: String = "● 录音中"
         override val remoteMicPermissionNeededBadge: String = "需麦克风权限"
+
+        override val hardwareKeyboardSectionTitle: String = "外接硬件键盘"
+        override val hardwareKeyboardAutoHideTitle: String = "连接硬件键盘时自动隐藏屏幕键盘"
+        override val hardwareKeyboardAutoHideDesc: String = "仍可随时点击键盘按钮呼出 DuoIME 进行中文拼音或快捷按键输入。"
+        override val iosEngineSectionTitle: String = "DuoIME 引擎状态"
+        override val iosHandwritingLabel: String = "手写识别"
+        override val iosHandwritingReadyValue: String = "Apple Vision（离线）"
+        override val iosWordLearningLabel: String = "词库学习"
+        override val iosWordLearningPersistentValue: String = "已持久化"
+        override val iosWordLearningSessionOnlyValue: String = "仅本次会话"
+        override val iosWordLearningErrorValue: String = "写入异常"
     }
 
     override val ssh: SshStrings = object : SshStrings {
@@ -419,6 +430,31 @@ object AppStringsZhCn : AppStrings {
         override val downloadErrorTimeout: String = "文件传输超时或连接无响应，已清理未完成文件。"
         override val downloadErrorWriteFailed: String = "无法写入目标保存位置，请重试或更换目录。"
         override val downloadErrorTransferFailed: String = "文件传输中断，未完成文件已清理。"
+
+        override val disconnectButton: String = "断开"
+        override val connectedBadge: String = "已连接"
+        override val connectingBadge: String = "连接中"
+        override val sshPasswordKeychainLabel: String = "SSH 密码（保存于 Apple 钥匙串）"
+        override val authPrivateKeyEd25519Chip: String = "Ed25519 密钥"
+        override val importSshConfigButton: String = "导入 ~/.ssh/config"
+        override val importSshConfigTitle: String = "导入 ~/.ssh/config"
+        override val importChooseFileButton: String = "选择 ~/.ssh/config 文件"
+        override val importPasteHint: String = "或在下方粘贴 OpenSSH 配置内容（上限 256 KiB）："
+        override val importParsePreviewButton: String = "解析并预览主机"
+        override val importParserNotesTitle: String = "解析提示"
+        override val importPreviewSelectedLabel: String = "项已选"
+        override val importSelectedButton: String = "导入所选主机"
+        override val importAllDuplicatesNotice: String = "所选主机均已存在，未重复导入。"
+        override val importConfigTooLargeError: String = "SSH 配置文件超过 256 KiB 安全上限。"
+        override val tofuSectionTitle: String = "受信任主机指纹（TOFU）"
+        override val tofuResetButton: String = "重置"
+        override val keyDirectPemHint: String = "请粘贴 OpenSSH Ed25519 私钥，或点击生成新密钥对。"
+        override val keyDirectPemLabel: String = "OpenSSH Ed25519 私钥（存入钥匙串）"
+        override val passwordRequiredError: String = "密码认证模式下请输入密码。"
+        override val showPasswordLabel: String = "显示"
+        override val hidePasswordLabel: String = "隐藏"
+        override val keyGeneratedKeychainNotice: String = "已生成新的 Ed25519 密钥对（保存后存入钥匙串）。"
+        override val publicKeySectionHint: String = "公钥（添加到远端 ~/.ssh/authorized_keys）"
     }
 
     override val deck: DeckUiStrings = object : DeckUiStrings {
