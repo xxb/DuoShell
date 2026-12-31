@@ -106,16 +106,6 @@ internal fun formatEnglishStreakPreview(
     }
 }
 
-@Immutable
-data class EnglishBubbleUiState(
-    val keycapPreview: String = "",
-    val shadowWord: String = "",
-    val previewSeq: Long = 0L
-) {
-    val isVisible: Boolean
-        get() = keycapPreview.isNotEmpty()
-}
-
 internal enum class CloudBubbleDisplayMode {
     HIDDEN,
     CHINESE_CANDIDATES,

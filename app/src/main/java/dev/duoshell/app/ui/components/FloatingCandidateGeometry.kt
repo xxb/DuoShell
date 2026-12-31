@@ -964,13 +964,6 @@ internal data class CloudActivityKey(
     val cloudInteractionSeq: Long
 )
 
-internal data class FingerStrikeAnchor(
-    val anchorXPx: Float,
-    val keyTopYPx: Float,
-    val keyBottomYPx: Float,
-    val strikeSeq: Long
-)
-
 internal data class FingerCloudPlacement(
     val leftPx: Int,
     val topPx: Int,

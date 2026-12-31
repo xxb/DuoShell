@@ -14,7 +14,6 @@ import android.view.View
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
@@ -33,10 +32,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-val LocalKeySoundStyle = staticCompositionLocalOf { KeySoundStyle.MECHANICAL }
-val LocalBandInstrumentConfig = staticCompositionLocalOf { BandInstrumentConfig() }
 val LocalKeyFeedbackController = staticCompositionLocalOf<KeyFeedbackController?> { null }
-val LocalKeyMotionSuppressed = compositionLocalOf { false }
 
 /**
  * Pure-Kotlin state machine driving smooth combo pitch escalation for [KeySoundStyle.ARCADE_COMBO]:
@@ -308,7 +304,7 @@ class KeyFeedbackController internal constructor(
     private val cacheDir: File? = null,
     private val nanoClockNs: () -> Long = MonotonicClock::nowNanos,
     preloadAsync: Boolean = true
-) {
+) : DeckKeyFeedbackPort {
     constructor(
         context: Context,
         fallbackView: View? = null
@@ -423,14 +419,14 @@ class KeyFeedbackController internal constructor(
     }
 
     @Suppress("LongParameterList")
-    fun onKeyPress(
+    override fun onKeyPress(
         spec: KeySpec,
         hapticEnabled: Boolean,
         hapticStrength: Int,
         soundEnabled: Boolean,
         soundVolume: Float,
-        soundStyle: KeySoundStyle = KeySoundStyle.MECHANICAL,
-        bandConfig: BandInstrumentConfig = BandInstrumentConfig()
+        soundStyle: KeySoundStyle,
+        bandConfig: BandInstrumentConfig
     ) {
         val profile = KeySoundSynthesizer.classifyKey(spec)
         if (hapticEnabled && hapticStrength > 0) {
@@ -456,15 +452,15 @@ class KeyFeedbackController internal constructor(
     }
 
     @Suppress("LongParameterList")
-    fun onFlickOrSelect(
+    override fun onFlickOrSelect(
         hapticEnabled: Boolean,
         hapticStrength: Int,
         soundEnabled: Boolean,
         soundVolume: Float,
-        soundStyle: KeySoundStyle = KeySoundStyle.MECHANICAL,
-        spec: KeySpec? = null,
-        effectiveAction: String? = null,
-        bandConfig: BandInstrumentConfig = BandInstrumentConfig()
+        soundStyle: KeySoundStyle,
+        spec: KeySpec?,
+        effectiveAction: String?,
+        bandConfig: BandInstrumentConfig
     ) {
         if (hapticEnabled && hapticStrength > 0) {
             triggerHaptic(
@@ -496,14 +492,14 @@ class KeyFeedbackController internal constructor(
     }
 
     @Suppress("LongParameterList")
-    fun onKeyRepeat(
+    override fun onKeyRepeat(
         spec: KeySpec,
         hapticEnabled: Boolean,
         hapticStrength: Int,
         soundEnabled: Boolean,
         soundVolume: Float,
-        soundStyle: KeySoundStyle = KeySoundStyle.MECHANICAL,
-        bandConfig: BandInstrumentConfig = BandInstrumentConfig()
+        soundStyle: KeySoundStyle,
+        bandConfig: BandInstrumentConfig
     ) {
         if (hapticEnabled && hapticStrength > 0) {
             triggerHaptic(
@@ -613,7 +609,7 @@ class KeyFeedbackController internal constructor(
         else -> slot to 1.0f
     }
 
-    fun onTrackpadTick(hapticEnabled: Boolean, hapticStrength: Int) {
+    override fun onTrackpadTick(hapticEnabled: Boolean, hapticStrength: Int) {
         if (!hapticEnabled || hapticStrength <= 0) return
         triggerHaptic(
             profile = KeyFeedbackProfile.MODIFIER,

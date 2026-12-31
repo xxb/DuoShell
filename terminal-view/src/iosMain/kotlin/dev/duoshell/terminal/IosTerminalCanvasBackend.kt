@@ -41,6 +41,7 @@ import platform.UIKit.UIImpactFeedbackStyle
 
 private const val MAX_FALLBACK_CP_CACHE_ENTRIES = 2048
 private const val DEFAULT_TEXT_SIZE_PX = 16f
+private const val DEFAULT_IOS_MONOSPACE_FAMILY_KEY = "ios-monospace-default"
 
 /**
  * Apple/iOS [PlatformTypeface] wrapping a lazily-resolved Skia regular/bold [SkiaTypeface] pair
@@ -51,6 +52,16 @@ actual class PlatformTypeface internal constructor(
     internal val boldSkiaTypeface: SkiaTypeface?,
     private val familyKey: String
 ) {
+    /**
+     * Returns the borrowed Skia [SkiaTypeface] (do NOT call `close()` on the returned handle;
+     * lifetime is owned by [PlatformTypeface]).
+     */
+    fun resolveSkiaTypeface(bold: Boolean = false): SkiaTypeface? =
+        if (bold) boldSkiaTypeface ?: skiaTypeface else skiaTypeface
+
+    val isDefaultMonospaceFallback: Boolean
+        get() = familyKey == DEFAULT_IOS_MONOSPACE_FAMILY_KEY
+
     override fun equals(other: Any?): Boolean =
         this === other || (other is PlatformTypeface && familyKey == other.familyKey)
 
@@ -73,7 +84,7 @@ private val defaultIosMonospaceTypeface: PlatformTypeface by lazy {
     PlatformTypeface(
         skiaTypeface = regular,
         boldSkiaTypeface = bold,
-        familyKey = "ios-monospace-default"
+        familyKey = DEFAULT_IOS_MONOSPACE_FAMILY_KEY
     )
 }
 

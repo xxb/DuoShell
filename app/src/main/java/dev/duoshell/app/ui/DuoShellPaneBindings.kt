@@ -5,42 +5,24 @@
 package dev.duoshell.app.ui
 
 import android.graphics.Typeface
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import dev.duoshell.app.deck.DeckLayoutConfig
 import dev.duoshell.app.deck.KeySpec
-import dev.duoshell.app.deck.T9SymbolCategory
-import dev.duoshell.app.feedback.BandInstrumentConfig
 import dev.duoshell.app.feedback.KeyFeedbackController
-import dev.duoshell.app.feedback.KeySoundStyle
-import dev.duoshell.app.feedback.LocalBandInstrumentConfig
 import dev.duoshell.app.feedback.LocalKeyFeedbackController
-import dev.duoshell.app.feedback.LocalKeySoundStyle
 import dev.duoshell.app.settings.DeckBayModule
 import dev.duoshell.app.settings.DeckHandMode
-import dev.duoshell.app.settings.DeckProportionConstraints
 import dev.duoshell.app.settings.DeckVisualTheme
 import dev.duoshell.app.settings.DockToolAction
 import dev.duoshell.app.settings.IdleProtectionStage
@@ -48,10 +30,8 @@ import dev.duoshell.app.settings.TheaterMatchup
 import dev.duoshell.app.ssh.ShellSession
 import dev.duoshell.app.ui.components.DeckModuleBay
 import dev.duoshell.app.ui.components.DeckModuleBayBindings
-import dev.duoshell.app.ui.components.FlickDirection
 import dev.duoshell.app.ui.components.HerdrBoardHostBindings
 import dev.duoshell.app.ui.components.HostTelemetryState
-import dev.duoshell.app.ui.components.KeyStrikeAnchorReport
 import dev.duoshell.app.ui.components.LocalBayAllowsNone
 import dev.duoshell.app.ui.components.LocalHerdrBoardHostBindings
 import dev.duoshell.app.ui.components.LocalSketchHapticSettings
@@ -61,27 +41,17 @@ import dev.duoshell.app.ui.components.LocalTheaterRotationBinding
 import dev.duoshell.app.ui.components.LocalTheaterSignalBus
 import dev.duoshell.app.ui.components.LocalTrackpadPointerBindings
 import dev.duoshell.app.ui.components.ModifierIndicatorState
-import dev.duoshell.app.ui.components.MultiTouchDeckGrid
-import dev.duoshell.app.ui.components.MultiTouchKeySessionListener
 import dev.duoshell.app.ui.components.QuickShelfEntry
 import dev.duoshell.app.ui.components.SketchHapticSettings
 import dev.duoshell.app.ui.components.TheaterRotationBinding
 import dev.duoshell.app.ui.components.TheaterSignalBus
 import dev.duoshell.app.ui.components.TrackpadPointerBindings
 import dev.duoshell.app.ui.components.WhiteboardSurfaceBindings
-import dev.duoshell.app.ui.components.liquidGlassPanel
-import dev.duoshell.app.ui.i18n.LocalAppStrings
-import dev.duoshell.app.ui.theme.LocalCyberMonoFont
-import dev.duoshell.app.ui.theme.LocalDeckVisualTheme
-import dev.duoshell.app.ui.theme.LocalNeonGlassIntensity
-import dev.duoshell.app.ui.theme.NeonGlassColors
-import dev.duoshell.app.ui.theme.themeSurfaceTokens
 import dev.duoshell.app.ui.voice.VoiceHintKind
 import dev.duoshell.terminal.TerminalPointerDragMode
 
 private val UPPER_SIX_KEY_CLUSTER_HEIGHT = 104.dp
 private val STREAMLINED_AUX_CLUSTER_HEIGHT = 50.dp
-internal val DECK_BOTTOM_DOCK_HEIGHT = DeckProportionConstraints.BOTTOM_DOCK_HEIGHT_DP.dp
 
 @Stable
 internal data class DeckBayHostActions(
@@ -109,36 +79,6 @@ internal data class DeckBayHostActions(
     val onSketchSendToTheater: ((() -> Unit) -> Unit) = {},
     val herdrBoardBindings: HerdrBoardHostBindings? = null,
     val trackpadPointerBindings: TrackpadPointerBindings? = null
-)
-
-@Stable
-internal data class DeckKeyGridBindings(
-    val typeface: Typeface?,
-    val hapticEnabled: Boolean,
-    val hapticStrength: Int,
-    val soundEnabled: Boolean,
-    val soundVolume: Float,
-    val swipeUpEnabled: Boolean,
-    val invertFlickDirection: Boolean = false,
-    val chineseQwertySwipeDownEnglish: Boolean = false,
-    val spacebarScrubEnabled: Boolean,
-    val feedbackController: KeyFeedbackController,
-    val keySessionListener: MultiTouchKeySessionListener,
-    val onStrikeContact: () -> Unit,
-    val onKeyStrikeAnchor: (KeyStrikeAnchorReport) -> Unit,
-    val onKeyDown: (KeySpec) -> Unit,
-    val onKeyUp: (KeySpec, Boolean) -> Unit,
-    val onKeyRepeat: (KeySpec) -> Unit,
-    val onKeySwipeUpAdjust: (KeySpec) -> Unit,
-    val onKeyFlickPreviewChanged: (KeySpec, FlickDirection?) -> Unit = { _, _ -> },
-    val onKeyFlick: (KeySpec, FlickDirection) -> Unit = { spec, dir ->
-        if (dir == FlickDirection.UP) onKeySwipeUpAdjust(spec)
-    },
-    val onCancelDeferredKey: (KeySpec) -> Boolean,
-    val onHorizontalStep: (Boolean) -> Unit,
-    val soundStyle: KeySoundStyle = KeySoundStyle.MECHANICAL,
-    val bandConfig: BandInstrumentConfig = BandInstrumentConfig(),
-    val onSelectT9SymbolCategory: (T9SymbolCategory) -> Unit = {}
 )
 
 @Stable
@@ -472,42 +412,6 @@ internal fun buildSplitColumnState(
     )
 }
 
-private fun resolveSplitKeypadRows(
-    layoutConfig: DeckLayoutConfig?,
-    streamlined: Boolean,
-    isLeft: Boolean,
-    fnActive: Boolean
-): List<List<KeySpec>> {
-    layoutConfig ?: return emptyList()
-    val base = when {
-        streamlined && isLeft -> layoutConfig.streamlinedLeftBase
-        streamlined -> layoutConfig.streamlinedRightBase
-        isLeft -> layoutConfig.leftBase
-        else -> layoutConfig.rightBase
-    }
-    val fn = when {
-        streamlined && isLeft -> layoutConfig.streamlinedLeftFn
-        streamlined -> layoutConfig.streamlinedRightFn
-        isLeft -> layoutConfig.resolvedLeftFn
-        else -> layoutConfig.resolvedRightFn
-    }
-    return if (fnActive) fn else base
-}
-
-private fun resolveSplitAuxRows(
-    layoutConfig: DeckLayoutConfig?,
-    streamlined: Boolean,
-    isLeft: Boolean
-): List<List<KeySpec>> {
-    layoutConfig ?: return emptyList()
-    return when {
-        streamlined && isLeft -> layoutConfig.streamlinedLeftAux
-        streamlined -> layoutConfig.streamlinedRightAux
-        isLeft -> layoutConfig.leftAux
-        else -> layoutConfig.rightAux
-    }
-}
-
 @Composable
 internal fun BoundDeckModuleBay(
     module: DeckBayModule,
@@ -554,82 +458,6 @@ internal fun BoundDeckModuleBay(
                 onSelectTheaterMatchup = actions.onSelectTheaterMatchup
             ),
             modifier = modifier
-        )
-    }
-}
-
-@Immutable
-internal data class DeckGridLayoutOptions(
-    val rowHeightWeights: List<Float> = emptyList(),
-    val hiddenLeftColumnRowCount: Int = 0,
-    val occludedActions: Set<String> = emptySet(),
-    val occluded: Boolean = false
-)
-
-@Composable
-internal fun BoundMultiTouchDeckGrid(
-    rows: List<List<KeySpec>>,
-    modifiers: ModifierIndicatorState,
-    bindings: DeckKeyGridBindings,
-    modifier: Modifier = Modifier,
-    layoutOptions: DeckGridLayoutOptions = DeckGridLayoutOptions()
-) {
-    CompositionLocalProvider(
-        LocalKeySoundStyle provides bindings.soundStyle,
-        LocalBandInstrumentConfig provides bindings.bandConfig
-    ) {
-        MultiTouchDeckGrid(
-            rows = rows,
-            modifiers = modifiers,
-            hapticEnabled = bindings.hapticEnabled,
-            swipeUpEnabled = bindings.swipeUpEnabled,
-            onKeyDown = bindings.onKeyDown,
-            onKeyUp = bindings.onKeyUp,
-            onKeyRepeat = bindings.onKeyRepeat,
-            onKeySwipeUpAdjust = bindings.onKeySwipeUpAdjust,
-            typeface = bindings.typeface,
-            hapticStrength = bindings.hapticStrength,
-            soundEnabled = bindings.soundEnabled,
-            soundVolume = bindings.soundVolume,
-            feedbackController = bindings.feedbackController,
-            onStrikeContact = bindings.onStrikeContact,
-            onKeyStrikeAnchor = bindings.onKeyStrikeAnchor,
-            spacebarScrubEnabled = bindings.spacebarScrubEnabled,
-            onCancelDeferredKey = bindings.onCancelDeferredKey,
-            onHorizontalStep = bindings.onHorizontalStep,
-            modifier = modifier,
-            keySessionListener = bindings.keySessionListener,
-            invertFlickDirection = bindings.invertFlickDirection,
-            chineseQwertySwipeDownEnglish = bindings.chineseQwertySwipeDownEnglish,
-            onKeyFlickPreviewChanged = bindings.onKeyFlickPreviewChanged,
-            onKeyFlick = bindings.onKeyFlick,
-            rowHeightWeights = layoutOptions.rowHeightWeights,
-            hiddenLeftColumnRowCount = layoutOptions.hiddenLeftColumnRowCount,
-            occludedActions = layoutOptions.occludedActions,
-            occluded = layoutOptions.occluded
-        )
-    }
-}
-
-@Composable
-internal fun DeckKeypadZone(
-    rows: List<List<KeySpec>>,
-    modifiers: ModifierIndicatorState,
-    heightDp: Float,
-    gridBindings: DeckKeyGridBindings,
-    hiddenLeftColumnRowCount: Int = 0
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(heightDp.dp)
-            .padding(horizontal = 2.dp, vertical = 2.dp)
-    ) {
-        BoundMultiTouchDeckGrid(
-            rows = rows,
-            modifiers = modifiers,
-            bindings = gridBindings,
-            layoutOptions = DeckGridLayoutOptions(hiddenLeftColumnRowCount = hiddenLeftColumnRowCount)
         )
     }
 }
@@ -722,49 +550,5 @@ private fun DeckUpperAuxColumnContent(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun AuxStripToggleBar(collapsed: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
-    val strings = LocalAppStrings.current
-    val visualTheme = LocalDeckVisualTheme.current
-    val intensity = LocalNeonGlassIntensity.current
-    val tokens = themeSurfaceTokens(visualTheme)
-    val label = if (collapsed) strings.deck.auxStripRestore else strings.deck.auxStripCollapse
-    val textColor = if (collapsed) tokens.selectedText else tokens.textSecondary
-    val classicFill = if (collapsed) tokens.selectedBg else tokens.cardBg.copy(alpha = 0.72f)
-    val classicBorder = if (tokens.isLight) tokens.border else Color.Transparent
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(6.dp))
-            .liquidGlassPanel(
-                visualTheme = visualTheme,
-                intensity = intensity,
-                cornerRadius = 6.dp,
-                classicFill = classicFill,
-                classicBorder = classicBorder,
-                glassFill = NeonGlassColors.GlassCharPressed.copy(alpha = 0.44f),
-                topLeftRim = NeonGlassColors.NeonCyan.copy(alpha = 0.35f),
-                bottomRightRim = NeonGlassColors.NeonPinkSoft.copy(alpha = 0.25f),
-                topSheenAlpha = 0.10f
-            )
-            .clickable(onClick = onToggle)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            color = textColor,
-            fontSize = 10.sp,
-            lineHeight = 12.sp,
-            fontWeight = FontWeight.Medium,
-            fontFamily = LocalCyberMonoFont.current,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }

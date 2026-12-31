@@ -19,21 +19,6 @@
     <ID>ComplexCondition:CyberCatSimulator.kt$CyberCatSimulator$snapshot.intensity == BattleIntensity.STANDOFF &amp;&amp; alertTimer &lt;= 0f &amp;&amp; fishTimer &lt;= 0f &amp;&amp; dualSlamTimer &lt;= 0f &amp;&amp; leftPawTimer &lt;= 0f &amp;&amp; rightPawTimer &lt;= 0f</ID>
     <ID>ComplexCondition:CyberTheaterPanel.kt$!previousIsEink &amp;&amp; isEink &amp;&amp; matchup == TheaterMatchup.GUAN_YU_VS_QIN_QIONG &amp;&amp; rotationBinding.mode == TheaterRotationMode.OFF</ID>
     <ID>ComplexCondition:CyberTheaterPanel.kt$drawStaffBeam &amp;&amp; (pose.move == FighterMove.AERIAL_RAVE || pose.move == FighterMove.STEP_DASH || intensity == BattleIntensity.CLIMAX)</ID>
-    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$!hadPreEdit &amp;&amp; symStr.length == 1 &amp;&amp; (eng == null || eng.snapshot.mode == LiteSchemaMode.ENGLISH)</ID>
-    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$!isAlt &amp;&amp; (lower == 'c' || lower == 'u' || lower == 'j' || lower == 'm')</ID>
-    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$!isCtrl &amp;&amp; !isAlt &amp;&amp; !isShift &amp;&amp; !isSuper &amp;&amp; eng != null &amp;&amp; eng.snapshot.hasPreEdit</ID>
-    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$!isCtrl &amp;&amp; !isAlt &amp;&amp; !isSuper &amp;&amp; !isShift &amp;&amp; hadPreEdit</ID>
-    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$!isCtrl &amp;&amp; !isAlt &amp;&amp; !isSuper &amp;&amp; (eng == null || eng.snapshot.mode == LiteSchemaMode.ENGLISH)</ID>
-    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$!isCtrl &amp;&amp; !isAlt &amp;&amp; !isSuper &amp;&amp; eng != null &amp;&amp; ch in '0'..'9' &amp;&amp; (eng.snapshot.mode == LiteSchemaMode.T9_PINYIN || (fromSwipeReplace &amp;&amp; eng.snapshot.hasPreEdit))</ID>
-    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$!isCtrl &amp;&amp; !isAlt &amp;&amp; !isSuper &amp;&amp; eng != null &amp;&amp; eng.onBackspace()</ID>
-    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$(effectiveChar == '-' || effectiveChar == '=') &amp;&amp; ( nextSnapshot.candidatePage != prevSnapshot.candidatePage || nextSnapshot.candidateSubPage != prevSnapshot.candidateSubPage )</ID>
-    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$(isCtrl || isAlt || isSuper) &amp;&amp; literal.length == 1</ID>
-    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$(isCtrl || isAlt || isSuper) &amp;&amp; symStr.length == 1</ID>
-    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$bytes.any { it == '\r'.code.toByte() || it == '\n'.code.toByte() || it == 0x03.toByte() || it == 0x04.toByte() }</ID>
-    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$bytes.any { it == '\r'.code.toByte() || it == '\n'.code.toByte() || it == 0x03.toByte() || it == 0x15.toByte() }</ID>
-    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$ch == 'c' || ch == 'u' || ch == 'j' || ch == 'm'</ID>
-    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$fromSwipeReplace &amp;&amp; !isCtrl &amp;&amp; !isAlt &amp;&amp; !isSuper &amp;&amp; eng != null &amp;&amp; eng.snapshot.hasPreEdit</ID>
-    <ID>ComplexCondition:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$fromSwipeReplace &amp;&amp; eng.snapshot.hasPreEdit &amp;&amp; (effectiveChar == '-' || effectiveChar == '=' || (effectiveChar == '\'' &amp;&amp; eng.snapshot.mode == LiteSchemaMode.T9_PINYIN))</ID>
     <ID>ComplexCondition:DeckLayoutConfig.kt$DeckLayoutConfig.Companion$coalesceAdjacentSpace &amp;&amp; lRow.isNotEmpty() &amp;&amp; rRow.isNotEmpty() &amp;&amp; lRow.last().action == "SPACE" &amp;&amp; rRow.first().action == "SPACE" &amp;&amp; lRow.last().style == "space" &amp;&amp; rRow.first().style == "space"</ID>
     <ID>ComplexCondition:DeckVisibilityState.kt$!overlayVisible || overlayHeightPx &lt;= 0 || viewportHeightPx &lt;= 0 || cursorAnchor == null || !cursorAnchor.cursorVisible || cursorAnchor.scrolledUp</ID>
     <ID>ComplexCondition:DualScreenPresentationHost.kt$!enabled || !isActivityStarted || targetDisplay == null || lifecycleOwner == null</ID>
@@ -41,12 +26,6 @@
     <ID>ComplexCondition:HerdrBoardClient.kt$!entry.status.isNullOrBlank() || entry.statusState.isNotBlank() || entry.statusApp.isNotBlank() || entry.reported</ID>
     <ID>ComplexCondition:HerdrBoardPanel.kt$snapshot != null &amp;&amp; error != null &amp;&amp; !state.compactHeight &amp;&amp; !state.shouldShowLiveTerminal</ID>
     <ID>ComplexCondition:HostTelemetry.kt$rx != unsupported &amp;&amp; tx != unsupported &amp;&amp; rx &gt;= 0L &amp;&amp; tx &gt;= 0L</ID>
-    <ID>ComplexCondition:MultiTouchDeckGrid.kt$currentSwipeUp &amp;&amp; !session.scrubbing &amp;&amp; !session.repeatStarted &amp;&amp; !session.rolloverCommitted &amp;&amp; canFlick</ID>
-    <ID>ComplexCondition:MultiTouchDeckGrid.kt$downHint.isNotEmpty() &amp;&amp; !isBinaryEinkLocked &amp;&amp; (!isAnimatingFlick || isFlickingUp)</ID>
-    <ID>ComplexCondition:MultiTouchDeckGrid.kt$hint.isNotEmpty() &amp;&amp; !isBinaryEinkLocked &amp;&amp; (!isAnimatingFlick || !isFlickingUp)</ID>
-    <ID>ComplexCondition:MultiTouchDeckGrid.kt$isActive &amp;&amp; session.lockedFlick == null &amp;&amp; !session.flickEverLocked &amp;&amp; !session.scrubbing</ID>
-    <ID>ComplexCondition:MultiTouchDeckGrid.kt$seq == 0L || action == null || currentOccluded || action in currentOccludedActions</ID>
-    <ID>ComplexCondition:MultiTouchDeckGrid.kt$session.cell.spec.action == "SPACE" &amp;&amp; currentSpacebarScrubEnabled &amp;&amp; !session.rolloverCommitted &amp;&amp; !session.repeatStarted &amp;&amp; !session.flickPreviewActive &amp;&amp; session.lockedFlick == null &amp;&amp; !session.flickEverLocked</ID>
     <ID>ComplexCondition:OpenSshConfigParser.kt$(first == '"' &amp;&amp; last == '"') || (first == '\'' &amp;&amp; last == '\'')</ID>
     <ID>ComplexCondition:SshCliParser.kt$SshCliParser$!inDouble || next == '"' || next == '\\' || next == '$' || next == '`'</ID>
     <ID>CyclomaticComplexMethod:AppSettingsRepository.kt$AppSettings$fun migratedToCurrentRowLayout(): AppSettings</ID>
@@ -62,11 +41,6 @@
     <ID>CyclomaticComplexMethod:CyberTheaterPanel.kt$private fun DrawScope.drawGuanYuVsQinQiong( bout: BoutChoreographyFrame, metrics: StageMetrics, snapshot: BattleTempoSnapshot, phaseSec: Float, scratch: TheaterVectorScratch )</ID>
     <ID>CyclomaticComplexMethod:CyberTheaterPanel.kt$private fun DrawScope.drawTheaterAmbientBackground( matchup: TheaterMatchup, intensity: BattleIntensity, phaseSec: Float, isCompactBanner: Boolean )</ID>
     <ID>CyclomaticComplexMethod:CyberTheaterPanel.kt$private fun DrawScope.drawWukongSilhouette( pose: FighterPose, phaseSec: Float, intensity: BattleIntensity, alphaScale: Float, drawStaffBeam: Boolean, scratch: TheaterVectorScratch ): Offset</ID>
-    <ID>CyclomaticComplexMethod:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun dispatchModifiedChar( sink: DeckTerminalSink, baseCh: Char, effectiveCh: Char, isShift: Boolean, isAlt: Boolean, isCtrl: Boolean, isSuper: Boolean )</ID>
-    <ID>CyclomaticComplexMethod:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun dispatchSingleChar( sink: DeckTerminalSink, baseCh: Char, isCtrl: Boolean, isAlt: Boolean, isShift: Boolean, isSuper: Boolean, fromSwipeReplace: Boolean )</ID>
-    <ID>CyclomaticComplexMethod:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun executeActionString(action: String, fromSwipeReplace: Boolean)</ID>
-    <ID>CyclomaticComplexMethod:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun publishAll()</ID>
-    <ID>CyclomaticComplexMethod:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun shiftUsKey(ch: Char): Char</ID>
     <ID>CyclomaticComplexMethod:Dialogs.kt$@Composable fun HostManagerDialog( profiles: List&lt;HostProfile&gt;, getSecret: (String) -&gt; HostSecret, onConnectExisting: (HostProfile) -&gt; Unit, onSaveHost: (HostProfile, HostSecret, Boolean) -&gt; Boolean, onDeleteHost: (String) -&gt; Unit, onDismiss: () -&gt; Unit )</ID>
     <ID>CyclomaticComplexMethod:HostTelemetry.kt$internal fun parseDarwinNetstatIbn(text: String): NetCounters?</ID>
     <ID>CyclomaticComplexMethod:HostTelemetry.kt$internal fun parseDarwinVmStat(text: String, hwMemSizeBytes: Long?): MemoryStats?</ID>
@@ -75,9 +49,7 @@
     <ID>CyclomaticComplexMethod:HostTelemetry.kt$internal fun parseProcNetDev(text: String): NetCounters?</ID>
     <ID>CyclomaticComplexMethod:HostTelemetry.kt$internal suspend fun sampleSessionTelemetry( context: Context, session: ShellSession, tracker: HostTelemetryTracker, monotonicNowMs: Long = MonotonicClock.nowMs() ): Result&lt;HostTelemetrySnapshot&gt;</ID>
     <ID>CyclomaticComplexMethod:HostTelemetryPanel.kt$@Composable fun HostTelemetryPanel( telemetryState: HostTelemetryState, activeSession: ShellSession?, onRefresh: () -&gt; Unit, onMarkInteraction: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
-    <ID>CyclomaticComplexMethod:MultiTouchDeckGrid.kt$internal fun resolveKeycapColors( spec: KeySpec, isPressed: Boolean, modifiers: ModifierIndicatorState, visualTheme: DeckVisualTheme = DeckVisualTheme.CLASSIC_CHARCOAL, neonGlassIntensity: Float = AppSettings.DEFAULT_NEON_GLASS_INTENSITY ): ResolvedKeycapColors</ID>
     <ID>CyclomaticComplexMethod:OledScreensaverOverlay.kt$@Composable fun OledScreensaverOverlay( active: Boolean, activeSession: ShellSession?, lastTerminalOutputRealtimeMs: Long?, onWake: () -&gt; Unit, modifier: Modifier = Modifier, relocateIntervalMs: Long = DEFAULT_SCREENSAVER_RELOCATE_INTERVAL_MS, activeOutputWindowMs: Long = DEFAULT_ACTIVE_OUTPUT_WINDOW_MS, screensaverWindowBrightness: Float = DEFAULT_SCREENSAVER_WINDOW_BRIGHTNESS )</ID>
-    <ID>CyclomaticComplexMethod:OneHandedSideRail.kt$@Composable private fun CollapsedSideRailStrip( dockOnRightEdge: Boolean, bottomPaddingDp: Float, interactive: Boolean, onExpand: () -&gt; Unit )</ID>
     <ID>CyclomaticComplexMethod:QuickShelfPanel.kt$@Composable private fun QuickShelfCapsulePill( label: String, accent: Boolean, isGlass: Boolean, intensity: Float, onClick: () -&gt; Unit )</ID>
     <ID>CyclomaticComplexMethod:QuickShelfPanel.kt$@Composable private fun ShelfHistoryRow(entry: QuickShelfEntry, isGlass: Boolean, intensity: Float, onClick: () -&gt; Unit)</ID>
     <ID>CyclomaticComplexMethod:QuickShelfPanel.kt$@Composable private fun ShelfModeToggleChip(directSend: Boolean, isGlass: Boolean, onClick: () -&gt; Unit)</ID>
@@ -85,10 +57,8 @@
     <ID>CyclomaticComplexMethod:SshCliParser.kt$SshCliParser$internal fun tokenizeShellWords(input: String): List&lt;String&gt;</ID>
     <ID>DestructuringDeclarationWithTooManyEntries:HapticEffectPlanner.kt$HapticEffectPlanner$val (primitiveId, startTriplet, endTriplet, t) = if (supportsLowTick) { resolveLowTickTierBand(clean) } else { resolveFallbackTierBand(clean) }</ID>
     <ID>EmptyFunctionBlock:VoiceInputHelper.kt$VoiceInputHelper.&lt;no name provided&gt;${}</ID>
-    <ID>FunctionOnlyReturningConstant:MultiTouchDeckGrid.kt$@Suppress("UNUSED_PARAMETER") internal fun resolveInterKeyGapDp(visualTheme: DeckVisualTheme): Float</ID>
     <ID>InstanceOfCheckForException:SshKeepAliveService.kt$SshKeepAliveService.Companion$e is ForegroundServiceStartNotAllowedException</ID>
     <ID>LargeClass:BattleChoreography.kt$EmergentBoutSimulator</ID>
-    <ID>LargeClass:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher</ID>
     <ID>LongMethod:BattleChoreography.kt$EmergentBoutSimulator$private fun buildFighterSimState(f: FighterRuntime): FighterSimState</ID>
     <ID>LongMethod:BattleChoreography.kt$EmergentBoutSimulator$private fun checkSingleAttack(attacker: FighterRuntime, defender: FighterRuntime, intensity: BattleIntensity)</ID>
     <ID>LongMethod:BattleChoreography.kt$EmergentBoutSimulator$private fun integrateFighterPhysics( self: FighterRuntime, opp: FighterRuntime, dt: Float, intensity: BattleIntensity )</ID>
@@ -98,11 +68,9 @@
     <ID>LongMethod:CyberTheaterPanel.kt$private fun DrawScope.drawQinQiongSilhouette( pose: FighterPose, phaseSec: Float, alphaScale: Float, scratch: TheaterVectorScratch ): Offset</ID>
     <ID>LongMethod:CyberTheaterPanel.kt$private fun DrawScope.drawSupermanSilhouette( pose: FighterPose, phaseSec: Float, intensity: BattleIntensity, alphaScale: Float, scratch: TheaterVectorScratch ): Offset</ID>
     <ID>LongMethod:CyberTheaterPanel.kt$private fun DrawScope.drawWukongSilhouette( pose: FighterPose, phaseSec: Float, intensity: BattleIntensity, alphaScale: Float, drawStaffBeam: Boolean, scratch: TheaterVectorScratch ): Offset</ID>
-    <ID>LongMethod:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun executeActionString(action: String, fromSwipeReplace: Boolean)</ID>
     <ID>LongMethod:DeckLayoutConfig.kt$DeckLayoutConfig.Companion$fun buildOneHandedChineseT9Grid(): List&lt;List&lt;KeySpec&gt;&gt;</ID>
     <ID>LongMethod:Dialogs.kt$@Composable fun HostManagerDialog( profiles: List&lt;HostProfile&gt;, getSecret: (String) -&gt; HostSecret, onConnectExisting: (HostProfile) -&gt; Unit, onSaveHost: (HostProfile, HostSecret, Boolean) -&gt; Boolean, onDeleteHost: (String) -&gt; Unit, onDismiss: () -&gt; Unit )</ID>
     <ID>LongMethod:HostTelemetryPanel.kt$@Composable fun HostTelemetryPanel( telemetryState: HostTelemetryState, activeSession: ShellSession?, onRefresh: () -&gt; Unit, onMarkInteraction: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
-    <ID>LongMethod:MultiTouchDeckGrid.kt$internal fun resolveKeycapColors( spec: KeySpec, isPressed: Boolean, modifiers: ModifierIndicatorState, visualTheme: DeckVisualTheme = DeckVisualTheme.CLASSIC_CHARCOAL, neonGlassIntensity: Float = AppSettings.DEFAULT_NEON_GLASS_INTENSITY ): ResolvedKeycapColors</ID>
     <ID>LongMethod:OledScreensaverOverlay.kt$@Composable fun OledScreensaverOverlay( active: Boolean, activeSession: ShellSession?, lastTerminalOutputRealtimeMs: Long?, onWake: () -&gt; Unit, modifier: Modifier = Modifier, relocateIntervalMs: Long = DEFAULT_SCREENSAVER_RELOCATE_INTERVAL_MS, activeOutputWindowMs: Long = DEFAULT_ACTIVE_OUTPUT_WINDOW_MS, screensaverWindowBrightness: Float = DEFAULT_SCREENSAVER_WINDOW_BRIGHTNESS )</ID>
     <ID>LongMethod:QuickShelfPanel.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun QuickShelfPanel( entries: List&lt;QuickShelfEntry&gt;, onTriggerTextCommand: (text: String, pressEnter: Boolean) -&gt; Unit, onSendControlBytes: (bytes: ByteArray) -&gt; Unit, onClearScreen: () -&gt; Unit, onInsertShelfText: (text: String) -&gt; Unit, onMarkInteraction: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
     <ID>LongParameterList:BattleChoreography.kt$( bout: EmergentBoutSnapshot, matchup: TheaterMatchup, snapshot: BattleTempoSnapshot, phaseSec: Float, metrics: StageMetrics, impactPulse: Float )</ID>
@@ -151,16 +119,12 @@
     <ID>LoopWithTooManyJumpStatements:SshRemoteSyncEngine.kt$JschChannelSftpBrowser$for</ID>
     <ID>LoopWithTooManyJumpStatements:SshRemoteSyncEngine.kt$JschChannelSftpBrowser$while</ID>
     <ID>LoopWithTooManyJumpStatements:TrackpadStrip.kt$while</ID>
-    <ID>MatchingDeclarationName:GamepadStickRadarOverlay.kt$GamepadStickRadarStyle</ID>
     <ID>MatchingDeclarationName:HerdrBoardFontLock.kt$ResolvedTerminalFontSize</ID>
     <ID>MatchingDeclarationName:DuoShellOverlays.kt$BookReaderSpanHostBinding</ID>
     <ID>MatchingDeclarationName:T9SyllableVerticalColumn.kt$T9SyllableRailVisuals</ID>
     <ID>MatchingDeclarationName:TrackpadStrip.kt$TrackpadPointerBindings</ID>
     <ID>MatchingDeclarationName:UnifiedWhiteboardPanel.kt$WhiteboardSurfaceBindings</ID>
     <ID>NestedBlockDepth:BattleChoreography.kt$EmergentBoutSimulator$private fun integrateFighterPhysics( self: FighterRuntime, opp: FighterRuntime, dt: Float, intensity: BattleIntensity )</ID>
-    <ID>NestedBlockDepth:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun dispatchSingleChar( sink: DeckTerminalSink, baseCh: Char, isCtrl: Boolean, isAlt: Boolean, isShift: Boolean, isSuper: Boolean, fromSwipeReplace: Boolean )</ID>
-    <ID>NestedBlockDepth:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun executeActionString(action: String, fromSwipeReplace: Boolean)</ID>
-    <ID>NestedBlockDepth:MultiTouchDeckGrid.kt$internal fun resolveKeycapColors( spec: KeySpec, isPressed: Boolean, modifiers: ModifierIndicatorState, visualTheme: DeckVisualTheme = DeckVisualTheme.CLASSIC_CHARCOAL, neonGlassIntensity: Float = AppSettings.DEFAULT_NEON_GLASS_INTENSITY ): ResolvedKeycapColors</ID>
     <ID>RethrowCaughtException:HerdrBoardLiveStream.kt$throw ce</ID>
     <ID>RethrowCaughtException:RemoteFileDownloadCoordinator.kt$RemoteFileDownloadCoordinator$throw e</ID>
     <ID>ReturnCount:AppSettingsRepository.kt$AppSettings$fun migratedIntegratedDuoImeDefault(rawSettingsJson: String? = null): AppSettings</ID>
@@ -231,21 +195,6 @@
     <ID>ReturnCount:CandidateBarControls.kt$internal fun resolveCandidateSlotHitWeights( slotWeights: List&lt;Float&gt;, visualWidthDp: Float, startEdgeHitPadDp: Float, endEdgeHitPadDp: Float ): List&lt;Float&gt;</ID>
     <ID>ReturnCount:CyberTheaterPanel.kt$private fun resolveRevealedPoetryText(poem: ResolvedEinkPoem, scroll: EinkPoetryScrollSnapshot): String</ID>
     <ID>ReturnCount:DeckBayModule.kt$TheaterRotationMode$fun nextInPool(current: TheaterMatchup, allEntries: List&lt;TheaterMatchup&gt; = TheaterMatchup.entries): TheaterMatchup</ID>
-    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$fun handleGamepadImeAction(action: GamepadTerminalAction): Boolean</ID>
-    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$fun onKeyFlick(spec: KeySpec, direction: FlickDirection, pressToken: Any? = null)</ID>
-    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$fun toggleImeCandidateExpanded(): Boolean</ID>
-    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun dispatchGamepadSpecialKeyToIme(eng: LiteLocalEngine, key: SpecialKey): Boolean</ID>
-    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun dispatchModifiedChar( sink: DeckTerminalSink, baseCh: Char, effectiveCh: Char, isShift: Boolean, isAlt: Boolean, isCtrl: Boolean, isSuper: Boolean )</ID>
-    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun dispatchSingleChar( sink: DeckTerminalSink, baseCh: Char, isCtrl: Boolean, isAlt: Boolean, isShift: Boolean, isSuper: Boolean, fromSwipeReplace: Boolean )</ID>
-    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun executeActionString(action: String, fromSwipeReplace: Boolean)</ID>
-    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun handleEnglishSingleChar(sink: DeckTerminalSink, effectiveChar: Char, fromSwipeReplace: Boolean)</ID>
-    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun isChinesePreEditContext(spec: KeySpec): Boolean</ID>
-    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun isEnglishHiddenPromptActive(sink: DeckTerminalSink?): Boolean</ID>
-    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun isTaintedPromptStillActive(emu: TerminalEmulator, currentTrimmedLine: String): Boolean</ID>
-    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun isTerminalBufferVerifiedForShadow(sink: DeckTerminalSink, expectedSuffix: String): Boolean</ID>
-    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun reconcilePendingRemoteEcho(sink: DeckTerminalSink?)</ID>
-    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun removePendingDeferredTap(spec: KeySpec, pressToken: Any?): PendingDeferredTap?</ID>
-    <ID>ReturnCount:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher$private fun resolveEffectiveFlickAction(spec: KeySpec, direction: FlickDirection): String</ID>
     <ID>ReturnCount:DeckProportionConstraints.kt$DeckProportionConstraints$fun maxKeypadHeightDp( screenHeightDp: Float, bottomPaddingDp: Float, bottomDockHeightDp: Float = BOTTOM_DOCK_HEIGHT_DP ): Float</ID>
     <ID>ReturnCount:DeckProportionConstraints.kt$DeckProportionConstraints$fun resolveEffectiveWidths( leftWidthDp: Float, rightWidthDp: Float, symmetric: Boolean, screenWidthDp: Float, splitterTotalWidthDp: Float ): Pair&lt;Float, Float&gt;</ID>
     <ID>ReturnCount:DeckProportionConstraints.kt$DeckProportionConstraints$fun resolveOneHandedSideRailWidthDp( enabled: Boolean, collapsed: Boolean, screenWidthDp: Float = 0f, splitterWidthDp: Float = 24f, desiredWidthDp: Float = SIDE_RAIL_EXPANDED_WIDTH_DP ): Float</ID>
@@ -283,7 +232,6 @@
     <ID>ReturnCount:GamepadAnalogScroll.kt$GamepadRightStickZoomState$fun advance(dtSeconds: Float): Int</ID>
     <ID>ReturnCount:GamepadAnalogScroll.kt$GamepadRightStickZoomState$fun advanceHorizontalModule(dtSeconds: Float): RightStickModuleDirection?</ID>
     <ID>ReturnCount:GamepadAnalogScroll.kt$GamepadRightStickZoomState$private fun resolveRadarState(nowMs: Long): Triple&lt;StickRadarZoneStatus, Float, String&gt;</ID>
-    <ID>ReturnCount:GamepadKeyFeedback.kt$internal fun resolveGamepadVisualFeedback( action: GamepadTerminalAction, isActionVisible: (String) -&gt; Boolean, scrollLabels: GamepadScrollPillLabels ): GamepadFeedbackResolution</ID>
     <ID>ReturnCount:GamepadTerminalMapper.kt$GamepadModifierState$fun updateDigitalL2(isDown: Boolean, repeatCount: Int): Boolean</ID>
     <ID>ReturnCount:GamepadTerminalMapper.kt$GamepadModifierState$fun updateDigitalR2(isDown: Boolean, repeatCount: Int): Boolean</ID>
     <ID>ReturnCount:GamepadTerminalMapper.kt$fun mapGamepadKeyEvent( keyCode: Int, isKeyDown: Boolean, repeatCount: Int, modifierState: GamepadModifierState ): GamepadTerminalAction?</ID>
@@ -329,14 +277,6 @@
     <ID>ReturnCount:LaptopTrackpadGestureEngine.kt$LaptopTrackpadGestureEngine$fun startGesture( pointers: List&lt;TrackpadPointerSample&gt;, eventTimeMs: Long, dragLockActive: Boolean ): List&lt;TrackpadGestureAction&gt;</ID>
     <ID>ReturnCount:LaptopTrackpadGestureEngine.kt$LaptopTrackpadGestureEngine$private fun handleTwoFingerPhaseUpdate(pointers: List&lt;TrackpadPointerSample&gt;): List&lt;TrackpadGestureAction&gt;</ID>
     <ID>ReturnCount:LiquidGlassEffects.kt$private fun isAmbientMotionAllowed(context: Context): Boolean</ID>
-    <ID>ReturnCount:MultiTouchDeckGrid.kt$FlickGesturePhysics$@Suppress("LongParameterList", "CyclomaticComplexMethod") fun evaluateMove( dxPx: Float, dyPx: Float, deadzonePx: Float, thresholdPx: Float, hasUpAction: Boolean, hasDownAction: Boolean, invertDirection: Boolean, currentLocked: FlickDirection?, flickEverLocked: Boolean ): FlickDragEvaluation</ID>
-    <ID>ReturnCount:MultiTouchDeckGrid.kt$internal fun KeySpec.defersPrimaryToTapRelease( swipeUpEnabled: Boolean, spacebarScrubEnabled: Boolean = false, isChinesePreEditMode: Boolean = false ): Boolean</ID>
-    <ID>ReturnCount:MultiTouchDeckGrid.kt$internal fun KeySpec.effectiveSwipeDownAction( isChineseQwertyMode: Boolean, chineseSwipeDownEnglishEnabled: Boolean, hasChinesePreEdit: Boolean = true ): String</ID>
-    <ID>ReturnCount:MultiTouchDeckGrid.kt$internal fun KeySpec.effectiveSwipeDownPreviewLabel( modifiers: ModifierIndicatorState, isChineseQwertyMode: Boolean, chineseSwipeDownEnglishEnabled: Boolean, strings: AppStrings? ): String</ID>
-    <ID>ReturnCount:MultiTouchDeckGrid.kt$internal fun isKeyPulseMotionAllowed( context: Context, motionSuppressed: Boolean = false, forceOverride: Boolean? = null ): Boolean</ID>
-    <ID>ReturnCount:MultiTouchDeckGrid.kt$internal fun resolveKeycapColors( spec: KeySpec, isPressed: Boolean, modifiers: ModifierIndicatorState, visualTheme: DeckVisualTheme = DeckVisualTheme.CLASSIC_CHARCOAL, neonGlassIntensity: Float = AppSettings.DEFAULT_NEON_GLASS_INTENSITY ): ResolvedKeycapColors</ID>
-    <ID>ReturnCount:MultiTouchDeckGrid.kt$internal fun resolveSpacebarRowHeightWeights( rows: List&lt;List&lt;KeySpec&gt;&gt;, spacebarRowWeight: Float = DUAL_SCREEN_SPACEBAR_ROW_WEIGHT ): List&lt;Float&gt;</ID>
-    <ID>ReturnCount:MultiTouchDeckGrid.kt$private fun resolveAnimatedKeycapColors( cell: HitCell, state: KeycapCellState, pulseDecay: Float ): ResolvedKeycapColors</ID>
     <ID>ReturnCount:OledBurnInProtection.kt$fun resolveIdleProtectionStage( idleElapsedMs: Long, manualScreensaverActive: Boolean, deckAutoDimSeconds: Int, oledScreensaverSeconds: Int, modalOrVoiceActive: Boolean ): IdleProtectionStage</ID>
     <ID>ReturnCount:OledScreensaverOverlay.kt$fun formatQuietDuration(quietMs: Long): String</ID>
     <ID>ReturnCount:OpenSshConfigParser.kt$OpenSshConfigParser.ParserState$private fun resolveIncludePaths(rawPattern: String): List&lt;String&gt;</ID>
@@ -364,7 +304,6 @@
     <ID>ReturnCount:DuoShellDuoOnlineCapabilities.kt$DuoShellVoiceDownloadCoordinator$override fun startDownload(modelId: String, licenseConsentAccepted: Boolean)</ID>
     <ID>ReturnCount:DuoShellScreen.kt$private fun dispatchGamepadTerminalAction(action: GamepadTerminalAction, env: GamepadDispatchEnv)</ID>
     <ID>ReturnCount:DuoShellScreen.kt$private fun handlePreImeGamepadKeyEvent( native: KeyEvent, enabled: Boolean, gamepadState: RootGamepadState, dispatchEnv: GamepadDispatchEnv, stickScrollBridge: GamepadStickScrollBridge? ): Boolean</ID>
-    <ID>ReturnCount:DuoShellScreenHelpers.kt$private fun resolveCloudTerminalBoundsPx( settings: AppSettings, anchors: DeckOverlayAnchorState, metrics: DeckViewportMetrics, density: Density ): Pair&lt;Int, Int&gt;</ID>
     <ID>ReturnCount:DuoShellTerminalInputSink.kt$DuoShellTerminalInputSink$override fun sendKey(keyCode: Int, metaState: Int)</ID>
     <ID>ReturnCount:DuoShellTerminalInputSink.kt$TerminalSinkKeyEncoder$fun encodeBackspace(emulator: TerminalEmulator, count: Int): ByteArray</ID>
     <ID>ReturnCount:DuoShellTerminalInputSink.kt$TerminalSinkKeyEncoder$fun encodeKey(emulator: TerminalEmulator, keyCode: Int, metaState: Int): ByteArray?</ID>
@@ -453,7 +392,6 @@
     <ID>TooManyFunctions:CandidateBarControls.kt$dev.duoshell.app.ui.components.CandidateBarControls.kt</ID>
     <ID>TooManyFunctions:CenterTerminalPane.kt$dev.duoshell.app.ui.CenterTerminalPane.kt</ID>
     <ID>TooManyFunctions:CyberTheaterPanel.kt$dev.duoshell.app.ui.components.CyberTheaterPanel.kt</ID>
-    <ID>TooManyFunctions:DeckKeyActionDispatcher.kt$DeckKeyActionDispatcher</ID>
     <ID>TooManyFunctions:DeckLayoutConfig.kt$DeckLayoutConfig$Companion</ID>
     <ID>TooManyFunctions:DeckModuleBay.kt$dev.duoshell.app.ui.components.DeckModuleBay.kt</ID>
     <ID>TooManyFunctions:DeckProportionConstraints.kt$DeckProportionConstraints</ID>
@@ -483,18 +421,16 @@
     <ID>TooManyFunctions:HerdrConnectReaderClient.kt$dev.duoshell.app.ssh.HerdrConnectReaderClient.kt</ID>
     <ID>TooManyFunctions:HostTelemetry.kt$dev.duoshell.app.ssh.HostTelemetry.kt</ID>
     <ID>TooManyFunctions:HostTelemetryPanel.kt$dev.duoshell.app.ui.components.HostTelemetryPanel.kt</ID>
-    <ID>TooManyFunctions:KeyFeedbackController.kt$KeyFeedbackController</ID>
+    <ID>TooManyFunctions:KeyFeedbackController.kt$KeyFeedbackController : DeckKeyFeedbackPort</ID>
     <ID>TooManyFunctions:KeySoundPitchRouter.kt$KeySoundPitchRouter</ID>
     <ID>TooManyFunctions:KeySoundSynthesizer.kt$KeySoundSynthesizer</ID>
     <ID>TooManyFunctions:LofiStudySimulator.kt$LofiStudySimulator</ID>
     <ID>TooManyFunctions:MagicalStarRenderer.kt$dev.duoshell.app.ui.components.MagicalStarRenderer.kt</ID>
     <ID>TooManyFunctions:MagicalStarSimulator.kt$MagicalStarSimulator</ID>
     <ID>TooManyFunctions:MainActivity.kt$MainActivity : ComponentActivity</ID>
-    <ID>TooManyFunctions:MultiTouchDeckGrid.kt$dev.duoshell.app.ui.components.MultiTouchDeckGrid.kt</ID>
     <ID>TooManyFunctions:MusicalInstrumentDsp.kt$MusicalInstrumentDsp</ID>
     <ID>TooManyFunctions:OledScreensaverOverlay.kt$dev.duoshell.app.ui.components.OledScreensaverOverlay.kt</ID>
     <ID>TooManyFunctions:OledScreensaverState.kt$OledScreensaverState</ID>
-    <ID>TooManyFunctions:OneHandedSideRail.kt$dev.duoshell.app.ui.components.OneHandedSideRail.kt</ID>
     <ID>TooManyFunctions:OpenSshConfigParser.kt$dev.duoshell.app.ssh.OpenSshConfigParser.kt</ID>
     <ID>TooManyFunctions:OrbitalDefenseSimulator.kt$OrbitalDefenseSimulator</ID>
     <ID>TooManyFunctions:PachinkoReactorSimulator.kt$PachinkoReactorSimulator</ID>
@@ -509,7 +445,6 @@
     <ID>TooManyFunctions:DuoShellDuoImeHost.kt$DuoShellDuoImeHost : AutoCloseable</ID>
     <ID>TooManyFunctions:DuoShellPaneBindings.kt$dev.duoshell.app.ui.DuoShellPaneBindings.kt</ID>
     <ID>TooManyFunctions:DuoShellScreen.kt$dev.duoshell.app.ui.DuoShellScreen.kt</ID>
-    <ID>TooManyFunctions:DuoShellScreenHelpers.kt$dev.duoshell.app.ui.DuoShellScreenHelpers.kt</ID>
     <ID>TooManyFunctions:DuoShellUiState.kt$DeckSketchController</ID>
     <ID>TooManyFunctions:SketchPhysicsSimulator.kt$SketchPhysicsSimulator</ID>
     <ID>TooManyFunctions:SkySakuraSimulator.kt$SkySakuraSimulator</ID>

@@ -39,14 +39,7 @@ object KeySoundSynthesizer {
 
     fun scaleForStyle(style: KeySoundStyle): KeyMusicalScale? = KeySoundPitchRouter.scaleForStyle(style)
 
-    fun classifyKey(spec: KeySpec): KeyFeedbackProfile = when (spec.action) {
-        "SPACE", "ENTER", "BACKSPACE", "SOFT_NEWLINE" -> KeyFeedbackProfile.STABILIZED
-        "TOGGLE_FN", "TOGGLE_L1", "LAYER_L1",
-        "MOD_SHIFT", "MOD_CTRL", "MOD_ALT", "MOD_SUPER",
-        "TOGGLE_LANG", "CYCLE_CN_SCHEME", "TOGGLE_CN_VARIANT", "CLEAR_PREEDIT",
-        "OPEN_T9_SYMBOL_PANEL", "OPEN_T9_NUMBER_PANEL", "CLOSE_T9_SUBPANEL" -> KeyFeedbackProfile.MODIFIER
-        else -> KeyFeedbackProfile.ALPHA
-    }
+    fun classifyKey(spec: KeySpec): KeyFeedbackProfile = classifyKeyFeedbackProfile(spec)
 
     fun classifySoundSlot(spec: KeySpec): KeySoundSlot = classifySoundSlotForAction(spec.action)
 

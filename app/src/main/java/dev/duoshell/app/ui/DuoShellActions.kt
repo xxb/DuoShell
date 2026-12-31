@@ -94,25 +94,6 @@ internal data class DeckKeyInputActions(
 )
 
 @Stable
-internal data class DeckCandidateActions(
-    val onSaveNormalizedPosition: (Float, Float) -> Unit,
-    val onToggleCursorFollow: () -> Unit,
-    val onDisableCursorFollowOnDrag: () -> Unit,
-    val onSelectCandidate: (Int) -> Unit,
-    val onSelectSyllableFilter: (String?) -> Unit,
-    val onUnlockSyllablesFrom: (Int) -> Unit,
-    val onPrevPage: () -> Unit,
-    val onNextPage: () -> Unit,
-    val onToggleExpanded: () -> Unit = {},
-    val onCollapseExpanded: () -> Unit = {},
-    val onBackspacePreEdit: () -> Unit = {},
-    val onToggleScheme: () -> Unit,
-    val onToggleVariant: () -> Unit,
-    val onClearPreEdit: () -> Unit,
-    val onUpdateCandidateRowWidthBudget: (Float?, Float?) -> Unit = { _, _ -> }
-)
-
-@Stable
 internal data class DeckBookReaderActions(
     val onOpenBookReader: () -> Unit = {},
     val onRefreshBookReader: () -> Unit = {},
