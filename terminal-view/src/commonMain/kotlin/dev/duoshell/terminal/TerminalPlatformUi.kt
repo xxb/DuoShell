@@ -20,6 +20,12 @@ expect class PlatformTypeface
  */
 expect fun defaultMonospaceTypeface(): PlatformTypeface
 
+/**
+ * Loads a custom [PlatformTypeface] from raw TTF/OTF [bytes] (used on Apple/iOS to load the
+ * bundled `MapleMono-NF-CN` font via Skia). Returns `null` when unsupported or invalid.
+ */
+expect fun createPlatformTypefaceFromBytes(bytes: ByteArray, familyKey: String): PlatformTypeface?
+
 internal interface ScopedTerminalCanvasBackend : TerminalCanvasBackend {
     fun drawOnComposeCanvas(canvas: Canvas, block: (TerminalCanvasBackend) -> Unit)
 

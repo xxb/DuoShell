@@ -13,7 +13,9 @@ struct IosSettingsSheet: View {
     let settingsStore: SettingsKeyValueStore
     let onDismiss: () -> Void
 
-    @State private var selectedScheme: TerminalColorScheme = .gruvboxDark
+    @State private var selectedVisualTheme: DeckVisualTheme = .neonLiquidGlass
+    @State private var selectedLanguage: AppLanguage = .followSystem
+    @State private var selectedScheme: TerminalColorScheme = .followVisualTheme
     @State private var fontSizeSp: Double = 14.0
     @State private var hapticEnabled: Bool = true
     @State private var soundEnabled: Bool = false
@@ -23,6 +25,8 @@ struct IosSettingsSheet: View {
     @State private var subscription: (any IosBridgeSubscription)?
     @State private var hwKbSubscription: (any IosBridgeSubscription)?
 
+    private let visualThemeOptions: [IosVisualThemeOption] = IosSettingsBridgeKt.allIosVisualThemes()
+    private let languageOptions: [AppLanguage] = IosSettingsBridgeKt.allIosAppLanguages()
     private let paletteOptions: [IosTerminalPaletteOption] = IosSettingsBridgeKt.allIosTerminalPalettes()
     private let bounds: IosSettingsBounds = IosSettingsBridgeKt.iosSettingsBounds()
     private var minFontSp: Double { Double(bounds.minFontSizeSp) }
@@ -82,7 +86,70 @@ struct IosSettingsSheet: View {
                         .foregroundStyle(.secondary)
                 }
 
+                Section("Visual Theme") {
+                    ForEach(visualThemeOptions, id: \.theme) { option in
+                        Button {
+                            selectedVisualTheme = option.theme
+                            IosSettingsBridgeKt.setIosVisualTheme(repo: settingsRepo, theme: option.theme)
+                        } label: {
+                            HStack(spacing: 12) {
+                                visualThemeSwatch(option)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(option.displayName)
+                                        .foregroundStyle(.primary)
+                                    Text(option.isLight ? "Light" : "Dark")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if selectedVisualTheme == option.theme {
+                                    Image(systemName: "checkmark")
+                                        .foregroundStyle(Color.accentColor)
+                                        .fontWeight(.semibold)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Section("App Language") {
+                    Picker("Language", selection: Binding(
+                        get: { selectedLanguage },
+                        set: { next in
+                            selectedLanguage = next
+                            IosSettingsBridgeKt.setIosAppLanguage(repo: settingsRepo, language: next)
+                        }
+                    )) {
+                        ForEach(languageOptions, id: \.self) { lang in
+                            Text(languageDisplayName(lang)).tag(lang)
+                        }
+                    }
+                }
+
                 Section("Terminal & DuoIME Theme Palette") {
+                    Button {
+                        selectedScheme = .followVisualTheme
+                        IosSettingsBridgeKt.setIosTerminalColorScheme(repo: settingsRepo, scheme: .followVisualTheme)
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "paintpalette")
+                                .frame(width: 34, height: 24)
+                                .foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Follow Visual Theme")
+                                    .foregroundStyle(.primary)
+                                Text("Matches the active deck visual theme automatically")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if selectedScheme == .followVisualTheme {
+                                Image(systemName: "checkmark")
+                                    .foregroundStyle(Color.accentColor)
+                                    .fontWeight(.semibold)
+                            }
+                        }
+                    }
                     ForEach(paletteOptions, id: \.scheme) { option in
                         Button {
                             selectedScheme = option.scheme
@@ -189,6 +256,33 @@ struct IosSettingsSheet: View {
         }
     }
 
+    private func visualThemeSwatch(_ option: IosVisualThemeOption) -> some View {
+        let bg = colorFromArgb(option.previewBgArgb)
+        let accent = colorFromArgb(option.previewAccentArgb)
+        return ZStack {
+            RoundedRectangle(cornerRadius: 6)
+                .fill(bg)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(accent.opacity(0.75), lineWidth: 1.5)
+                )
+            Circle()
+                .fill(accent)
+                .frame(width: 8, height: 8)
+        }
+        .frame(width: 34, height: 24)
+    }
+
+    private func languageDisplayName(_ lang: AppLanguage) -> String {
+        switch lang {
+        case .followSystem: return "Follow System"
+        case .zhCn: return "简体中文"
+        case .zhTw: return "繁體中文"
+        case .en: return "English"
+        default: return lang.name
+        }
+    }
+
     private func paletteSwatch(_ option: IosTerminalPaletteOption) -> some View {
         let bg = colorFromArgb(option.backgroundArgb)
         let fg = colorFromArgb(option.foregroundArgb)
@@ -214,7 +308,9 @@ struct IosSettingsSheet: View {
     }
 
     private func applySettings(_ settings: AppSettings) {
-        selectedScheme = settings.resolveTerminalColorScheme()
+        selectedVisualTheme = settings.visualTheme
+        selectedLanguage = settings.appLanguage
+        selectedScheme = settings.terminalColorScheme
         fontSizeSp = Double(settings.terminalFontSizeSp)
         hapticEnabled = settings.hapticEnabled
         soundEnabled = settings.soundEnabled

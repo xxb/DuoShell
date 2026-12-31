@@ -7,13 +7,6 @@ package dev.duoshell.app.ui.components
 import dev.duoshell.app.settings.TheaterMatchup
 import kotlin.math.PI
 
-enum class BattleIntensity {
-    STANDOFF,
-    SKIRMISH,
-    CLIMAX,
-    FINISHER
-}
-
 data class BattleTempoSnapshot(
     val intensity: BattleIntensity,
     val updatesInWindow: Int,

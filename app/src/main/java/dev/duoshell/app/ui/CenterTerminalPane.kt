@@ -5,24 +5,14 @@
 package dev.duoshell.app.ui
 
 import android.graphics.Typeface
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,7 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -42,21 +31,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.duoshell.app.settings.DeckVisualTheme
 import dev.duoshell.app.settings.KeyboardMode
 import dev.duoshell.app.ssh.AntigravityMicBridge
 import dev.duoshell.app.ssh.AntigravityMicState
@@ -66,21 +50,23 @@ import dev.duoshell.app.ssh.HerdrBoardSnapshot
 import dev.duoshell.app.ssh.ShellSession
 import dev.duoshell.app.ssh.SshSessionManager
 import dev.duoshell.app.ssh.isHerdrAgentTerminal
+import dev.duoshell.app.ui.components.TerminalConnectionBannerSpec
+import dev.duoshell.app.ui.components.TerminalConnectionOverlayBanner
+import dev.duoshell.app.ui.components.TerminalSelectionCopiedPillOverlay
 import dev.duoshell.app.ui.components.liquidGlassPanel
-import dev.duoshell.app.ui.components.rememberEinkHeldPressedState
 import dev.duoshell.app.ui.components.resolveEffectiveTerminalFontSize
+import dev.duoshell.app.ui.components.resolveTerminalConnectionBannerSpec as resolveSharedTerminalConnectionBannerSpec
+import dev.duoshell.app.ui.dock.SharedSessionSwitcherRow
 import dev.duoshell.app.ui.i18n.AppStrings
 import dev.duoshell.app.ui.i18n.AppStringsZhCn
 import dev.duoshell.app.ui.i18n.LocalAppStrings
 import dev.duoshell.app.ui.theme.CyberColors
-import dev.duoshell.app.ui.theme.DeckSurfaceTokens
 import dev.duoshell.app.ui.theme.EinkMonochromeColors
 import dev.duoshell.app.ui.theme.LocalCyberMonoFont
 import dev.duoshell.app.ui.theme.LocalDeckVisualTheme
 import dev.duoshell.app.ui.theme.LocalNeonGlassIntensity
 import dev.duoshell.app.ui.theme.NeonGlassColors
 import dev.duoshell.app.ui.theme.ParchmentColors
-import dev.duoshell.app.ui.theme.isEink
 import dev.duoshell.app.ui.theme.themeSurfaceTokens
 import dev.duoshell.terminal.DEFAULT_PROCESS_ROW_FONT_SCALE
 import dev.duoshell.terminal.DuoShellTerminalView
@@ -94,7 +80,6 @@ import kotlinx.coroutines.delay
 
 private const val EINK_BLACK_PULSE_MS = 90L
 private const val EINK_WHITE_PULSE_MS = 70L
-private const val SELECTION_COPIED_BADGE_MS = 1_200L
 
 private data class CenterTerminalState(
     val terminalFontSizeSp: Float,
@@ -210,27 +195,6 @@ internal fun resolveCenterHerdrAgentHint(focusedHerdrTerminal: String?, boardSna
     return matched?.let(::isHerdrAgentTerminal)
 }
 
-internal data class TerminalConnectionBannerSpec(
-    val message: String,
-    val showRetry: Boolean,
-    val isReconnecting: Boolean
-)
-
-internal fun resolveTerminalConnectionBannerSpec(
-    isSandbox: Boolean,
-    connectionState: ConnectionState,
-    disconnectReason: DisconnectReason,
-    bannerMessage: String?,
-    bannerDismissed: Boolean
-): TerminalConnectionBannerSpec? = resolveTerminalConnectionBannerSpec(
-    isSandbox = isSandbox,
-    connectionState = connectionState,
-    disconnectReason = disconnectReason,
-    bannerMessage = bannerMessage,
-    bannerDismissed = bannerDismissed,
-    strings = AppStringsZhCn
-)
-
 @Suppress("LongParameterList")
 internal fun resolveTerminalConnectionBannerSpec(
     isSandbox: Boolean,
@@ -238,37 +202,15 @@ internal fun resolveTerminalConnectionBannerSpec(
     disconnectReason: DisconnectReason,
     bannerMessage: String?,
     bannerDismissed: Boolean,
-    strings: AppStrings
-): TerminalConnectionBannerSpec? {
-    if (isSandbox || bannerDismissed) return null
-    return when (connectionState) {
-        ConnectionState.CONNECTED,
-        ConnectionState.SANDBOX -> null
-        ConnectionState.CONNECTING -> if (disconnectReason == DisconnectReason.ABNORMAL_DROP) {
-            TerminalConnectionBannerSpec(
-                message = bannerMessage?.takeIf { it.isNotBlank() } ?: strings.deck.bannerAutoReconnecting,
-                showRetry = false,
-                isReconnecting = true
-            )
-        } else {
-            null
-        }
-        ConnectionState.ERROR -> TerminalConnectionBannerSpec(
-            message = bannerMessage?.takeIf { it.isNotBlank() } ?: strings.deck.bannerConnectionLost,
-            showRetry = true,
-            isReconnecting = false
-        )
-        ConnectionState.DISCONNECTED -> if (disconnectReason != DisconnectReason.NONE) {
-            TerminalConnectionBannerSpec(
-                message = bannerMessage?.takeIf { it.isNotBlank() } ?: strings.deck.bannerSessionDisconnected,
-                showRetry = true,
-                isReconnecting = false
-            )
-        } else {
-            null
-        }
-    }
-}
+    strings: AppStrings = AppStringsZhCn
+): TerminalConnectionBannerSpec? = resolveSharedTerminalConnectionBannerSpec(
+    isSandbox = isSandbox,
+    connectionState = connectionState,
+    disconnectReason = disconnectReason,
+    bannerMessage = bannerMessage,
+    bannerDismissed = bannerDismissed,
+    strings = strings
+)
 
 @Composable
 private fun CenterTerminalPane(
@@ -471,65 +413,6 @@ private fun AntigravityMicStatusPillOverlay(
 }
 
 @Composable
-private fun TerminalSelectionCopiedPillOverlay(
-    copiedBadgeSeq: Long,
-    paletteSpec: TerminalPaletteSpec,
-    modifier: Modifier = Modifier
-) {
-    var visible by remember { mutableStateOf(false) }
-    var lastHandledSeq by remember { mutableLongStateOf(copiedBadgeSeq) }
-    LaunchedEffect(copiedBadgeSeq) {
-        if (copiedBadgeSeq > lastHandledSeq) {
-            lastHandledSeq = copiedBadgeSeq
-            visible = true
-            delay(SELECTION_COPIED_BADGE_MS)
-            visible = false
-        }
-    }
-    if (!visible) return
-
-    val strings = LocalAppStrings.current
-    val visualTheme = LocalDeckVisualTheme.current
-    val intensity = LocalNeonGlassIntensity.current
-    val tokens = themeSurfaceTokens(visualTheme)
-    val isMono = paletteSpec.isMonochrome
-    val bgColor = if (isMono) EinkMonochromeColors.PureBlack else tokens.selectedBg
-    val borderColor = if (isMono) EinkMonochromeColors.PureBlack else tokens.primaryAccent
-    val textColor = if (isMono) EinkMonochromeColors.PureWhite else tokens.selectedText
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .clip(RoundedCornerShape(999.dp))
-            .liquidGlassPanel(
-                visualTheme = visualTheme,
-                intensity = intensity,
-                cornerRadius = 999.dp,
-                classicFill = bgColor,
-                classicBorder = borderColor,
-                glassFill = NeonGlassColors.ActiveCyanPlate.copy(alpha = 0.92f),
-                topLeftRim = Color(0xFFE8FDFF),
-                bottomRightRim = NeonGlassColors.NeonCyan,
-                topSheenAlpha = 0.18f
-            )
-            .padding(horizontal = 12.dp, vertical = 4.dp)
-    ) {
-        Text(
-            text = strings.deck.terminalSelectionCopiedBadge,
-            color = if (visualTheme == DeckVisualTheme.NEON_LIQUID_GLASS && !isMono) {
-                NeonGlassColors.ActiveCyanInk
-            } else {
-                textColor
-            },
-            fontSize = 11.sp,
-            lineHeight = 13.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = LocalCyberMonoFont.current
-        )
-    }
-}
-
-@Composable
 private fun TerminalLayoutStretchBanner(
     activeSession: ShellSession,
     stretchSummary: String,
@@ -627,438 +510,14 @@ private fun BoxScope.EinkAntiGhostingOverlay(einkRefreshSeq: Long, onRequestRefr
 }
 
 @Composable
-private fun TerminalConnectionOverlayBanner(
-    spec: TerminalConnectionBannerSpec,
-    onRetry: () -> Unit,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val visualTheme = LocalDeckVisualTheme.current
-    val intensity = LocalNeonGlassIntensity.current
-    val isGlass = visualTheme == DeckVisualTheme.NEON_LIQUID_GLASS
-    val tokens = themeSurfaceTokens(visualTheme)
-    val accent = if (spec.isReconnecting) tokens.warningAccent else tokens.dangerAccent
-    val topRim = if (spec.isReconnecting) CyberColors.CyberAmber else NeonGlassColors.NeonPink
-    val bottomRim = if (spec.isReconnecting) NeonGlassColors.NeonCyan else CyberColors.DangerRed
-    val classicBannerBg = if (tokens.isLight) {
-        tokens.cardBg
-    } else {
-        CyberColors.VoidBg.copy(alpha = 0.92f)
-    }
-
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .liquidGlassPanel(
-                visualTheme = visualTheme,
-                intensity = intensity,
-                cornerRadius = 8.dp,
-                classicFill = classicBannerBg,
-                classicBorder = accent,
-                glassFill = NeonGlassColors.GlassOverlay.copy(alpha = 0.90f),
-                topLeftRim = topRim,
-                bottomRightRim = bottomRim,
-                topSheenAlpha = 0.14f
-            )
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(accent)
-        )
-        Text(
-            text = spec.message,
-            color = tokens.textPrimary,
-            fontSize = 11.sp,
-            lineHeight = 13.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            fontFamily = LocalCyberMonoFont.current,
-            modifier = Modifier.weight(1f, fill = false)
-        )
-        if (spec.showRetry) {
-            val retryBg = if (isGlass) {
-                NeonGlassColors.ActiveCyanPlate.copy(alpha = 0.88f)
-            } else {
-                tokens.infoBg
-            }
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(5.dp))
-                    .background(retryBg)
-                    .clickable(onClick = onRetry)
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
-            ) {
-                Text(
-                    text = LocalAppStrings.current.common.retry,
-                    color = if (isGlass) NeonGlassColors.ActiveCyanInk else tokens.infoAccent,
-                    fontSize = 11.sp,
-                    lineHeight = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = LocalCyberMonoFont.current
-                )
-            }
-        }
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .clip(RoundedCornerShape(5.dp))
-                .clickable(onClick = onDismiss)
-                .padding(horizontal = 4.dp, vertical = 2.dp)
-        ) {
-            Text(
-                text = "✕",
-                color = tokens.textSecondary,
-                fontSize = 11.sp,
-                lineHeight = 13.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-    }
-}
-
-private data class SessionTabColors(
-    val classicFill: Color,
-    val classicBorder: Color,
-    val glassFill: Color,
-    val topLeftRim: Color,
-    val bottomRightRim: Color,
-    val textColor: Color,
-    val topSheenAlpha: Float
-)
-
-private fun resolveSessionTabColors(
-    isSelected: Boolean,
-    isCloseArmed: Boolean,
-    visualTheme: DeckVisualTheme,
-    intensity: Float
-): SessionTabColors {
-    val isGlass = visualTheme == DeckVisualTheme.NEON_LIQUID_GLASS
-    val tokens = themeSurfaceTokens(visualTheme)
-    val base = if (isSelected) {
-        SessionTabColors(
-            classicFill = tokens.keyBase,
-            classicBorder = if (tokens.isLight) tokens.primaryAccent else Color(0xFF5A5E6C),
-            glassFill = NeonGlassColors.GlassCharPressed.copy(alpha = 0.68f),
-            topLeftRim = Color(0xFFFF72D4).copy(alpha = 0.90f),
-            bottomRightRim = NeonGlassColors.NeonCyan.copy(alpha = 0.84f),
-            textColor = tokens.textPrimary,
-            topSheenAlpha = 0.18f
-        )
-    } else {
-        SessionTabColors(
-            classicFill = if (tokens.isLight) tokens.keyFn else tokens.cardBg,
-            classicBorder = tokens.border,
-            glassFill = NeonGlassColors.GlassUtilityBase.copy(alpha = 0.44f),
-            topLeftRim = Color(0xFF66F2FF).copy(alpha = (0.38f + 0.28f * intensity).coerceIn(0f, 0.76f)),
-            bottomRightRim = NeonGlassColors.NeonCyan.copy(alpha = (0.28f + 0.26f * intensity).coerceIn(0f, 0.68f)),
-            textColor = tokens.textSecondary,
-            topSheenAlpha = 0.08f
-        )
-    }
-    if (!isCloseArmed) return base
-    return base.copy(
-        classicBorder = tokens.dangerAccent,
-        topLeftRim = CyberColors.DangerRed,
-        bottomRightRim = NeonGlassColors.NeonPink
-    )
-}
-
-@Composable
 internal fun SessionSwitcherRow(
     sessionBindings: DeckSessionDockBindings,
     modifier: Modifier = Modifier,
     tabHeight: Dp = 40.dp
 ) {
-    val activeSessionId = sessionBindings.activeSession?.id
-    val closeArmedSessionId = sessionBindings.dialogState.closeArmedSessionId
-
-    Row(
-        modifier = modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        for (s in sessionBindings.sessions) {
-            SessionTabChip(
-                session = s,
-                isSelected = s.id == activeSessionId,
-                isCloseArmed = !s.isSandbox && closeArmedSessionId == s.id,
-                tabHeight = tabHeight,
-                sessionBindings = sessionBindings
-            )
-        }
-    }
-}
-
-private val SESSION_TAB_MAX_WIDTH = 180.dp
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun SessionTabChip(
-    session: ShellSession,
-    isSelected: Boolean,
-    isCloseArmed: Boolean,
-    tabHeight: Dp,
-    sessionBindings: DeckSessionDockBindings
-) {
-    val visualTheme = LocalDeckVisualTheme.current
-    val intensity = LocalNeonGlassIntensity.current
-    val tokens = themeSurfaceTokens(visualTheme)
-    val haptics = LocalHapticFeedback.current
-    val tabTitle by session.titleState.collectAsState()
-    val oscTitle by session.oscTitleState.collectAsState()
-    val connState by key(session.state) { session.state.collectAsState() }
-    val disconnectReason by key(session.disconnectReasonState) { session.disconnectReasonState.collectAsState() }
-    val tabLedColor = when (connState) {
-        ConnectionState.CONNECTED -> tokens.successAccent
-        ConnectionState.CONNECTING -> tokens.warningAccent
-        ConnectionState.ERROR -> tokens.dangerAccent
-        ConnectionState.DISCONNECTED ->
-            if (disconnectReason == DisconnectReason.ABNORMAL_DROP) tokens.dangerAccent else tokens.textMuted
-        ConnectionState.SANDBOX -> if (visualTheme == DeckVisualTheme.NEON_LIQUID_GLASS) {
-            NeonGlassColors.NeonCyan
-        } else {
-            tokens.infoAccent
-        }
-    }
-    val displayTitle = tabTitle.ifBlank {
-        if (session.isSandbox) LocalAppStrings.current.deck.sessionLocalFallback else "SSH"
-    }
-    val chipDescription = if (oscTitle.isNotBlank()) {
-        "$displayTitle ($oscTitle)"
-    } else {
-        displayTitle
-    }
-    val colors = resolveSessionTabColors(
-        isSelected = isSelected,
-        isCloseArmed = isCloseArmed,
-        visualTheme = visualTheme,
-        intensity = intensity
+    SharedSessionSwitcherRow(
+        dockState = rememberSessionDockState(sessionBindings),
+        modifier = modifier,
+        tabHeight = tabHeight
     )
-
-    Row(
-        modifier = Modifier
-            .height(tabHeight)
-            .widthIn(max = SESSION_TAB_MAX_WIDTH)
-            .clip(RoundedCornerShape(8.dp))
-            .semantics { contentDescription = chipDescription }
-            .liquidGlassPanel(
-                visualTheme = visualTheme,
-                intensity = intensity,
-                cornerRadius = 8.dp,
-                classicFill = colors.classicFill,
-                classicBorder = colors.classicBorder,
-                glassFill = colors.glassFill,
-                topLeftRim = colors.topLeftRim,
-                bottomRightRim = colors.bottomRightRim,
-                topSheenAlpha = colors.topSheenAlpha
-            )
-            .combinedClickable(
-                onClick = {
-                    sessionBindings.dialogState.resolveCloseArmedSession(
-                        targetSessionId = session.id,
-                        isSandbox = session.isSandbox,
-                        isLongPress = false
-                    )
-                    sessionBindings.onSelectSession(session.id)
-                },
-                onLongClick = {
-                    if (!session.isSandbox) {
-                        if (sessionBindings.hapticEnabled) {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        }
-                        sessionBindings.dialogState.resolveCloseArmedSession(
-                            targetSessionId = session.id,
-                            isSandbox = session.isSandbox,
-                            isLongPress = true
-                        )
-                    }
-                }
-            )
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        if (!session.isSandbox) {
-            Box(
-                modifier = Modifier
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(tabLedColor)
-            )
-        }
-        Text(
-            text = displayTitle,
-            color = colors.textColor,
-            fontSize = 11.sp,
-            lineHeight = 13.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            fontFamily = LocalCyberMonoFont.current,
-            modifier = Modifier.weight(1f, fill = false)
-        )
-        if (isCloseArmed) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(5.dp))
-                    .background(tokens.dangerBg.copy(alpha = 0.92f))
-                    .clickable {
-                        sessionBindings.dialogState.clearCloseArmedSession()
-                        sessionBindings.onCloseSession(session.id)
-                    }
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-            ) {
-                Text(
-                    text = "✕",
-                    color = tokens.dangerAccent,
-                    fontSize = 12.sp,
-                    lineHeight = 14.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-    }
-}
-
-private data class QuickToolPalette(
-    val classicBg: Color,
-    val classicBorder: Color,
-    val glassBg: Color,
-    val glassTopRim: Color,
-    val glassBottomRim: Color,
-    val textColor: Color
-)
-
-private fun resolveQuickToolPalette(
-    accent: Color,
-    active: Boolean,
-    tokens: DeckSurfaceTokens,
-    intensity: Float
-): QuickToolPalette {
-    val isGlass = tokens.visualTheme == DeckVisualTheme.NEON_LIQUID_GLASS
-    val isDangerActive = active && (accent == tokens.dangerAccent || accent == CyberColors.DangerRed)
-    return when {
-        isDangerActive -> QuickToolPalette(
-            classicBg = tokens.dangerBg,
-            classicBorder = tokens.dangerAccent,
-            glassBg = CyberColors.DangerRedDim.copy(alpha = 0.85f),
-            glassTopRim = CyberColors.DangerRed,
-            glassBottomRim = NeonGlassColors.NeonPink,
-            textColor = tokens.dangerAccent
-        )
-        active -> QuickToolPalette(
-            classicBg = tokens.selectedBg,
-            classicBorder = tokens.selectedBg,
-            glassBg = NeonGlassColors.ActiveCyanPlate.copy(alpha = 0.90f),
-            glassTopRim = Color(0xFFE8FDFF),
-            glassBottomRim = NeonGlassColors.NeonPink.copy(alpha = 0.82f),
-            textColor = if (isGlass) NeonGlassColors.ActiveCyanInk else tokens.selectedText
-        )
-        else -> QuickToolPalette(
-            classicBg = tokens.keyFn,
-            classicBorder = tokens.border,
-            glassBg = NeonGlassColors.GlassUtilityBase.copy(alpha = 0.54f),
-            glassTopRim = Color(0xFF66F2FF).copy(alpha = (0.48f + 0.32f * intensity).coerceIn(0f, 0.86f)),
-            glassBottomRim = NeonGlassColors.NeonCyan.copy(alpha = (0.38f + 0.32f * intensity).coerceIn(0f, 0.80f)),
-            textColor = if (isGlass && accent == CyberColors.TextUtility) NeonGlassColors.InkUtility else accent
-        )
-    }
-}
-
-private fun applyEinkPressedQuickToolPalette(
-    palette: QuickToolPalette,
-    isEink: Boolean,
-    pressed: Boolean
-): Pair<QuickToolPalette, Dp> {
-    if (!isEink || !pressed) return palette to 1.dp
-    val invBg = if (palette.classicBg == EinkMonochromeColors.PureBlack) {
-        EinkMonochromeColors.PureWhite
-    } else {
-        EinkMonochromeColors.PureBlack
-    }
-    val invInk = if (invBg == EinkMonochromeColors.PureBlack) {
-        EinkMonochromeColors.PureWhite
-    } else {
-        EinkMonochromeColors.PureBlack
-    }
-    return palette.copy(
-        classicBg = invBg,
-        classicBorder = EinkMonochromeColors.PureBlack,
-        textColor = invInk
-    ) to 2.4.dp
-}
-
-@Composable
-internal fun QuickToolButton(
-    spec: QuickToolButtonSpec,
-    modifier: Modifier = Modifier,
-    buttonHeight: Dp = 38.dp,
-    fontSizeDp: Dp = 11.dp,
-    horizontalPadding: Dp = 0.dp
-) {
-    val density = LocalDensity.current
-    val fixedFontSize = with(density) { fontSizeDp.toSp() }
-    val fixedLineHeight = with(density) { (fontSizeDp + 2.dp).toSp() }
-    val visualTheme = LocalDeckVisualTheme.current
-    val intensity = LocalNeonGlassIntensity.current
-    val tokens = themeSurfaceTokens(visualTheme)
-    val basePalette = resolveQuickToolPalette(
-        accent = spec.accent,
-        active = spec.active,
-        tokens = tokens,
-        intensity = intensity
-    )
-    val interactionSource = remember { MutableInteractionSource() }
-    val einkPressed = rememberEinkHeldPressedState(interactionSource, visualTheme.isEink)
-    val (palette, strokeWidthDp) = applyEinkPressedQuickToolPalette(basePalette, visualTheme.isEink, einkPressed)
-    val contentDesc = spec.contentDescription
-    val semanticsModifier = if (contentDesc != null) {
-        Modifier.semantics { contentDescription = contentDesc }
-    } else {
-        Modifier
-    }
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .height(buttonHeight)
-            .clip(RoundedCornerShape(8.dp))
-            .then(semanticsModifier)
-            .liquidGlassPanel(
-                visualTheme = visualTheme,
-                intensity = intensity,
-                cornerRadius = 8.dp,
-                classicFill = palette.classicBg,
-                classicBorder = palette.classicBorder,
-                glassFill = palette.glassBg,
-                topLeftRim = palette.glassTopRim,
-                bottomRightRim = palette.glassBottomRim,
-                topSheenAlpha = if (spec.active) 0.24f else 0.11f,
-                strokeWidthDp = strokeWidthDp
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = spec.onClick
-            )
-            .padding(horizontal = horizontalPadding)
-    ) {
-        Text(
-            text = spec.label,
-            color = palette.textColor,
-            fontSize = fixedFontSize,
-            lineHeight = fixedLineHeight,
-            fontWeight = FontWeight.SemiBold,
-            fontFamily = LocalCyberMonoFont.current,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Clip
-        )
-    }
 }

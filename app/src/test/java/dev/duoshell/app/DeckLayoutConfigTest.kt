@@ -45,8 +45,8 @@ class DeckLayoutConfigTest {
     fun `default_deck json enforces 6x5 dedicated number-row matrices restrained rootshell palette and symmetric 2x3 clusters`() {
         val projectRoot = sequenceOf(File("."), File(".."))
             .map { it.canonicalFile }
-            .first { File(it, "app/src/main/assets/layouts/default_deck.json").exists() }
-        val raw = File(projectRoot, "app/src/main/assets/layouts/default_deck.json").readText(Charsets.UTF_8)
+            .first { File(it, "shared/src/commonMain/assets/layouts/default_deck.json").exists() }
+        val raw = File(projectRoot, "shared/src/commonMain/assets/layouts/default_deck.json").readText(Charsets.UTF_8)
         val config = json.decodeFromString<DeckLayoutConfig>(raw)
 
         // 1. Symmetric Left & Right Upper 2x3 Clusters (zero static rainbow accent_* styles!)
@@ -345,8 +345,8 @@ class DeckLayoutConfigTest {
     fun `one-handed Chinese T9 5x4 grid and smart English QWERTY auto-switching enforce ergonomic invariants`() {
         val projectRoot = sequenceOf(File("."), File(".."))
             .map { it.canonicalFile }
-            .first { File(it, "app/src/main/assets/layouts/default_deck.json").exists() }
-        val raw = File(projectRoot, "app/src/main/assets/layouts/default_deck.json").readText(Charsets.UTF_8)
+            .first { File(it, "shared/src/commonMain/assets/layouts/default_deck.json").exists() }
+        val raw = File(projectRoot, "shared/src/commonMain/assets/layouts/default_deck.json").readText(Charsets.UTF_8)
         val config = json.decodeFromString<DeckLayoutConfig>(raw)
 
         val t9 = config.oneHandedChineseT9
@@ -858,8 +858,8 @@ class DeckLayoutConfigTest {
     fun `default_deck json bidirectional flick keymap swipeDown fields deferral rules and invertFlickDirection persist cleanly`() {
         val projectRoot = sequenceOf(File("."), File(".."))
             .map { it.canonicalFile }
-            .first { File(it, "app/src/main/assets/layouts/default_deck.json").exists() }
-        val raw = File(projectRoot, "app/src/main/assets/layouts/default_deck.json").readText(Charsets.UTF_8)
+            .first { File(it, "shared/src/commonMain/assets/layouts/default_deck.json").exists() }
+        val raw = File(projectRoot, "shared/src/commonMain/assets/layouts/default_deck.json").readText(Charsets.UTF_8)
         val config = json.decodeFromString<DeckLayoutConfig>(raw)
 
         // 1. KeySpec defaults remain empty for swipeDown fields

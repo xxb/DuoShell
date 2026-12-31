@@ -54,35 +54,6 @@ internal fun isIntegratedKeyboardSurfaceMounted(ctx: IntegratedKeyboardMountCont
     }
 }
 
-/**
- * Typed host-level status codes emitted by DuoShell's whiteboard upload, clipboard import,
- * file transfer, and Theater physics bridge.
- */
-enum class SketchStatusCode {
-    CLEARED_BACKGROUND,
-    BACKGROUND_LOADED,
-    NO_ACTIVE_SESSION,
-    PATH_INSERTED,
-    CLIPBOARD_NO_IMAGE,
-    IMAGE_DECODE_FAILED,
-    UPLOAD_FAILED,
-    FILE_UPLOADING,
-    FILE_READ_FAILED,
-    FILE_NO_PERMISSION,
-    FILE_TOO_LARGE,
-    FILE_PICKER_UNAVAILABLE,
-    THEATER_SCENE_EMPTY,
-    THEATER_SCENE_APPLIED
-}
-
-@Immutable
-data class SketchHostStatus(
-    val code: SketchStatusCode,
-    val fallbackMessage: String,
-    val isError: Boolean = false,
-    val seq: Long = 0L
-)
-
 @Immutable
 internal data class SketchHapticSettings(
     val enabled: Boolean = true,

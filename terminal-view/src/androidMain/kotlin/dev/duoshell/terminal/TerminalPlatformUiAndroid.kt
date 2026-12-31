@@ -19,6 +19,8 @@ actual typealias PlatformTypeface = android.graphics.Typeface
 
 actual fun defaultMonospaceTypeface(): PlatformTypeface = android.graphics.Typeface.MONOSPACE
 
+actual fun createPlatformTypefaceFromBytes(bytes: ByteArray, familyKey: String): PlatformTypeface? = null
+
 @Composable
 internal actual fun rememberScopedTerminalCanvasBackend(typeface: PlatformTypeface): ScopedTerminalCanvasBackend =
     remember(typeface) { AndroidTerminalCanvasBackend(typeface) }

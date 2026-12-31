@@ -76,19 +76,6 @@ private val DOWNLOAD_MIME_BY_EXTENSION = mapOf(
     "pptx" to "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 )
 
-enum class RemoteDownloadErrorKind {
-    NOT_CONNECTED,
-    INVALID_PATH,
-    FILE_NOT_FOUND,
-    PERMISSION_DENIED,
-    NOT_REGULAR_FILE,
-    SFTP_UNAVAILABLE,
-    FILE_TOO_LARGE,
-    TIMEOUT,
-    WRITE_FAILED,
-    TRANSFER_FAILED
-}
-
 internal class DownloadNotConnectedException(message: String = "SSH session is not connected") :
     IllegalStateException(message)
 

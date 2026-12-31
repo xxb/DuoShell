@@ -47,6 +47,7 @@ kotlin {
             api(libs.duoime.embed)
             implementation(compose.runtime)
             implementation(compose.foundation)
+            implementation(compose.material3)
             implementation(compose.ui)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
@@ -57,6 +58,7 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.androidx.core.ktx)
+            implementation(libs.androidx.activity.compose)
             implementation(libs.kotlinx.coroutines.android)
         }
         androidUnitTest.dependencies {
@@ -77,6 +79,12 @@ android {
     defaultConfig {
         minSdk = 26
         consumerProguardFiles("consumer-rules.pro")
+    }
+
+    sourceSets {
+        getByName("main") {
+            assets.srcDirs("src/commonMain/assets")
+        }
     }
 
     compileOptions {

@@ -29,7 +29,7 @@ import dev.duoshell.app.ui.components.BattleIntensity
 import dev.duoshell.app.ui.components.SketchStatusCode
 import dev.duoshell.terminal.TerminalPaletteId
 
-internal object AppStringsZhTw : AppStrings {
+object AppStringsZhTw : AppStrings {
     override val effectiveLanguage: AppLanguage = AppLanguage.ZH_TW
 
     override val common: CommonStrings = object : CommonStrings {

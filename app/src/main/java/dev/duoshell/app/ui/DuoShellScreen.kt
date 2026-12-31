@@ -50,7 +50,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -110,9 +109,10 @@ import dev.duoshell.app.input.mapGamepadKeyEvent
 import dev.duoshell.app.input.resolveGuardedGamepadAction
 import dev.duoshell.app.input.shouldGamepadActionClearPasswordPromptTaint
 import dev.duoshell.app.input.shouldGamepadActionSwitchImeToEnglish
+import dev.duoshell.app.platform.DuoShellPlatformCapabilities
+import dev.duoshell.app.platform.LocalPlatformCapabilities
 import dev.duoshell.app.settings.AppSettings
 import dev.duoshell.app.settings.DeckHandMode
-import dev.duoshell.app.settings.DeckProportionConstraints
 import dev.duoshell.app.settings.DualScreenRole
 import dev.duoshell.app.settings.KeyboardMode
 import dev.duoshell.app.settings.resolveEffectiveKeyboardMode
@@ -141,6 +141,8 @@ import dev.duoshell.app.ui.components.isIntegratedKeyboardSurfaceMounted
 import dev.duoshell.app.ui.components.rememberUnifiedShapeSnappedHandler
 import dev.duoshell.app.ui.components.resolveGamepadVisualFeedback
 import dev.duoshell.app.ui.components.resolveWhiteboardInputOwner
+import dev.duoshell.app.ui.dock.rememberEffectiveBottomDockHeightDp
+import dev.duoshell.app.ui.dock.rememberEffectiveDualScreenDockHeightsDp
 import dev.duoshell.app.ui.i18n.AppStrings
 import dev.duoshell.app.ui.i18n.LocalAppStrings
 import dev.duoshell.app.ui.i18n.rememberAppStrings
@@ -157,39 +159,6 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-
-@Composable
-internal fun rememberEffectiveBottomDockHeightDp(): Float {
-    val density = LocalDensity.current
-    return maxOf(
-        DeckProportionConstraints.BOTTOM_DOCK_HEIGHT_DP,
-        with(density) { 30.sp.toDp().value + 48f }
-    )
-}
-
-@Composable
-internal fun rememberEffectiveDualScreenDockHeightsDp(): Pair<Float, Float> {
-    val density = LocalDensity.current
-    val singleRowDp = maxOf(
-        DeckProportionConstraints.DUAL_SCREEN_SINGLE_ROW_DOCK_HEIGHT_DP,
-        with(density) { 15.sp.toDp().value + 20f }
-    )
-    val twoRowDp = maxOf(
-        DeckProportionConstraints.DUAL_SCREEN_TWO_ROW_DOCK_HEIGHT_DP,
-        with(density) { 30.sp.toDp().value + 36f }
-    )
-    return singleRowDp to twoRowDp
-}
-
-internal fun resolveNextCloseArmedSessionId(
-    currentArmedId: String?,
-    targetSessionId: String,
-    isSandbox: Boolean,
-    isLongPress: Boolean
-): String? {
-    if (isSandbox || !isLongPress) return null
-    return if (currentArmedId == targetSessionId) null else targetSessionId
-}
 
 @Stable
 private class GamepadHudBannerState {
@@ -1121,6 +1090,7 @@ private fun PrimaryDuoShellHost(
     // Core Triptych Fullscreen Layout: Left Deck | Center Terminal (>= 1/3 width, 100% height) | Right Deck
     CompositionLocalProvider(
         LocalAppStrings provides appStrings,
+        LocalPlatformCapabilities provides DuoShellPlatformCapabilities.AndroidDefault,
         LocalDeckVisualTheme provides settings.visualTheme,
         LocalNeonGlassIntensity provides cleanIntensity,
         LocalChineseVariant provides settings.chineseVariant,
@@ -2034,6 +2004,7 @@ private fun SecondaryDisplayPresentationHost(
             )
             CompositionLocalProvider(
                 LocalAppStrings provides config.appStrings,
+                LocalPlatformCapabilities provides DuoShellPlatformCapabilities.AndroidDefault,
                 LocalDeckVisualTheme provides secondaryVisualTheme,
                 LocalNeonGlassIntensity provides cleanIntensity,
                 LocalChineseVariant provides settings.chineseVariant,

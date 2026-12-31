@@ -4,27 +4,17 @@
  */
 package dev.duoshell.app.ui
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.duoime.engine.lite.LiteSchemaMode
 import dev.duoshell.app.deck.T9SubPanel
 import dev.duoshell.app.ime.duo.IntegratedDuoImePanel
@@ -39,16 +29,12 @@ import dev.duoshell.app.ui.components.DeckKeypadImeOverlay
 import dev.duoshell.app.ui.components.DeckKeypadImeOverlayConfig
 import dev.duoshell.app.ui.components.DockedCandidateStripSlot
 import dev.duoshell.app.ui.components.HorizontalZoneSplitter
+import dev.duoshell.app.ui.components.PortraitControlStripRow
 import dev.duoshell.app.ui.components.deckAuroraBackdrop
-import dev.duoshell.app.ui.components.liquidGlassPanel
 import dev.duoshell.app.ui.components.resolveT9HiddenLeftColumnRowCount
+import dev.duoshell.app.ui.dock.DeckBottomDockSeparator
 import dev.duoshell.app.ui.i18n.LocalAppStrings
-import dev.duoshell.app.ui.theme.LocalCyberMonoFont
 import dev.duoshell.app.ui.theme.LocalCyberMonoTypeface
-import dev.duoshell.app.ui.theme.LocalDeckVisualTheme
-import dev.duoshell.app.ui.theme.LocalNeonGlassIntensity
-import dev.duoshell.app.ui.theme.NeonGlassColors
-import dev.duoshell.app.ui.theme.themeSurfaceTokens
 
 @Composable
 internal fun PortraitDeckLayout(
@@ -330,72 +316,19 @@ private fun PortraitControlStrip(
     } else {
         "${strings.deck.portraitBayExpandPrefix} · $bayShort"
     }
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(DeckProportionConstraints.PORTRAIT_CONTROL_STRIP_HEIGHT_DP.dp)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        PortraitStripPill(
-            label = bayLabel,
-            highlighted = boardActive,
-            onClick = onToggleBayDrawer,
-            modifier = Modifier.weight(1f)
-        )
-        if (!boardActive && settings.isStreamlinedLayout) {
-            val auxLabel = if (settings.streamlinedAuxCollapsed) {
-                strings.deck.auxStripRestore
-            } else {
-                strings.deck.auxStripCollapse
-            }
-            PortraitStripPill(
-                label = auxLabel,
-                highlighted = settings.streamlinedAuxCollapsed,
-                onClick = onToggleAux,
-                modifier = Modifier.weight(1f)
-            )
-        }
+    val showAuxToggle = !boardActive && settings.isStreamlinedLayout
+    val auxLabel = if (settings.streamlinedAuxCollapsed) {
+        strings.deck.auxStripRestore
+    } else {
+        strings.deck.auxStripCollapse
     }
-}
-
-@Composable
-private fun PortraitStripPill(label: String, highlighted: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val visualTheme = LocalDeckVisualTheme.current
-    val intensity = LocalNeonGlassIntensity.current
-    val tokens = themeSurfaceTokens(visualTheme)
-    val textColor = if (highlighted) tokens.selectedText else tokens.textSecondary
-    val classicFill = if (highlighted) tokens.selectedBg else tokens.cardBg.copy(alpha = 0.72f)
-    val classicBorder = if (tokens.isLight) tokens.border else Color.Transparent
-
-    Box(
-        contentAlignment = Alignment.Center,
+    PortraitControlStripRow(
+        primaryLabel = bayLabel,
+        primaryHighlighted = boardActive,
+        onPrimaryClick = onToggleBayDrawer,
+        secondaryLabel = if (showAuxToggle) auxLabel else null,
+        secondaryHighlighted = settings.streamlinedAuxCollapsed,
+        onSecondaryClick = if (showAuxToggle) onToggleAux else null,
         modifier = modifier
-            .clip(RoundedCornerShape(6.dp))
-            .liquidGlassPanel(
-                visualTheme = visualTheme,
-                intensity = intensity,
-                cornerRadius = 6.dp,
-                classicFill = classicFill,
-                classicBorder = classicBorder,
-                glassFill = NeonGlassColors.GlassCharPressed.copy(alpha = 0.44f),
-                topLeftRim = NeonGlassColors.NeonCyan.copy(alpha = 0.35f),
-                bottomRightRim = NeonGlassColors.NeonPinkSoft.copy(alpha = 0.25f),
-                topSheenAlpha = 0.10f
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 3.dp)
-    ) {
-        Text(
-            text = label,
-            color = textColor,
-            fontSize = 10.sp,
-            lineHeight = 12.sp,
-            fontWeight = FontWeight.Medium,
-            fontFamily = LocalCyberMonoFont.current,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
+    )
 }

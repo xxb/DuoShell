@@ -13,6 +13,7 @@ import dev.duoime.core.model.QuickPin
 import dev.duoime.core.model.SymbolTabId
 import dev.duoime.core.model.ToolbarMode
 import dev.duoime.embed.ChromePolicy
+import dev.duoime.embed.PlatformLocale
 import dev.duoime.ui.sketch.DuoDarkSketchPalette
 import dev.duoime.ui.sketch.DuoEinkSketchPalette
 import dev.duoime.ui.sketch.DuoLightSketchPalette
@@ -28,7 +29,6 @@ import dev.duoshell.app.ui.theme.CyberColors
 import dev.duoshell.app.ui.theme.EinkMonochromeColors
 import dev.duoshell.app.ui.theme.NeonGlassColors
 import dev.duoshell.app.ui.theme.ParchmentColors
-import java.util.Locale
 
 /**
  * Resolved DuoIME theme tokens owned by DuoShell for a given display's visual theme.
@@ -133,7 +133,8 @@ object DuoShellDuoThemeMapper {
         visualTheme: DeckVisualTheme,
         einkKaleidoAccent: Boolean = false,
         neonGlassIntensity: Float = AppSettings.DEFAULT_NEON_GLASS_INTENSITY,
-        uiLocale: Locale? = null
+        uiLocale: PlatformLocale? = null,
+        pins: List<QuickPin> = INTEGRATED_TOOLBAR_PINS
     ): ChromePolicy {
         val spec = resolve(
             visualTheme = visualTheme,
@@ -142,7 +143,7 @@ object DuoShellDuoThemeMapper {
         )
         return ChromePolicy(
             toolbarMode = ToolbarMode.FULL,
-            pins = INTEGRATED_TOOLBAR_PINS,
+            pins = pins,
             langKeyPlacement = LangKeyPlacement.TOOLBAR,
             candidatePaging = if (spec.preset == DuoThemePreset.EINK) CandidatePaging.PAGED else null,
             themePreset = spec.preset,

@@ -5,7 +5,6 @@
 package dev.duoshell.app.ui
 
 import android.graphics.Typeface
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,8 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,16 +54,14 @@ import dev.duoshell.app.ui.components.OneHandedSideRail
 import dev.duoshell.app.ui.components.deckAuroraBackdrop
 import dev.duoshell.app.ui.components.liquidGlassPanel
 import dev.duoshell.app.ui.components.resolveT9HiddenLeftColumnRowCount
-import dev.duoshell.app.ui.i18n.AppStrings
+import dev.duoshell.app.ui.dock.DeckBottomDockSeparator
 import dev.duoshell.app.ui.i18n.LocalAppStrings
-import dev.duoshell.app.ui.theme.DeckSurfaceTokens
 import dev.duoshell.app.ui.theme.LocalCyberMonoFont
 import dev.duoshell.app.ui.theme.LocalDeckVisualTheme
 import dev.duoshell.app.ui.theme.LocalNeonGlassIntensity
 import dev.duoshell.app.ui.theme.NeonGlassColors
 import dev.duoshell.app.ui.theme.isEink
 import dev.duoshell.app.ui.theme.themeSurfaceTokens
-import dev.duoshell.app.ui.voice.VoiceHintKind
 
 private data class MergedOneHandedColumnState(
     val handMode: DeckHandMode,
@@ -419,18 +414,6 @@ private fun OneHandedLowerKeypadSlot(
 }
 
 @Composable
-internal fun DeckBottomDockSeparator() {
-    val tokens = themeSurfaceTokens(LocalDeckVisualTheme.current)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 6.dp)
-            .height(1.dp)
-            .background(tokens.divider)
-    )
-}
-
-@Composable
 internal fun BottomOffsetStepperPill(
     bottomPaddingDp: Float,
     onAdjustBottomPadding: (Float) -> Unit,
@@ -488,81 +471,6 @@ internal fun BottomOffsetStepperPill(
     }
 }
 
-internal data class MergedDockRenderEnv(
-    val tokens: DeckSurfaceTokens,
-    val strings: AppStrings
-)
-
-internal fun buildMergedDockButtonSpecs(
-    handMode: DeckHandMode,
-    isCompactWidth: Boolean,
-    dockState: DeckDockToolState,
-    callbacks: DeckDockToolCallbacks,
-    env: MergedDockRenderEnv
-): List<QuickToolButtonSpec> = buildList {
-    val tokens = env.tokens
-    val strings = env.strings
-    add(
-        QuickToolButtonSpec(
-            label = if (dockState.voiceListening) strings.deck.dockVoiceActive else "🎙",
-            accent = if (dockState.voiceListening) tokens.dangerAccent else tokens.textUtility,
-            active = dockState.voiceListening,
-            weight = 0.90f,
-            onClick = callbacks.onToggleVoice
-        )
-    )
-    add(
-        QuickToolButtonSpec(
-            label = "📖",
-            accent = tokens.textUtility,
-            active = false,
-            weight = 0.85f,
-            onClick = callbacks.onOpenBookReader
-        )
-    )
-    if (!dockState.hideHandModeControls) {
-        add(
-            QuickToolButtonSpec(
-                label = strings.dockMergedHandToggleLabel(handMode),
-                accent = tokens.textUtility,
-                active = false,
-                weight = if (isCompactWidth) 1.25f else 1.15f,
-                onClick = callbacks.onCycleHandMode
-            )
-        )
-    }
-    add(
-        QuickToolButtonSpec(
-            label = if (dockState.layoutUnlocked) "🔓" else "🔒",
-            accent = if (dockState.layoutUnlocked) tokens.selectedText else tokens.textUtility,
-            active = dockState.layoutUnlocked,
-            weight = 0.80f,
-            onClick = callbacks.onToggleLayoutLock
-        )
-    )
-    add(
-        QuickToolButtonSpec(
-            label = "🌙",
-            accent = tokens.textUtility,
-            active = false,
-            weight = 0.80f,
-            onClick = callbacks.onEnterScreensaver
-        )
-    )
-    callbacks.onHideKeyboard?.let { onHide ->
-        add(hideKeyboardDockButtonSpec(tokens, strings, onHide))
-    }
-    add(
-        QuickToolButtonSpec(
-            label = "⚙",
-            accent = tokens.textUtility,
-            active = false,
-            weight = 0.80f,
-            onClick = callbacks.onOpenSettings
-        )
-    )
-}
-
 @Composable
 internal fun MergedDeckBottomDock(
     handMode: DeckHandMode,
@@ -571,97 +479,17 @@ internal fun MergedDeckBottomDock(
     toolCallbacks: DeckDockToolCallbacks,
     dockHeight: Dp = DECK_BOTTOM_DOCK_HEIGHT
 ) {
-    val strings = LocalAppStrings.current
-    val density = LocalDensity.current
-    val tokens = themeSurfaceTokens(LocalDeckVisualTheme.current)
     val observeSshSync = dockState.isStreamlinedLayout && DockToolAction.SSH_SYNC in dockState.pinnedDockTools
     val sshSyncConnected = if (observeSshSync) {
         rememberSshSyncAvailable(dockState.activeSession)
     } else {
         false
     }
-    val rowHeight = maxOf(38.dp, with(density) { 15.sp.toDp() + 16.dp })
-
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(dockHeight)
-    ) {
-        val isCompactWidth = maxWidth < 245.dp
-        val buttonSpacing = if (isCompactWidth) 3.dp else 5.dp
-        val buttonFontSizeDp = if (isCompactWidth) 9.5.dp else 11.dp
-        val buttons = if (dockState.isStreamlinedLayout) {
-            buildStreamlinedDockButtonSpecs(
-                isCompactWidth = isCompactWidth,
-                dockState = dockState,
-                callbacks = toolCallbacks,
-                env = DockButtonStyleEnv(
-                    tokens = tokens,
-                    strings = strings,
-                    sshSyncConnected = sshSyncConnected
-                )
-            )
-        } else {
-            buildMergedDockButtonSpecs(
-                handMode = handMode,
-                isCompactWidth = isCompactWidth,
-                dockState = dockState,
-                callbacks = toolCallbacks,
-                env = MergedDockRenderEnv(tokens = tokens, strings = strings)
-            )
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(dockHeight)
-                .padding(horizontal = if (isCompactWidth) 4.dp else 6.dp, vertical = 5.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)
-        ) {
-            // Row 1: SSH Host Connect Entry + Session Tabs (or live Voice preview)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(rowHeight),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                SessionHostConnectButton(
-                    onClick = toolCallbacks.onOpenHosts,
-                    modifier = Modifier.fillMaxHeight()
-                )
-
-                if (dockState.voiceListening || dockState.voicePartial.isNotEmpty()) {
-                    val voiceText = if (dockState.voiceHintKind != VoiceHintKind.NONE) {
-                        strings.voiceHintMessage(dockState.voiceHintKind)
-                    } else {
-                        dockState.voicePartial
-                    }
-                    Text(
-                        text = "🎙 $voiceText",
-                        color = tokens.infoAccent,
-                        fontSize = 11.sp,
-                        lineHeight = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                } else {
-                    SessionSwitcherRow(
-                        sessionBindings = sessionBindings,
-                        modifier = Modifier.weight(1f),
-                        tabHeight = rowHeight
-                    )
-                }
-            }
-
-            // Row 2: Unified Quick Toolbar
-            DeckQuickToolbarRow(
-                buttons = buttons,
-                spacing = buttonSpacing,
-                buttonHeight = rowHeight,
-                fontSizeDp = buttonFontSizeDp
-            )
-        }
-    }
+    dev.duoshell.app.ui.dock.SharedMergedDeckBottomDock(
+        handMode = handMode,
+        sessionDockState = rememberSessionDockState(sessionBindings),
+        dockToolState = dockState.toShared(sshSyncAvailable = sshSyncConnected),
+        toolCallbacks = toolCallbacks.toShared(),
+        dockHeight = dockHeight
+    )
 }

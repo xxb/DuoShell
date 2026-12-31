@@ -67,6 +67,8 @@ final class DuoShellIosHostRuntime: ObservableObject {
 
     @Published var showHostManager: Bool = false
     @Published var showSettings: Bool = false
+    @Published var isLightTheme: Bool = false
+    @Published var voidBgArgb: Int64 = 0xFF080711
 
     let services: DuoShellSharedServices
     let feedbackBridge: IosHostFeedbackAdapter
@@ -88,6 +90,8 @@ final class DuoShellIosHostRuntime: ObservableObject {
     ) {
         self.services = services
         let initialSettings = IosSettingsBridgeKt.currentAppSettings(repo: services.settingsRepo)
+        self.isLightTheme = IosSettingsBridgeKt.isIosVisualThemeLight(theme: initialSettings.visualTheme)
+        self.voidBgArgb = IosSettingsBridgeKt.iosThemeVoidBgArgb(theme: initialSettings.visualTheme)
         let feedback = IosHostFeedbackAdapter(
             hapticsEnabled: initialSettings.hapticEnabled,
             enableKeyClickAudio: initialSettings.soundEnabled
@@ -121,11 +125,13 @@ final class DuoShellIosHostRuntime: ObservableObject {
             deckVisibility?.setHardwareKeyboardAutoHide(autoHideActive: autoHideActive)
         }
 
-        self.settingsSubscription = IosSettingsBridgeKt.observeSettings(repo: services.settingsRepo) { [weak feedback] updated in
+        self.settingsSubscription = IosSettingsBridgeKt.observeSettings(repo: services.settingsRepo) { [weak self, weak feedback] updated in
             feedback?.updatePreferences(
                 hapticsEnabled: updated.hapticEnabled,
                 keyClickAudioEnabled: updated.soundEnabled
             )
+            self?.isLightTheme = IosSettingsBridgeKt.isIosVisualThemeLight(theme: updated.visualTheme)
+            self?.voidBgArgb = IosSettingsBridgeKt.iosThemeVoidBgArgb(theme: updated.visualTheme)
         }
         let storeRef = services.settingsStore
         self.hwKbPrefSubscription = IosSettingsBridgeKt.observeIosAutoHideHardwareKeyboard { [weak self] in
@@ -255,6 +261,7 @@ private struct DuoShellWindowRootView: View {
             credentialStore: runtime.services.credentialStore,
             feedbackBridge: runtime.feedbackBridge,
             settingsStore: runtime.services.settingsStore,
+            backgroundColorArgb: runtime.voidBgArgb,
             isModalPresented: runtime.isModalPresented,
             onOpenHostManager: { [weak runtime] in
                 runtime?.openHostManager()
@@ -264,7 +271,7 @@ private struct DuoShellWindowRootView: View {
             }
         )
         .ignoresSafeArea()
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(runtime.isLightTheme ? .light : .dark)
         .focusedSceneValue(\.duoShellWindowActions, actions)
         .onAppear {
             if scenePhase == .active {

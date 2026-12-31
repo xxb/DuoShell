@@ -465,24 +465,32 @@ class AppStringsAndSettingsLocalizationTest {
     @Test
     fun `no 11_2 device-specific copy remains in app main sources or assets`() {
         val projectRoot = resolveProjectRoot()
-        val mainDir = File(projectRoot, "app/src/main")
-        assertTrue("Expected app/src/main directory to exist", mainDir.isDirectory)
+        val sourceDirs = listOf(
+            File(projectRoot, "app/src/main"),
+            File(projectRoot, "shared/src/commonMain")
+        )
+        sourceDirs.forEach { dir ->
+            assertTrue("Expected ${dir.relativeTo(projectRoot)} directory to exist", dir.isDirectory)
+        }
 
-        val matches = mainDir.walkTopDown()
-            .filter { it.isFile && (it.extension == "kt" || it.extension == "json" || it.extension == "xml") }
-            .filter { it.readText(Charsets.UTF_8).contains("11.2") }
-            .map { it.relativeTo(projectRoot).path }
-            .toList()
-        assertEquals("Found disallowed 11.2 device copy in app/src/main: $matches", emptyList<String>(), matches)
+        val matches = sourceDirs.flatMap { dir ->
+            dir.walkTopDown()
+                .filter { it.isFile && (it.extension == "kt" || it.extension == "json" || it.extension == "xml") }
+                .filter { it.readText(Charsets.UTF_8).contains("11.2") }
+                .map { it.relativeTo(projectRoot).path }
+                .toList()
+        }
+        assertEquals("Found disallowed 11.2 device copy in main/shared sources: $matches", emptyList<String>(), matches)
 
-        val deckJson = File(mainDir, "assets/layouts/default_deck.json").readText(Charsets.UTF_8)
+        val deckJson = File(projectRoot, "shared/src/commonMain/assets/layouts/default_deck.json")
+            .readText(Charsets.UTF_8)
         val deckConfig = SettingsJson.decodeFromString<DeckLayoutConfig>(deckJson)
         assertFalse(deckConfig.name.contains("11.2"))
     }
 
     private fun resolveProjectRoot(): File = sequenceOf(File("."), File(".."))
         .map { it.canonicalFile }
-        .first { File(it, "app/src/main/assets/layouts/default_deck.json").exists() }
+        .first { File(it, "shared/src/commonMain/assets/layouts/default_deck.json").exists() }
 
     private fun <T : Any> collectStringGetters(clazz: Class<T>, instance: T): Map<String, String> = clazz.methods
         .filter { it.parameterCount == 0 && it.name.startsWith("get") && it.returnType == String::class.java }

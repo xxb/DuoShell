@@ -2,12 +2,13 @@
  * MIT License
  * Copyright (c) 2026 DuoShell Contributors
  */
+@file:Suppress("MatchingDeclarationName")
+
 package dev.duoshell.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,21 +23,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.duoshell.app.settings.DeckHandMode
 import dev.duoshell.app.settings.DockToolAction
 import dev.duoshell.app.ssh.ConnectionState
 import dev.duoshell.app.ssh.ShellSession
 import dev.duoshell.app.ui.components.HorizontalZoneSplitter
 import dev.duoshell.app.ui.components.deckAuroraBackdrop
-import dev.duoshell.app.ui.i18n.AppStrings
+import dev.duoshell.app.ui.dock.DeckBottomDockSeparator
+import dev.duoshell.app.ui.dock.DeckQuickToolbarRow
+import dev.duoshell.app.ui.dock.DockButtonStyleEnv
 import dev.duoshell.app.ui.i18n.LocalAppStrings
-import dev.duoshell.app.ui.theme.DeckSurfaceTokens
 import dev.duoshell.app.ui.theme.LocalDeckVisualTheme
 import dev.duoshell.app.ui.theme.themeSurfaceTokens
 import dev.duoshell.app.ui.voice.VoiceHintKind
@@ -140,243 +140,11 @@ private fun RightUpperAuxPanel(
     )
 }
 
-internal data class QuickToolButtonSpec(
-    val label: String,
-    val accent: Color,
-    val active: Boolean,
-    val weight: Float,
-    val onClick: () -> Unit,
-    val contentDescription: String? = null
-)
-
-internal data class DockButtonStyleEnv(
-    val tokens: DeckSurfaceTokens,
-    val strings: AppStrings,
-    val sshSyncConnected: Boolean = false
-)
-
 @Composable
 internal fun rememberSshSyncAvailable(activeSession: ShellSession?): Boolean {
     val stateFlow = activeSession?.state ?: return false
     val connState by key(stateFlow) { stateFlow.collectAsState() }
     return connState == ConnectionState.CONNECTED && activeSession.canStageRemoteSshSync
-}
-
-internal fun hideKeyboardDockButtonSpec(
-    tokens: DeckSurfaceTokens,
-    strings: AppStrings,
-    onHideKeyboard: () -> Unit
-): QuickToolButtonSpec = QuickToolButtonSpec(
-    label = "⌄",
-    accent = tokens.textUtility,
-    active = false,
-    weight = 0.76f,
-    onClick = onHideKeyboard,
-    contentDescription = strings.deck.hideKeyboardAction
-)
-
-internal fun buildStreamlinedDockButtonSpecs(
-    isCompactWidth: Boolean,
-    dockState: DeckDockToolState,
-    callbacks: DeckDockToolCallbacks,
-    env: DockButtonStyleEnv
-): List<QuickToolButtonSpec> = buildList {
-    val tokens = env.tokens
-    val strings = env.strings
-    add(
-        QuickToolButtonSpec(
-            label = "📖",
-            accent = tokens.textUtility,
-            active = false,
-            weight = 0.86f,
-            onClick = callbacks.onOpenBookReader
-        )
-    )
-    add(
-        QuickToolButtonSpec(
-            label = if (dockState.voiceListening) strings.deck.dockVoiceActive else "🎙",
-            accent = if (dockState.voiceListening) tokens.dangerAccent else tokens.textUtility,
-            active = dockState.voiceListening,
-            weight = if (isCompactWidth) 0.90f else 0.96f,
-            onClick = callbacks.onToggleVoice
-        )
-    )
-    if (dockState.layoutUnlocked && DockToolAction.LAYOUT_LOCK !in dockState.pinnedDockTools) {
-        add(
-            QuickToolButtonSpec(
-                label = "🔓",
-                accent = tokens.selectedText,
-                active = true,
-                weight = 0.78f,
-                onClick = callbacks.onToggleLayoutLock
-            )
-        )
-    }
-    for (action in dockState.pinnedDockTools) {
-        if (dockState.hideHandModeControls && action == DockToolAction.HAND_MODE) continue
-        add(
-            buildPinnedDockButtonSpec(
-                action = action,
-                isCompactWidth = isCompactWidth,
-                dockState = dockState,
-                callbacks = callbacks,
-                env = env
-            )
-        )
-    }
-    callbacks.onHideKeyboard?.let { onHide ->
-        add(hideKeyboardDockButtonSpec(tokens, strings, onHide))
-    }
-    add(
-        QuickToolButtonSpec(
-            label = "≡",
-            accent = tokens.primaryAccent,
-            active = false,
-            weight = 0.78f,
-            onClick = callbacks.onOpenQuickMenu
-        )
-    )
-}
-
-private fun buildPinnedDockButtonSpec(
-    action: DockToolAction,
-    isCompactWidth: Boolean,
-    dockState: DeckDockToolState,
-    callbacks: DeckDockToolCallbacks,
-    env: DockButtonStyleEnv
-): QuickToolButtonSpec {
-    val tokens = env.tokens
-    val strings = env.strings
-    return when (action) {
-        DockToolAction.HAND_MODE -> QuickToolButtonSpec(
-            label = if (dockState.handMode == DeckHandMode.SPLIT) {
-                strings.deck.dockOneHandedToggle
-            } else {
-                strings.dockMergedHandToggleLabel(dockState.handMode)
-            },
-            accent = tokens.textUtility,
-            active = false,
-            weight = if (isCompactWidth) 1.0f else 1.08f,
-            onClick = callbacks.onCycleHandMode
-        )
-        DockToolAction.LAYOUT_LOCK -> QuickToolButtonSpec(
-            label = if (dockState.layoutUnlocked) "🔓" else "🔒",
-            accent = if (dockState.layoutUnlocked) tokens.selectedText else tokens.textUtility,
-            active = dockState.layoutUnlocked,
-            weight = 0.78f,
-            onClick = callbacks.onToggleLayoutLock
-        )
-        DockToolAction.SCREENSAVER -> QuickToolButtonSpec(
-            label = "🌙",
-            accent = tokens.textUtility,
-            active = false,
-            weight = 0.78f,
-            onClick = callbacks.onEnterScreensaver
-        )
-        DockToolAction.SSH_SYNC -> QuickToolButtonSpec(
-            label = "⇅",
-            accent = if (env.sshSyncConnected) tokens.infoAccent else tokens.textMuted,
-            active = false,
-            weight = 0.78f,
-            onClick = { if (env.sshSyncConnected) callbacks.onOpenSshSync() }
-        )
-        DockToolAction.SETTINGS -> QuickToolButtonSpec(
-            label = "⚙",
-            accent = tokens.textUtility,
-            active = false,
-            weight = 0.78f,
-            onClick = callbacks.onOpenSettings
-        )
-    }
-}
-
-private fun buildRightDockButtonSpecs(
-    isCompactWidth: Boolean,
-    dockState: DeckDockToolState,
-    callbacks: DeckDockToolCallbacks,
-    env: DockButtonStyleEnv
-): List<QuickToolButtonSpec> = buildList {
-    val tokens = env.tokens
-    val strings = env.strings
-    add(
-        QuickToolButtonSpec(
-            label = if (dockState.voiceListening) strings.deck.dockVoiceActive else "🎙",
-            accent = if (dockState.voiceListening) tokens.dangerAccent else tokens.textUtility,
-            active = dockState.voiceListening,
-            weight = if (isCompactWidth) 0.90f else 0.96f,
-            onClick = callbacks.onToggleVoice
-        )
-    )
-    add(
-        QuickToolButtonSpec(
-            label = "📖",
-            accent = tokens.textUtility,
-            active = false,
-            weight = 0.86f,
-            onClick = callbacks.onOpenBookReader
-        )
-    )
-    add(
-        QuickToolButtonSpec(
-            label = strings.deck.dockOneHandedToggle,
-            accent = tokens.textUtility,
-            active = false,
-            weight = 0.94f,
-            onClick = callbacks.onCycleHandMode
-        )
-    )
-    add(
-        QuickToolButtonSpec(
-            label = if (dockState.layoutUnlocked) "🔓" else "🔒",
-            accent = if (dockState.layoutUnlocked) tokens.selectedText else tokens.textUtility,
-            active = dockState.layoutUnlocked,
-            weight = 0.74f,
-            onClick = callbacks.onToggleLayoutLock
-        )
-    )
-    add(
-        QuickToolButtonSpec(
-            label = "🌙",
-            accent = tokens.textUtility,
-            active = false,
-            weight = 0.74f,
-            onClick = callbacks.onEnterScreensaver
-        )
-    )
-    callbacks.onHideKeyboard?.let { onHide ->
-        add(hideKeyboardDockButtonSpec(tokens, strings, onHide))
-    }
-    add(
-        QuickToolButtonSpec(
-            label = "⚙",
-            accent = tokens.textUtility,
-            active = false,
-            weight = 0.74f,
-            onClick = callbacks.onOpenSettings
-        )
-    )
-}
-
-@Composable
-internal fun DeckQuickToolbarRow(
-    buttons: List<QuickToolButtonSpec>,
-    spacing: Dp,
-    buttonHeight: Dp,
-    fontSizeDp: Dp = 11.dp
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(spacing)
-    ) {
-        for (spec in buttons) {
-            QuickToolButton(
-                spec = spec,
-                modifier = Modifier.weight(spec.weight),
-                buttonHeight = buttonHeight,
-                fontSizeDp = fontSizeDp
-            )
-        }
-    }
 }
 
 @Composable
