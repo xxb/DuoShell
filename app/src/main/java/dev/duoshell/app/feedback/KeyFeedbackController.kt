@@ -618,7 +618,7 @@ class KeyFeedbackController internal constructor(
         )
     }
 
-    fun previewHapticStrength(strength: Int) {
+    override fun previewHapticStrength(strength: Int) {
         val clean = strength.coerceIn(0, HapticEffectPlanner.MAX_STRENGTH)
         if (clean <= 0 || released.get()) return
         val now = nanoClockNs()
@@ -626,6 +626,20 @@ class KeyFeedbackController internal constructor(
             lastHapticNs.set(now)
             dispatchHapticIfActive(profile = KeyFeedbackProfile.ALPHA, strength = clean)
         }
+    }
+
+    override fun playSoundPreview(
+        style: KeySoundStyle,
+        volume: Float,
+        bandConfig: BandInstrumentConfig,
+        previewStep: Int
+    ) {
+        playPreview(
+            style = style,
+            volume = volume,
+            bandConfig = bandConfig,
+            previewStep = previewStep
+        )
     }
 
     private fun triggerSound(request: SoundTriggerSpec) {

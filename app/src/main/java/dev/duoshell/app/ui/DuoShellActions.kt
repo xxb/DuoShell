@@ -416,29 +416,6 @@ internal fun dismissIntegratedDuoImeRolloutHintSettings(current: AppSettings): A
     showIntegratedDuoImeRolloutHint = false
 )
 
-internal fun selectPrimaryBayModuleSettings(current: AppSettings, module: DeckBayModule): AppSettings = current.copy(
-    primaryBayModule = module,
-    trackpadEnabled = module != DeckBayModule.NONE,
-    deckBayMigrated = true
-)
-
-internal fun selectDualScreenBayModuleSettings(current: AppSettings, module: DeckBayModule): AppSettings = current.copy(
-    dualScreenBayModule = AppSettings.sanitizeNonNoneBoardModule(module),
-    boardModuleMigrated = true
-)
-
-internal fun selectPortraitBayModuleSettings(current: AppSettings, module: DeckBayModule): AppSettings = current.copy(
-    portraitBayModule = AppSettings.sanitizeNonNoneBoardModule(module),
-    boardModuleMigrated = true
-)
-
-internal fun selectLeftSplitBayModuleSettings(current: AppSettings, module: DeckBayModule): AppSettings = current.copy(
-    leftSplitBayModule = module,
-    streamlinedDualBayEnabled = module != DeckBayModule.NONE,
-    deckBayMigrated = true,
-    telemetryDefaultApplied = true
-)
-
 internal fun togglePortraitBayExpandedSettings(current: AppSettings): AppSettings =
     if (!current.portraitBayExpanded && current.primaryBayModule == DeckBayModule.NONE) {
         current.copy(

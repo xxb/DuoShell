@@ -58,15 +58,12 @@ extension FocusedValues {
 }
 
 /// Window-scoped runtime owning an independent multi-tab `IosDuoShellSessionController`, live
-/// `IosHostFeedbackAdapter`, `IosDeckVisibilityController`, `HardwareKeyboardPresenceMonitor`,
-/// sheet state, and `GamepadControllerBridge`, with zero view-capture retain cycles.
+/// `IosHostFeedbackAdapter`, `IosDeckVisibilityController`, `IosModalHostController`,
+/// `IosNativeHostModalBridge`, `HardwareKeyboardPresenceMonitor`, and `GamepadControllerBridge`.
 final class DuoShellIosHostRuntime: ObservableObject {
-    // Weak fallback pointing to the most recently active iPadOS window so SwiftUI `.commands`
-    // menu items remain enabled even while UIKit first-responder holds focus inside the representable.
     weak static var activeSceneRuntime: DuoShellIosHostRuntime?
 
-    @Published var showHostManager: Bool = false
-    @Published var showSettings: Bool = false
+    @Published var isModalPresented: Bool = false
     @Published var isLightTheme: Bool = false
     @Published var voidBgArgb: Int64 = 0xFF080711
 
@@ -74,15 +71,14 @@ final class DuoShellIosHostRuntime: ObservableObject {
     let feedbackBridge: IosHostFeedbackAdapter
     let sessionController: IosDuoShellSessionController
     let deckVisibilityController: IosDeckVisibilityController
+    let modalController: IosModalHostController
+    let hostModalBridge: IosNativeHostModalBridge
     private(set) var gamepadBridge: GamepadControllerBridge!
     private(set) var keyboardMonitor: HardwareKeyboardPresenceMonitor!
 
     private var settingsSubscription: (any IosBridgeSubscription)?
     private var hwKbPrefSubscription: (any IosBridgeSubscription)?
-
-    var isModalPresented: Bool {
-        showHostManager || showSettings
-    }
+    private var modalSubscription: (any IosBridgeSubscription)?
 
     init(
         services: DuoShellSharedServices = .shared,
@@ -102,17 +98,22 @@ final class DuoShellIosHostRuntime: ObservableObject {
             profileStore: services.settingsStore
         )
         let deckVisibility = IosDeckVisibilityController()
+        let modals = IosModalHostController()
+        let modalBridge = IosNativeHostModalBridge(
+            credentialStore: services.credentialStore,
+            tofuStore: services.tofuStore
+        )
         self.feedbackBridge = feedback
         self.sessionController = controller
         self.deckVisibilityController = deckVisibility
+        self.modalController = modals
+        self.hostModalBridge = modalBridge
 
         let sink = IosSessionGamepadSink(
             sessionController: controller,
             settingsRepo: services.settingsRepo,
-            onQuickMenu: { [weak self] in
-                guard let self else { return }
-                self.showSettings = false
-                self.showHostManager.toggle()
+            onQuickMenu: { [weak modals] in
+                modals?.toggleHostManager()
             }
         )
         self.gamepadBridge = GamepadControllerBridge(sink: sink, initiallyEnabled: false)
@@ -137,6 +138,9 @@ final class DuoShellIosHostRuntime: ObservableObject {
         self.hwKbPrefSubscription = IosSettingsBridgeKt.observeIosAutoHideHardwareKeyboard { [weak self] in
             let enabled = IosSettingsBridgeKt.getIosAutoHideHardwareKeyboard(store: storeRef)
             self?.keyboardMonitor.setAutoHidePreferenceEnabled(enabled)
+        }
+        self.modalSubscription = IosModalBridgesKt.observeModalPresentation(controller: modals) { [weak self] presented in
+            self?.isModalPresented = presented.boolValue
         }
     }
 
@@ -166,17 +170,13 @@ final class DuoShellIosHostRuntime: ObservableObject {
 
     func openHostManager() {
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            self.showSettings = false
-            self.showHostManager = true
+            self?.modalController.openHostManager()
         }
     }
 
     func openSettings() {
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            self.showHostManager = false
-            self.showSettings = true
+            self?.modalController.openSettings()
         }
     }
 
@@ -186,6 +186,7 @@ final class DuoShellIosHostRuntime: ObservableObject {
         }
         settingsSubscription?.cancel()
         hwKbPrefSubscription?.cancel()
+        modalSubscription?.cancel()
         keyboardMonitor?.stop()
         gamepadBridge?.stopObservingControllers()
         sessionController.dispose()
@@ -256,19 +257,15 @@ private struct DuoShellWindowRootView: View {
             sessionController: runtime.sessionController,
             settingsRepo: runtime.services.settingsRepo,
             deckVisibilityController: runtime.deckVisibilityController,
+            modalController: runtime.modalController,
+            hostModalBridge: runtime.hostModalBridge,
             windowActions: actions,
             transportFactory: runtime.services.transportFactory,
             credentialStore: runtime.services.credentialStore,
             feedbackBridge: runtime.feedbackBridge,
             settingsStore: runtime.services.settingsStore,
             backgroundColorArgb: runtime.voidBgArgb,
-            isModalPresented: runtime.isModalPresented,
-            onOpenHostManager: { [weak runtime] in
-                runtime?.openHostManager()
-            },
-            onOpenSettings: { [weak runtime] in
-                runtime?.openSettings()
-            }
+            isModalPresented: runtime.isModalPresented
         )
         .ignoresSafeArea()
         .preferredColorScheme(runtime.isLightTheme ? .light : .dark)
@@ -288,21 +285,6 @@ private struct DuoShellWindowRootView: View {
         }
         .onChange(of: isGamepadActive) { active in
             runtime.gamepadBridge.setEnabled(active)
-        }
-        .sheet(isPresented: $runtime.showHostManager) {
-            HostManagerSheet(
-                sessionController: runtime.sessionController,
-                credentialStore: runtime.services.credentialStore,
-                tofuStore: runtime.services.tofuStore,
-                onDismiss: { runtime.showHostManager = false }
-            )
-        }
-        .sheet(isPresented: $runtime.showSettings) {
-            IosSettingsSheet(
-                settingsRepo: runtime.services.settingsRepo,
-                settingsStore: runtime.services.settingsStore,
-                onDismiss: { runtime.showSettings = false }
-            )
         }
     }
 }

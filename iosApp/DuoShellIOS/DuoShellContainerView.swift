@@ -169,6 +169,8 @@ struct DuoShellContainerView: UIViewControllerRepresentable {
     let sessionController: IosDuoShellSessionController
     let settingsRepo: AppSettingsRepository
     let deckVisibilityController: IosDeckVisibilityController
+    let modalController: IosModalHostController
+    let hostModalBridge: IosHostModalBridge
     let windowActions: DuoShellWindowActions
     let transportFactory: IosSshTransportFactory
     let credentialStore: IosCredentialStoreBridge
@@ -176,8 +178,6 @@ struct DuoShellContainerView: UIViewControllerRepresentable {
     let settingsStore: SettingsKeyValueStore
     let backgroundColorArgb: Int64
     let isModalPresented: Bool
-    let onOpenHostManager: () -> Void
-    let onOpenSettings: () -> Void
 
     func makeUIViewController(context: Context) -> HardwareKeyboardHostingViewController {
         let composeController = DuoShellIosRootViewControllerKt.DuoShellIosRootViewController(
@@ -188,8 +188,8 @@ struct DuoShellContainerView: UIViewControllerRepresentable {
             sessionController: sessionController,
             settingsRepo: settingsRepo,
             deckVisibilityController: deckVisibilityController,
-            onOpenHostManager: onOpenHostManager,
-            onOpenSettings: onOpenSettings
+            modalController: modalController,
+            hostModalBridge: hostModalBridge
         )
         let host = HardwareKeyboardHostingViewController(
             childComposeController: composeController,

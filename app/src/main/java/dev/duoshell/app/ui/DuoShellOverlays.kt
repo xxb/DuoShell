@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import dev.duoime.engine.lite.LiteSchemaMode
+import dev.duoshell.app.feedback.LocalDeckKeyFeedbackPort
 import dev.duoshell.app.feedback.LocalKeyFeedbackController
 import dev.duoshell.app.settings.KeyboardMode
 import dev.duoshell.app.settings.resolveEffectiveKeyboardMode
@@ -28,6 +29,7 @@ import dev.duoshell.app.ui.components.FloatingCandidateBar
 import dev.duoshell.app.ui.components.HerdrBoardModalCallbacks
 import dev.duoshell.app.ui.components.LocalSketchHapticSettings
 import dev.duoshell.app.ui.components.LocalSketchToTheaterAction
+import dev.duoshell.app.ui.components.LocalTheaterDisplaySignalPort
 import dev.duoshell.app.ui.components.LocalTheaterSignalBus
 import dev.duoshell.app.ui.components.OledScreensaverOverlay
 import dev.duoshell.app.ui.components.QuickMenuDualScreenState
@@ -278,7 +280,9 @@ private fun DuoShellModals(
         val dualActive = metrics.isDualScreenDeckOnly || metrics.isDualScreenTerminalOnly
         CompositionLocalProvider(
             LocalTheaterSignalBus provides uiState.theaterSignals,
-            LocalKeyFeedbackController provides uiState.feedbackController
+            LocalTheaterDisplaySignalPort provides uiState.theaterSignals,
+            LocalKeyFeedbackController provides uiState.feedbackController,
+            LocalDeckKeyFeedbackPort provides uiState.feedbackController
         ) {
             SettingsDialog(
                 settings = streams.settings,
@@ -342,37 +346,12 @@ private fun DuoShellModals(
         )
     }
 
-    val bookDoc = streams.bookReaderDocument
-    if (bookDoc != null) {
-        EinkBookReaderHostModal(
-            document = bookDoc,
-            display = EinkBookReaderDisplayState(
-                fontSizeSp = streams.bookReaderFontSizeSp,
-                hideProcess = streams.bookReaderHideProcess,
-                kaleidoAccent = streams.settings.isKaleidoAccentActive(),
-                kaleidoToggleVisible = streams.settings.isEinkTerminalActive(),
-                visualTheme = streams.settings.visualTheme,
-                isRefreshing = streams.bookReaderRefreshing,
-                openGeneration = streams.bookReaderOpenGeneration,
-                dualScreenSpanAvailable = bookReaderSpanBinding.dualScreenActive,
-                dualScreenSpanEnabled = streams.settings.bookReaderDualScreenSpan,
-                dualScreenRole = streams.settings.dualScreenRole,
-                isS5ProSecondary = bookReaderSpanBinding.isS5ProSecondary
-            ),
-            callbacks = EinkBookReaderModalCallbacks(
-                onChangeFontSize = actions.bookReader.onChangeFontSize,
-                onToggleHideProcess = actions.bookReader.onToggleHideProcess,
-                onToggleKaleidoAccent = actions.bookReader.onToggleKaleidoAccent,
-                onToggleDualScreenSpan = actions.bookReader.onToggleDualScreenSpan,
-                onCopyText = actions.bookReader.onCopyText,
-                onMarkInteraction = uiState.screensaver::recordUserInteraction,
-                onDismiss = actions.bookReader.onDismissBookReader,
-                onRefresh = actions.bookReader.onRefreshBookReader
-            ),
-            spanState = bookReaderSpanBinding.spanState,
-            rawPrimaryDensity = bookReaderSpanBinding.rawPrimaryDensity
-        )
-    }
+    BookReaderModalIfOpen(
+        uiState = uiState,
+        streams = streams,
+        actions = actions,
+        bookReaderSpanBinding = bookReaderSpanBinding
+    )
 
     DeckQuickMenuAndSyncModals(
         viewModel = viewModel,
@@ -380,6 +359,44 @@ private fun DuoShellModals(
         streams = streams,
         metrics = metrics,
         actions = actions
+    )
+}
+
+@Composable
+private fun BookReaderModalIfOpen(
+    uiState: DuoShellUiState,
+    streams: DuoShellStreamSnapshot,
+    actions: DuoShellActions,
+    bookReaderSpanBinding: BookReaderSpanHostBinding
+) {
+    val bookDoc = streams.bookReaderDocument ?: return
+    EinkBookReaderHostModal(
+        document = bookDoc,
+        display = EinkBookReaderDisplayState(
+            fontSizeSp = streams.bookReaderFontSizeSp,
+            hideProcess = streams.bookReaderHideProcess,
+            kaleidoAccent = streams.settings.isKaleidoAccentActive(),
+            kaleidoToggleVisible = streams.settings.isEinkTerminalActive(),
+            visualTheme = streams.settings.visualTheme,
+            isRefreshing = streams.bookReaderRefreshing,
+            openGeneration = streams.bookReaderOpenGeneration,
+            dualScreenSpanAvailable = bookReaderSpanBinding.dualScreenActive,
+            dualScreenSpanEnabled = streams.settings.bookReaderDualScreenSpan,
+            dualScreenRole = streams.settings.dualScreenRole,
+            isS5ProSecondary = bookReaderSpanBinding.isS5ProSecondary
+        ),
+        callbacks = EinkBookReaderModalCallbacks(
+            onChangeFontSize = actions.bookReader.onChangeFontSize,
+            onToggleHideProcess = actions.bookReader.onToggleHideProcess,
+            onToggleKaleidoAccent = actions.bookReader.onToggleKaleidoAccent,
+            onToggleDualScreenSpan = actions.bookReader.onToggleDualScreenSpan,
+            onCopyText = actions.bookReader.onCopyText,
+            onMarkInteraction = uiState.screensaver::recordUserInteraction,
+            onDismiss = actions.bookReader.onDismissBookReader,
+            onRefresh = actions.bookReader.onRefreshBookReader
+        ),
+        spanState = bookReaderSpanBinding.spanState,
+        rawPrimaryDensity = bookReaderSpanBinding.rawPrimaryDensity
     )
 }
 

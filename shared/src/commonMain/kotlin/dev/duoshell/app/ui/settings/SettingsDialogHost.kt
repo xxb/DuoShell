@@ -17,11 +17,14 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -49,7 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import dev.duoshell.app.BuildConfig
+import dev.duoshell.app.platform.LocalPlatformCapabilities
 import dev.duoshell.app.settings.AppSettings
 import dev.duoshell.app.ui.components.liquidGlassPanel
 import dev.duoshell.app.ui.dock.rememberEffectiveBottomDockHeightDp
@@ -65,6 +68,8 @@ private data class SettingsHostContext(
     val bounds: SettingsLayoutBounds,
     val strings: AppStrings,
     val selectedCategory: SettingsCategory,
+    val visibleCategories: List<SettingsCategory>,
+    val platformHooks: SettingsPlatformHooks,
     val onUpdate: ((AppSettings) -> AppSettings) -> Unit
 )
 
@@ -77,13 +82,16 @@ private data class SettingsHostActions(
 )
 
 @Composable
-internal fun SettingsDialogHost(
+fun SettingsDialogHost(
     settings: AppSettings,
     viewport: SettingsViewportConfig,
     onUpdate: ((AppSettings) -> AppSettings) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    platformHooks: SettingsPlatformHooks = SettingsPlatformHooks()
 ) {
     val strings = LocalAppStrings.current
+    val capabilities = LocalPlatformCapabilities.current
+    val visibleCategories = remember(capabilities) { visibleSettingsCategories(capabilities) }
     val effectiveDockHeightDp = rememberEffectiveBottomDockHeightDp()
     val bounds = remember(settings, viewport, effectiveDockHeightDp) {
         resolveSettingsLayoutBounds(
@@ -101,8 +109,13 @@ internal fun SettingsDialogHost(
     var narrowInDetail by rememberSaveable { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
     val detailScrollState = rememberScrollState()
+    val resolvedCategory = if (selectedCategory in visibleCategories) {
+        selectedCategory
+    } else {
+        visibleCategories.firstOrNull() ?: SettingsCategory.GENERAL
+    }
 
-    LaunchedEffect(selectedCategory, narrowInDetail) {
+    LaunchedEffect(resolvedCategory, narrowInDetail) {
         detailScrollState.scrollTo(0)
     }
 
@@ -110,7 +123,9 @@ internal fun SettingsDialogHost(
         settings = settings,
         bounds = bounds,
         strings = strings,
-        selectedCategory = selectedCategory,
+        selectedCategory = resolvedCategory,
+        visibleCategories = visibleCategories,
+        platformHooks = platformHooks,
         onUpdate = onUpdate
     )
 
@@ -121,6 +136,7 @@ internal fun SettingsDialogHost(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(horizontal = 8.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -167,18 +183,9 @@ internal fun SettingsDialogHost(
                         onDismiss = onDismiss
                     )
                     if (layoutMode == SettingsDialogLayoutMode.WIDE_SPLIT) {
-                        WideSettingsBody(
-                            context = context,
-                            detailScrollState = detailScrollState,
-                            actions = actions
-                        )
+                        WideSettingsBody(context, detailScrollState, actions)
                     } else {
-                        NarrowSettingsBody(
-                            context = context,
-                            narrowInDetail = narrowInDetail,
-                            detailScrollState = detailScrollState,
-                            actions = actions
-                        )
+                        NarrowSettingsBody(context, narrowInDetail, detailScrollState, actions)
                     }
                 }
             }
@@ -207,6 +214,7 @@ private fun ColumnScope.WideSettingsBody(
 ) {
     val tokens = themeSurfaceTokens(context.settings.visualTheme)
     val strings = context.strings
+    val hooks = context.platformHooks
 
     Row(
         modifier = Modifier
@@ -215,10 +223,7 @@ private fun ColumnScope.WideSettingsBody(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = strings.settings.dialogTitle,
                 color = tokens.primaryAccent,
@@ -229,8 +234,8 @@ private fun ColumnScope.WideSettingsBody(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${strings.settings.dialogSubtitleVersionPrefix}${BuildConfig.VERSION_NAME} " +
-                    "· ${strings.settings.versionSummaryPrefix}${BuildConfig.VERSION_CODE}",
+                text = "${strings.settings.dialogSubtitleVersionPrefix}${hooks.appVersionName} " +
+                    "· ${strings.settings.versionSummaryPrefix}${hooks.appVersionCode}",
                 color = tokens.textSecondary,
                 fontFamily = LocalCyberMonoFont.current,
                 fontSize = 11.sp
@@ -254,11 +259,7 @@ private fun ColumnScope.WideSettingsBody(
 
     HorizontalDivider(color = tokens.border.copy(alpha = 0.65f))
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .weight(1f)
-    ) {
+    Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
         Column(
             modifier = Modifier
                 .width(220.dp)
@@ -268,7 +269,7 @@ private fun ColumnScope.WideSettingsBody(
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            SettingsCategory.entries.forEach { category ->
+            context.visibleCategories.forEach { category ->
                 SettingsCategoryRailItem(
                     category = category,
                     selected = category == context.selectedCategory,
@@ -289,10 +290,7 @@ private fun ColumnScope.WideSettingsBody(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             SettingsDetailHeading(context = context)
-            SettingsCategoryDetailPage(
-                context = context,
-                onRequestReset = actions.onRequestReset
-            )
+            SettingsCategoryDetailPage(context = context, onRequestReset = actions.onRequestReset)
         }
     }
 }
@@ -306,6 +304,7 @@ private fun ColumnScope.NarrowSettingsBody(
 ) {
     val tokens = themeSurfaceTokens(context.settings.visualTheme)
     val strings = context.strings
+    val hooks = context.platformHooks
 
     if (!narrowInDetail) {
         Row(
@@ -315,10 +314,7 @@ private fun ColumnScope.NarrowSettingsBody(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = strings.settings.dialogTitle,
                     color = tokens.primaryAccent,
@@ -329,8 +325,8 @@ private fun ColumnScope.NarrowSettingsBody(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${strings.settings.dialogSubtitleVersionPrefix}${BuildConfig.VERSION_NAME} " +
-                        "· ${strings.settings.versionSummaryPrefix}${BuildConfig.VERSION_CODE}",
+                    text = "${strings.settings.dialogSubtitleVersionPrefix}${hooks.appVersionName} " +
+                        "· ${strings.settings.versionSummaryPrefix}${hooks.appVersionCode}",
                     color = tokens.textSecondary,
                     fontFamily = LocalCyberMonoFont.current,
                     fontSize = 10.sp
@@ -351,12 +347,8 @@ private fun ColumnScope.NarrowSettingsBody(
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            SettingsCategory.entries.forEach { category ->
-                SettingsCategoryDrillCard(
-                    category = category,
-                    context = context,
-                    onClick = { actions.onSelectCategory(category) }
-                )
+            context.visibleCategories.forEach { category ->
+                SettingsCategoryDrillCard(category, context) { actions.onSelectCategory(category) }
             }
         }
     } else {
@@ -373,30 +365,30 @@ private fun ColumnScope.NarrowSettingsBody(
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = "< ${strings.common.back}",
+                    "< ${strings.common.back}",
                     color = tokens.primaryAccent,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 12.sp
                 )
             }
             Text(
-                text = "${context.selectedCategory.icon} " +
-                    resolveSettingsCategoryTitle(context.selectedCategory, strings),
+                text = "${context.selectedCategory.icon} ${resolveSettingsCategoryTitle(
+                    context.selectedCategory,
+                    strings
+                )}",
                 color = tokens.textPrimary,
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 6.dp)
+                modifier = Modifier.weight(1f).padding(horizontal = 6.dp)
             )
             TextButton(
                 onClick = actions.onDismiss,
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = "${strings.common.done} ✕",
+                    "${strings.common.done} ✕",
                     color = tokens.secondaryAccent,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 12.sp
@@ -414,10 +406,7 @@ private fun ColumnScope.NarrowSettingsBody(
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            SettingsCategoryDetailPage(
-                context = context,
-                onRequestReset = actions.onRequestReset
-            )
+            SettingsCategoryDetailPage(context = context, onRequestReset = actions.onRequestReset)
         }
     }
 }
@@ -446,24 +435,15 @@ private fun SettingsCategoryRailItem(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(10.dp),
         color = if (selected) tokens.primaryAccent.copy(alpha = 0.16f) else Color.Transparent,
-        border = if (selected) {
-            BorderStroke(1.dp, tokens.primaryAccent.copy(alpha = 0.72f))
-        } else {
-            null
-        }
+        border = if (selected) BorderStroke(1.dp, tokens.primaryAccent.copy(alpha = 0.72f)) else null
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 9.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
             horizontalArrangement = Arrangement.spacedBy(9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(text = category.icon, fontSize = 15.sp)
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = title,
                     color = if (selected) tokens.primaryAccent else tokens.textPrimary,
@@ -507,9 +487,7 @@ private fun SettingsCategoryDrillCard(category: SettingsCategory, context: Setti
         border = BorderStroke(1.dp, tokens.border.copy(alpha = 0.8f))
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -522,10 +500,7 @@ private fun SettingsCategoryDrillCard(category: SettingsCategory, context: Setti
             ) {
                 Text(text = category.icon, fontSize = 16.sp)
             }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     text = title,
                     color = tokens.textPrimary,
@@ -543,12 +518,7 @@ private fun SettingsCategoryDrillCard(category: SettingsCategory, context: Setti
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Text(
-                text = "›",
-                color = tokens.textSecondary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Text(text = "›", color = tokens.textSecondary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -558,8 +528,10 @@ private fun SettingsDetailHeading(context: SettingsHostContext) {
     val tokens = themeSurfaceTokens(context.settings.visualTheme)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
-            text = "${context.selectedCategory.icon} " +
-                resolveSettingsCategoryTitle(context.selectedCategory, context.strings),
+            text = "${context.selectedCategory.icon} ${resolveSettingsCategoryTitle(
+                context.selectedCategory,
+                context.strings
+            )}",
             color = tokens.primaryAccent,
             fontWeight = FontWeight.Bold,
             fontSize = 14.sp
@@ -583,6 +555,7 @@ private fun SettingsCategoryDetailPage(context: SettingsHostContext, onRequestRe
     when (context.selectedCategory) {
         SettingsCategory.GENERAL -> GeneralSettingsPage(
             settings = context.settings,
+            platformHooks = context.platformHooks,
             onUpdate = context.onUpdate,
             onRequestResetDefaults = onRequestReset
         )
@@ -598,11 +571,13 @@ private fun SettingsCategoryDetailPage(context: SettingsHostContext, onRequestRe
         SettingsCategory.IME -> ImeSettingsPage(
             settings = context.settings,
             bounds = context.bounds,
+            platformHooks = context.platformHooks,
             onUpdate = context.onUpdate
         )
         SettingsCategory.AUDIO_GESTURES -> AudioGesturesSettingsPage(
             settings = context.settings,
             bounds = context.bounds,
+            platformHooks = context.platformHooks,
             onUpdate = context.onUpdate
         )
         SettingsCategory.BAY_THEATER -> ModuleBayTheaterSettingsPage(

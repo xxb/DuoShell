@@ -25,7 +25,11 @@ data class DuoShellPlatformCapabilities(
     val supportsHardwareKeyboardAutoHide: Boolean,
     val supportsHandModeToggle: Boolean,
     val supportsLayoutUnlock: Boolean,
-    val supportsClassicKeyboardMode: Boolean
+    val supportsClassicKeyboardMode: Boolean,
+    val supportsScreenOrientationLock: Boolean,
+    val supportsRemoteMicForwarding: Boolean,
+    val supportsCustomKeySoundSynthesis: Boolean,
+    val supportsModuleBay: Boolean
 ) {
     companion object {
         val AndroidDefault: DuoShellPlatformCapabilities = DuoShellPlatformCapabilities(
@@ -39,12 +43,16 @@ data class DuoShellPlatformCapabilities(
             supportsHardwareKeyboardAutoHide = false,
             supportsHandModeToggle = true,
             supportsLayoutUnlock = true,
-            supportsClassicKeyboardMode = true
+            supportsClassicKeyboardMode = true,
+            supportsScreenOrientationLock = true,
+            supportsRemoteMicForwarding = true,
+            supportsCustomKeySoundSynthesis = true,
+            supportsModuleBay = true
         )
 
         /**
-         * Phase 2B-2 iOS capability profile. Phases 3–4 flip OLED screensaver and book reader to
-         * `true` as shared modules land.
+         * Phase 3 iOS capability profile. Phase 4 flips module bay, OLED screensaver, and book
+         * reader to `true` as shared modules land.
          */
         val IosDefault: DuoShellPlatformCapabilities = DuoShellPlatformCapabilities(
             supportsSecondaryDisplay = false,
@@ -57,7 +65,11 @@ data class DuoShellPlatformCapabilities(
             supportsHardwareKeyboardAutoHide = true,
             supportsHandModeToggle = true,
             supportsLayoutUnlock = true,
-            supportsClassicKeyboardMode = true
+            supportsClassicKeyboardMode = true,
+            supportsScreenOrientationLock = false,
+            supportsRemoteMicForwarding = false,
+            supportsCustomKeySoundSynthesis = false,
+            supportsModuleBay = false
         )
     }
 }

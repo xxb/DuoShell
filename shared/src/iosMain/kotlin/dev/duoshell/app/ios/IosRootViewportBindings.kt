@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import dev.duoime.embed.KeyboardHostCallbacks
 import dev.duoshell.app.feedback.LocalKeyMotionSuppressed
 import dev.duoshell.app.ime.duo.IntegratedExtensionButtonRouter
+import dev.duoshell.app.platform.SettingsKeyValueStore
 import dev.duoshell.app.settings.AppSettings
 import dev.duoshell.app.settings.AppSettingsRepository
 import dev.duoshell.app.settings.DeckHandMode
@@ -46,9 +47,10 @@ private const val UTI_PUBLIC_PNG = "public.png"
 internal data class IosRootServices(
     val sessionController: IosDuoShellSessionController,
     val settingsRepo: AppSettingsRepository,
+    val settingsStore: SettingsKeyValueStore,
     val feedbackBridge: IosHostFeedbackBridge,
-    val onOpenHostManager: (() -> Unit)?,
-    val onOpenSettings: (() -> Unit)?
+    val modalController: IosModalHostController,
+    val hostModalBridge: IosHostModalBridge
 )
 
 internal data class IosRootViewportState(
@@ -110,7 +112,10 @@ internal fun IosRootDeckOverlayLayer(
 ) {
     val isOverlayActive = state.visibilityHost.isSingleScreenOverlayActive()
     val deckVisible = state.visibilityHost.isDeckVisible()
-    CompositionLocalProvider(LocalKeyMotionSuppressed provides ctx.settings.visualTheme.isEink) {
+    CompositionLocalProvider(
+        LocalKeyMotionSuppressed provides ctx.settings.visualTheme.isEink,
+        dev.duoshell.app.feedback.LocalDeckKeyFeedbackPort provides state.inputRuntime.feedbackPort
+    ) {
         IosActiveDeckHost(
             ctx,
             viewportBindings,
@@ -139,6 +144,11 @@ internal fun IosRootDeckOverlayLayer(
                 )
             )
         }
+        IosUnifiedModalsHost(
+            settings = state.settings,
+            metrics = ctx.metrics,
+            services = state.services
+        )
     }
 }
 
@@ -246,7 +256,7 @@ internal fun rememberIosViewportBindings(
                     onDismissBanner(null)
                     services.sessionController.connect(target)
                 } else {
-                    services.onOpenHostManager?.invoke()
+                    services.modalController.openHostManager()
                 }
             },
             onDismissBanner = { onDismissBanner(currentBannerKey.value) },

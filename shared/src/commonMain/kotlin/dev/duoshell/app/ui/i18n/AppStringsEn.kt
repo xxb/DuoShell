@@ -290,6 +290,19 @@ object AppStringsEn : AppStrings {
             "Automatically export ANTIGRAVITY_MIC when opening an SSH shell so hosts without AcceptEnv work without manual config."
         override val remoteMicRecordingBadge: String = "● MIC"
         override val remoteMicPermissionNeededBadge: String = "MIC PERMISSION"
+
+        override val hardwareKeyboardSectionTitle: String = "Hardware Keyboard"
+        override val hardwareKeyboardAutoHideTitle: String =
+            "Auto-hide on-screen deck when hardware keyboard attached"
+        override val hardwareKeyboardAutoHideDesc: String =
+            "You can still summon DuoIME anytime with the keyboard chip for Chinese Pinyin or quick keys."
+        override val iosEngineSectionTitle: String = "DuoIME Engine Status"
+        override val iosHandwritingLabel: String = "Handwriting"
+        override val iosHandwritingReadyValue: String = "Apple Vision (Offline)"
+        override val iosWordLearningLabel: String = "Word Learning"
+        override val iosWordLearningPersistentValue: String = "Persistent"
+        override val iosWordLearningSessionOnlyValue: String = "Session Only"
+        override val iosWordLearningErrorValue: String = "Write Error"
     }
 
     override val ssh: SshStrings = object : SshStrings {
@@ -454,6 +467,31 @@ object AppStringsEn : AppStrings {
         override val downloadErrorTimeout: String = "Transfer timed out; partial file was cleaned up."
         override val downloadErrorWriteFailed: String = "Unable to write to the selected destination."
         override val downloadErrorTransferFailed: String = "Download interrupted; partial file was cleaned up."
+
+        override val disconnectButton: String = "Disconnect"
+        override val connectedBadge: String = "Connected"
+        override val connectingBadge: String = "Connecting"
+        override val sshPasswordKeychainLabel: String = "SSH Password (stored in Apple Keychain)"
+        override val authPrivateKeyEd25519Chip: String = "Ed25519 Key"
+        override val importSshConfigButton: String = "Import ~/.ssh/config"
+        override val importSshConfigTitle: String = "Import ~/.ssh/config"
+        override val importChooseFileButton: String = "Choose ~/.ssh/config File"
+        override val importPasteHint: String = "Or paste OpenSSH config text below (up to 256 KiB):"
+        override val importParsePreviewButton: String = "Parse & Preview Hosts"
+        override val importParserNotesTitle: String = "Parser Notes"
+        override val importPreviewSelectedLabel: String = "selected"
+        override val importSelectedButton: String = "Import Selected"
+        override val importAllDuplicatesNotice: String = "All selected hosts already exist."
+        override val importConfigTooLargeError: String = "SSH config exceeds the 256 KiB safety limit."
+        override val tofuSectionTitle: String = "Trusted SSH Host Keys (TOFU)"
+        override val tofuResetButton: String = "Reset"
+        override val keyDirectPemHint: String = "Paste an OpenSSH Ed25519 private key or generate a new keypair."
+        override val keyDirectPemLabel: String = "OpenSSH Ed25519 Private Key (Apple Keychain)"
+        override val passwordRequiredError: String = "Password is required for password authentication."
+        override val showPasswordLabel: String = "Show"
+        override val hidePasswordLabel: String = "Hide"
+        override val keyGeneratedKeychainNotice: String = "Generated new Ed25519 keypair (saved to Keychain on Save)."
+        override val publicKeySectionHint: String = "Public Key (add to ~/.ssh/authorized_keys)"
     }
 
     override val deck: DeckUiStrings = object : DeckUiStrings {
