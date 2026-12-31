@@ -96,12 +96,12 @@ class IosPhase4BTheaterAndWhiteboardTest {
         callbacks.onFeedbackKey(FeedbackKey(KeyAction.ClearPreedit, "BAR", FeedbackZone.TOOLBAR))
         assertEquals(null, signals.latestImpulse.value)
 
-        callbacks.onFeedbackKey(FeedbackKey(KeyAction.Letter('a'), "a", FeedbackZone.LETTER))
+        callbacks.onFeedbackKey(FeedbackKey(KeyAction.Text("a"), "a", FeedbackZone.LETTER))
         val first = signals.latestImpulse.value
         assertEquals(TheaterKeyImpulseKind.TAP_STRIKE, first?.kind)
         assertEquals(TheaterDeckSide.LEFT, first?.side)
 
-        callbacks.onFeedbackKey(FeedbackKey(KeyAction.Letter('b'), "b", FeedbackZone.LETTER))
+        callbacks.onFeedbackKey(FeedbackKey(KeyAction.Text("b"), "b", FeedbackZone.LETTER))
         val second = signals.latestImpulse.value
         assertEquals(TheaterKeyImpulseKind.TAP_STRIKE, second?.kind)
         assertEquals(TheaterDeckSide.RIGHT, second?.side)

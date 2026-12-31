@@ -64,9 +64,8 @@ class SketchShapeAndPhysicsTheaterTest {
 
         val encoded = encodeSketchPhysicsScene(scene)
         assertTrue(
-            encoded.toByteArray(Charsets.UTF_8).size <= MAX_PHYSICS_SCENE_JSON_BYTES,
-
-            "Expected encoded JSON < 8192 bytes, got ${encoded.toByteArray(Charsets.UTF_8).size}"
+            encoded.encodeToByteArray().size <= MAX_PHYSICS_SCENE_JSON_BYTES,
+            "Expected encoded JSON < 8192 bytes, got ${encoded.encodeToByteArray().size}"
         )
 
         val decoded = decodeSketchPhysicsScene(encoded)

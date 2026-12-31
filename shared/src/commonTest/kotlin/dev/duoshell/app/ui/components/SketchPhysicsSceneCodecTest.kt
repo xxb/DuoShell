@@ -225,7 +225,7 @@ class SketchPhysicsSceneCodecTest {
         assertTrue(scene.segments.size <= MAX_PHYSICS_SCENE_SEGMENTS)
 
         val encoded = encodeSketchPhysicsScene(scene)
-        assertTrue(encoded.toByteArray(Charsets.UTF_8).size <= MAX_PHYSICS_SCENE_JSON_BYTES)
+        assertTrue(encoded.encodeToByteArray().size <= MAX_PHYSICS_SCENE_JSON_BYTES)
         val decoded = decodeSketchPhysicsScene(encoded)
         assertNotNull(decoded)
         assertEquals(scene.orbs.size, decoded!!.orbs.size)
