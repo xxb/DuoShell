@@ -7,11 +7,89 @@ import NIOPosix
 import NIOSSH
 import DuoShellShared
 
+/// Transport protection wrapper delegating all encryption, decryption, and integrity checks
+/// to `swift-nio-ssh`'s native `aes256-gcm@openssh.com` implementation while advertising an
+/// additional MAC name so KEX succeeds against hardened OpenSSH 10+ servers that omit the
+/// unused legacy `hmac-sha2-256` placeholder.
+internal class DelegatingOpenSshAesGcmProtection: NIOSSHTransportProtection {
+    private static let targetCipherName = "aes256-gcm@openssh.com"
+
+    private static var underlyingType: NIOSSHTransportProtection.Type {
+        guard let matched = Constants.bundledTransportProtectionSchemes.first(where: { $0.cipherName == targetCipherName }) else {
+            preconditionFailure("swift-nio-ssh is missing bundled \(targetCipherName) transport protection.")
+        }
+        return matched
+    }
+
+    static var cipherName: String { targetCipherName }
+    class var macName: String? { nil }
+    static var cipherBlockSize: Int { underlyingType.cipherBlockSize }
+    static var keySizes: ExpectedKeySizes { underlyingType.keySizes }
+
+    private let underlying: NIOSSHTransportProtection
+
+    var macBytes: Int { underlying.macBytes }
+    var lengthEncrypted: Bool { underlying.lengthEncrypted }
+
+    required init(initialKeys: NIOSSHSessionKeys) throws {
+        self.underlying = try Self.underlyingType.init(initialKeys: initialKeys)
+    }
+
+    func updateKeys(_ newKeys: NIOSSHSessionKeys) throws {
+        try underlying.updateKeys(newKeys)
+    }
+
+    func decryptFirstBlock(_ source: inout ByteBuffer) throws {
+        try underlying.decryptFirstBlock(&source)
+    }
+
+    func decryptAndVerifyRemainingPacket(_ source: inout ByteBuffer, sequenceNumber: UInt32) throws -> ByteBuffer {
+        try underlying.decryptAndVerifyRemainingPacket(&source, sequenceNumber: sequenceNumber)
+    }
+
+    func encryptPacket(_ destination: inout ByteBuffer, sequenceNumber: UInt32) throws {
+        try underlying.encryptPacket(&destination, sequenceNumber: sequenceNumber)
+    }
+}
+
+internal final class Aes256GcmHmacSha256EtmProtection: DelegatingOpenSshAesGcmProtection {
+    override class var macName: String? { "hmac-sha2-256-etm@openssh.com" }
+}
+
+internal final class Aes256GcmHmacSha512EtmProtection: DelegatingOpenSshAesGcmProtection {
+    override class var macName: String? { "hmac-sha2-512-etm@openssh.com" }
+}
+
+internal final class Aes256GcmHmacSha256Protection: DelegatingOpenSshAesGcmProtection {
+    override class var macName: String? { "hmac-sha2-256" }
+}
+
+internal final class Aes256GcmHmacSha512Protection: DelegatingOpenSshAesGcmProtection {
+    override class var macName: String? { "hmac-sha2-512" }
+}
+
+internal final class Aes256GcmUmac128EtmProtection: DelegatingOpenSshAesGcmProtection {
+    override class var macName: String? { "umac-128-etm@openssh.com" }
+}
+
 /// Native SwiftNIO SSH implementation of Kotlin's `IosSshTransportFactory`.
 /// Owns a dedicated background `MultiThreadedEventLoopGroup`, validates server host keys through
 /// `TofuHostKeyStore`, supports password and CryptoKit Ed25519 key authentication, and opens an
 /// interactive `xterm-256color` PTY shell channel with live `WindowChangeRequest` resizes.
 final class SwiftNioSshTransportFactory: IosSshTransportFactory {
+    // Keep bundled native `macName == nil` implementations first so swift-nio-ssh selects
+    // them by cipher name after MAC negotiation. The alias classes below declare
+    // `aes256-gcm@openssh.com` to advertise ETM/SHA-2 MAC tokens in KEXINIT;
+    // `aes128-gcm@openssh.com` remains handled via the bundled `macName == nil` entry above.
+    internal static let preferredTransportProtectionSchemes: [NIOSSHTransportProtection.Type] =
+        Constants.bundledTransportProtectionSchemes.map { $0 as NIOSSHTransportProtection.Type } + [
+            Aes256GcmHmacSha256EtmProtection.self,
+            Aes256GcmHmacSha512EtmProtection.self,
+            Aes256GcmHmacSha256Protection.self,
+            Aes256GcmHmacSha512Protection.self,
+            Aes256GcmUmac128EtmProtection.self
+        ]
+
     private let eventLoopGroup: MultiThreadedEventLoopGroup
     private let tofuStore: TofuHostKeyStore
 
@@ -47,21 +125,55 @@ final class SwiftNioSshTransportFactory: IosSshTransportFactory {
     }
 }
 
-private enum SwiftNioSshAuthError: Error, LocalizedError {
+internal enum SwiftNioSshAuthError: Error, LocalizedError {
     case missingSecret(String)
     case authenticationRejected
+    case unsupportedAuthMethod(requested: String, available: NIOSSHAvailableUserAuthenticationMethods)
 
     var errorDescription: String? {
         switch self {
         case .missingSecret(let detail):
             return detail
         case .authenticationRejected:
-            return "SSH authentication rejected by remote host."
+            return "SSH authentication rejected by remote host (check username, password, or authorized_keys)."
+        case .unsupportedAuthMethod(let requested, let available):
+            let methods = describeAvailableAuthMethods(available)
+            return "Remote host does not accept \(requested) authentication (supported: \(methods))."
         }
     }
 }
 
-private final class SingleAttemptUserAuthDelegate: NIOSSHClientUserAuthenticationDelegate {
+private func describeAvailableAuthMethods(_ methods: NIOSSHAvailableUserAuthenticationMethods) -> String {
+    var names: [String] = []
+    if methods.contains(.publicKey) { names.append("publickey") }
+    if methods.contains(.password) { names.append("password") }
+    if methods.contains(.hostBased) { names.append("hostbased") }
+    return names.isEmpty ? "none" : names.joined(separator: ", ")
+}
+
+internal func describeSshError(_ error: Error) -> String {
+    if let localized = error as? LocalizedError,
+       let description = localized.errorDescription,
+       !description.isEmpty {
+        return description
+    }
+    if let sshError = error as? NIOSSHError {
+        switch sshError.type {
+        case .keyExchangeNegotiationFailure:
+            return "SSH key exchange failed: no common cipher, MAC, or host key algorithm with remote host."
+        case .tcpShutdown:
+            return "Remote host closed the SSH connection before completing authentication."
+        default:
+            return "SSH error: \(sshError.type.description)"
+        }
+    }
+    if let ioError = error as? IOError {
+        return ioError.description
+    }
+    return String(describing: error)
+}
+
+internal final class SingleAttemptUserAuthDelegate: NIOSSHClientUserAuthenticationDelegate {
     private let username: String
     private let offer: NIOSSHUserAuthenticationOffer.Offer?
     private let prepError: Error?
@@ -104,27 +216,38 @@ private final class SingleAttemptUserAuthDelegate: NIOSSHClientUserAuthenticatio
             nextChallengePromise.fail(prepError)
             return
         }
-        guard !attempted, let offer else {
-            nextChallengePromise.succeed(nil)
+        guard let offer else {
+            nextChallengePromise.fail(SwiftNioSshAuthError.authenticationRejected)
             return
         }
-        attempted = true
 
-        switch offer {
-        case .password:
-            guard availableMethods.contains(.password) else {
-                nextChallengePromise.succeed(nil)
-                return
-            }
-        case .privateKey:
-            guard availableMethods.contains(.publicKey) else {
-                nextChallengePromise.succeed(nil)
-                return
-            }
-        default:
-            break
+        if attempted {
+            nextChallengePromise.fail(SwiftNioSshAuthError.authenticationRejected)
+            return
         }
 
+        let requiredMethod: NIOSSHAvailableUserAuthenticationMethods
+        let requestedName: String
+        switch offer {
+        case .password:
+            requiredMethod = .password
+            requestedName = "password"
+        case .privateKey:
+            requiredMethod = .publicKey
+            requestedName = "publickey"
+        default:
+            requiredMethod = []
+            requestedName = "unknown"
+        }
+
+        if !requiredMethod.isEmpty && !availableMethods.contains(requiredMethod) {
+            nextChallengePromise.fail(
+                SwiftNioSshAuthError.unsupportedAuthMethod(requested: requestedName, available: availableMethods)
+            )
+            return
+        }
+
+        attempted = true
         nextChallengePromise.succeed(
             NIOSSHUserAuthenticationOffer(username: username, serviceName: "", offer: offer)
         )
@@ -373,7 +496,8 @@ private final class SwiftNioSshConnectionHandle: IosSshConnectionHandle {
                         role: .client(
                             SSHClientConfiguration(
                                 userAuthDelegate: userAuth,
-                                serverAuthDelegate: serverAuth
+                                serverAuthDelegate: serverAuth,
+                                transportProtectionSchemes: SwiftNioSshTransportFactory.preferredTransportProtectionSchemes
                             )
                         ),
                         allocator: channel.allocator,
@@ -383,7 +507,7 @@ private final class SwiftNioSshConnectionHandle: IosSshConnectionHandle {
                     try sync.addHandler(sshHandler)
                     try sync.addHandler(
                         ParentErrorHandler { [weak self] error in
-                            self?.reportTerminalState(.error, message: error.localizedDescription)
+                            self?.reportTerminalState(.error, message: describeSshError(error))
                         }
                     )
                 }
@@ -393,7 +517,7 @@ private final class SwiftNioSshConnectionHandle: IosSshConnectionHandle {
             guard let self else { return }
             switch result {
             case .failure(let error):
-                self.reportTerminalState(.error, message: error.localizedDescription)
+                self.reportTerminalState(.error, message: describeSshError(error))
             case .success(let channel):
                 let alreadyClosed: Bool = self.withLock {
                     if self.disconnected {
@@ -465,7 +589,7 @@ private final class SwiftNioSshConnectionHandle: IosSshConnectionHandle {
             guard let self else { return }
             switch result {
             case .failure(let error):
-                self.reportTerminalState(.error, message: error.localizedDescription)
+                self.reportTerminalState(.error, message: describeSshError(error))
                 parent.close(promise: nil)
             case .success(let sshHandler):
                 let promise = parent.eventLoop.makePromise(of: Channel.self)
@@ -492,7 +616,7 @@ private final class SwiftNioSshConnectionHandle: IosSshConnectionHandle {
                             },
                             onClosed: { [weak self] error in
                                 if let error {
-                                    self?.reportTerminalState(.error, message: error.localizedDescription)
+                                    self?.reportTerminalState(.error, message: describeSshError(error))
                                 } else {
                                     self?.reportTerminalState(.disconnected, message: "Session ended")
                                 }
@@ -503,7 +627,7 @@ private final class SwiftNioSshConnectionHandle: IosSshConnectionHandle {
                     }
                 }
                 promise.futureResult.whenFailure { [weak self] error in
-                    self?.reportTerminalState(.error, message: error.localizedDescription)
+                    self?.reportTerminalState(.error, message: describeSshError(error))
                     parent.close(promise: nil)
                 }
             }

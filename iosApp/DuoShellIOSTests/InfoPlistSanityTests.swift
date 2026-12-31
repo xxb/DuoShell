@@ -13,4 +13,13 @@ final class InfoPlistSanityTests: XCTestCase {
             "Info.plist must declare CADisableMinimumFrameDurationOnPhone = true to pass Compose Multiplatform PlistSanityCheck on iOS hardware."
         )
     }
+
+    func testInfoPlistDeclaresLocalNetworkUsageDescription() {
+        let value = Bundle.main.object(forInfoDictionaryKey: "NSLocalNetworkUsageDescription") as? String
+        XCTAssertNotNil(value)
+        XCTAssertFalse(
+            value?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true,
+            "Info.plist must declare a non-empty NSLocalNetworkUsageDescription for local-network SSH connections."
+        )
+    }
 }
