@@ -52,16 +52,19 @@ import dev.duoshell.app.settings.KeyboardMode
 import dev.duoshell.app.settings.resolveActiveInputScenario
 import dev.duoshell.app.settings.resolveEffectiveKeyboardMode
 import dev.duoshell.app.ui.DeckViewportMetrics
-import dev.duoshell.app.ui.OledScreensaverState
 import dev.duoshell.app.ui.OledTerminalOutputSource
+import dev.duoshell.app.ui.components.HerdrBoardState
+import dev.duoshell.app.ui.components.HostTelemetryState
 import dev.duoshell.app.ui.components.IntegratedKeyboardMountContext
 import dev.duoshell.app.ui.components.ModifierIndicatorState
 import dev.duoshell.app.ui.components.TheaterSessionSource
 import dev.duoshell.app.ui.components.TheaterSignalBus
 import dev.duoshell.app.ui.components.WhiteboardInputOwner
 import dev.duoshell.app.ui.components.WhiteboardSurfaceBindings
+import dev.duoshell.app.ui.components.applyActiveTerminalFontSizeUpdate
 import dev.duoshell.app.ui.components.rememberAuroraMotionState
 import dev.duoshell.app.ui.components.rememberSharedTerminalPointerController
+import dev.duoshell.app.ui.components.resolveEffectiveTerminalFontSize
 import dev.duoshell.app.ui.dock.SessionDockState
 import dev.duoshell.app.ui.dock.SharedDockToolCallbacks
 import dev.duoshell.app.ui.dock.SharedDockToolState
@@ -84,7 +87,6 @@ import dev.duoshell.terminal.LocalTerminalPalette
 import dev.duoshell.terminal.TerminalPaletteRegistry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.drop
 import platform.UIKit.UIPasteboard
 import platform.UIKit.UIViewController
 
@@ -224,6 +226,8 @@ private fun IosRootDeckContent(
     val visibilityHost = remember { IosDeckVisibilityHost() }
     val quickShelfHistory = remember { IosQuickShelfHistoryState() }
     val theaterSignals = remember { TheaterSignalBus() }
+    val telemetryState = remember { HostTelemetryState() }
+    val herdrBoardState = remember { HerdrBoardState() }
     val isAppForeground by services.modalController.isAppForeground.collectAsState()
     val showHostManager by services.modalController.showHostManager.collectAsState()
     val showSettings by services.modalController.showSettings.collectAsState()
@@ -235,12 +239,14 @@ private fun IosRootDeckContent(
     val currentSettings = rememberUpdatedState(settings)
     var auroraStrikeSeq by remember { mutableIntStateOf(0) }
     var quickMenuOpen by remember { mutableStateOf(false) }
+    var expandedHerdrBoardOpen by remember { mutableStateOf(false) }
     var copiedBadgeSeq by remember { mutableLongStateOf(0L) }
     var einkRefreshSeq by remember { mutableLongStateOf(0L) }
     var bannerDismissedKey by remember { mutableStateOf<String?>(null) }
     var expandedWhiteboardOpenFlag by remember { mutableStateOf(false) }
 
-    val anyModalOpen = quickMenuOpen || showHostManager || showSettings || expandedWhiteboardOpenFlag
+    val anyModalOpen = quickMenuOpen || showHostManager || showSettings ||
+        expandedWhiteboardOpenFlag || expandedHerdrBoardOpen
     val screensaver = rememberSharedOledScreensaverState(
         settings = settings,
         modalOrVoiceActive = anyModalOpen,
@@ -262,42 +268,31 @@ private fun IosRootDeckContent(
             copiedBadgeSeq += 1L
         }
     }
-    val inputRuntime =
-        remember(
-            services.sessionController,
-            services.settingsRepo,
-            services.feedbackBridge,
-            onMarkInteraction,
-            theaterSignals
-        ) {
-            IosDeckInputRuntime(
-                sessionController = services.sessionController,
-                settingsRepo = services.settingsRepo,
-                feedbackBridge = services.feedbackBridge,
-                config = IosDeckInputRuntimeConfig(
-                    onMarkInteraction = onMarkInteraction,
-                    onRecordKeyImpulse = theaterSignals::recordKeySpec
-                )
-            )
-        }
-    DisposableEffect(inputRuntime) {
-        inputRuntime.start()
-        onDispose { inputRuntime.dispose() }
-    }
+    val inputRuntime = rememberIosDeckInputRuntime(services, onMarkInteraction, theaterSignals)
     val bayCallbacks = rememberIosBayRuntimeCallbacks(inputRuntime, onMarkInteraction, theaterSignals)
-    val layoutActions = remember(services.settingsRepo, inputRuntime, visibilityHost, theaterSignals) {
-        createIosDeckLayoutActions(services.settingsRepo, inputRuntime, visibilityHost, theaterSignals)
+    val layoutActions = remember(
+        services.settingsRepo,
+        inputRuntime,
+        visibilityHost,
+        theaterSignals,
+        services.sessionController,
+        herdrBoardState
+    ) {
+        createIosDeckLayoutActions(
+            settingsRepo = services.settingsRepo,
+            inputRuntime = inputRuntime,
+            visibilityHost = visibilityHost,
+            theaterSignals = theaterSignals,
+            herdrTargetContextProvider = {
+                services.sessionController.activeHerdrTerminal.value to
+                    herdrBoardState.snapshotFor(services.sessionController.activeTabId.value)
+            }
+        )
     }
     val anchors = rememberDeckOverlayAnchorState(activeTabId, settings.handMode, onMarkInteraction)
     LaunchedEffect(hwKeyboardAutoHide) { visibilityHost.applyHardwareKeyboardAutoHide(hwKeyboardAutoHide) }
     val imeBindings = rememberIosDuoImeEmbedBindings(
-        settings,
-        einkKaleidoAccent,
-        uiLocale,
-        services,
-        theaterSignals,
-        onKeyStrike,
-        onMarkInteraction,
+        settings, einkKaleidoAccent, uiLocale, services, theaterSignals, onKeyStrike, onMarkInteraction,
         onToggleHaptic = { setIosHapticEnabled(services.settingsRepo, !currentSettings.value.hapticEnabled) },
         onToggleSound = { setIosSoundEnabled(services.settingsRepo, !currentSettings.value.soundEnabled) },
         onDismiss = { visibilityHost.hideDeck(hwKeyboardAutoHide) }
@@ -313,6 +308,7 @@ private fun IosRootDeckContent(
         services.modalController,
         quickMenuOpen,
         whiteboardHost.expandedModalOpen,
+        expandedHerdrBoardOpen,
         screensaver,
         theaterSignals
     )
@@ -321,8 +317,14 @@ private fun IosRootDeckContent(
         IosRootViewportState(
             settings, hwKeyboardAutoHide, isAppForeground, services, inputRuntime, layoutActions,
             visibilityHost, imeBindings, imeBindings.extensionRouter, anchors, auroraMotion, screensaver,
-            terminalPointer, quickShelfHistory, bayCallbacks, theaterSignals, whiteboardHost, onKeyStrike,
-            onMarkInteraction,
+            terminalPointer, quickShelfHistory, bayCallbacks, theaterSignals, whiteboardHost,
+            telemetryState, herdrBoardState, expandedHerdrBoardOpen,
+            onExpandHerdrBoard = {
+                onMarkInteraction()
+                expandedHerdrBoardOpen = true
+            },
+            onCloseExpandedHerdrBoard = { expandedHerdrBoardOpen = false },
+            onKeyStrike, onMarkInteraction,
             onOpenQuickMenu = {
                 onMarkInteraction()
                 quickMenuOpen = true
@@ -339,17 +341,38 @@ private fun IosRootDeckContent(
 }
 
 @Composable
+private fun rememberIosDeckInputRuntime(
+    services: IosRootServices,
+    onMarkInteraction: () -> Unit,
+    theaterSignals: TheaterSignalBus
+): IosDeckInputRuntime {
+    val inputRuntime = remember(
+        services.sessionController,
+        services.settingsRepo,
+        services.feedbackBridge,
+        onMarkInteraction,
+        theaterSignals
+    ) {
+        IosDeckInputRuntime(
+            sessionController = services.sessionController,
+            settingsRepo = services.settingsRepo,
+            feedbackBridge = services.feedbackBridge,
+            config = IosDeckInputRuntimeConfig(
+                onMarkInteraction = onMarkInteraction,
+                onRecordKeyImpulse = theaterSignals::recordKeySpec
+            )
+        )
+    }
+    DisposableEffect(inputRuntime) {
+        inputRuntime.start()
+        onDispose { inputRuntime.dispose() }
+    }
+    return inputRuntime
+}
+
+@Composable
 private fun IosRootDeckViewport(state: IosRootViewportState) {
     val settings = state.settings
-    val services = state.services
-    val layoutConfig = rememberIosDeckLayoutConfig()
-    val imeSnapshot by state.inputRuntime.imeSnapshot.collectAsState()
-    val modifiers by state.inputRuntime.modifierState.collectAsState()
-    val englishBubbleState by state.inputRuntime.englishBubbleState.collectAsState()
-    val duoUiState by state.imeBindings.duoImeState.controller.uiState.collectAsState()
-    val tabs by services.sessionController.tabs.collectAsState()
-    val activeEmulator by services.sessionController.activeEmulator.collectAsState()
-    val activeTabId = tabs.firstOrNull { it.isActive }?.id
     val isOverlayActive = state.visibilityHost.isSingleScreenOverlayActive()
     val rootModifier = Modifier
         .fillMaxSize()
@@ -369,93 +392,116 @@ private fun IosRootDeckViewport(state: IosRootViewportState) {
                 singleDockDp,
                 twoRowDockDp
             )
-            val activeScenario = resolveActiveInputScenario(false, metrics.isPortraitLayout, settings.handMode)
-            LaunchedEffect(activeScenario) { state.inputRuntime.updateActiveInputScenario(activeScenario) }
-            val effectiveKeyboardMode = resolveEffectiveKeyboardMode(
-                normalizeIosKeyboardMode(settings.keyboardMode),
-                isDualScreen = false,
-                isPortraitLayout = metrics.isPortraitLayout,
-                isSingleScreenOverlay = isOverlayActive,
-                handMode = settings.handMode
-            )
-            val inputOwner = resolveIosWhiteboardInputOwner(
-                IntegratedKeyboardMountContext(
-                    isIntegratedDuoIme = effectiveKeyboardMode == KeyboardMode.INTEGRATED_DUOIME,
-                    deckVisible = state.visibilityHost.isDeckVisible(),
-                    dualScreenActive = false,
-                    isSingleScreenOverlay = isOverlayActive,
-                    isPortraitLayout = metrics.isPortraitLayout,
-                    dualScreenBoardActive = false,
-                    portraitBoardActive = state.visibilityHost.state.portraitBoardActive
-                ),
-                duoUiState,
-                state.whiteboardHost.expandedModalOpen
-            )
-            LaunchedEffect(inputOwner, state.whiteboardHost.boardState) {
-                state.whiteboardHost.boardState.cancelActiveGesture()
-            }
-            val effectiveHostChrome = rememberIosEffectiveHostChrome(
-                baseChrome = state.imeBindings.hostChrome,
-                whiteboardHost = state.whiteboardHost,
-                inputOwner = inputOwner,
-                inWhiteboardMode = duoUiState.derived.sketchMode == SketchMode.WHITEBOARD,
-                onMarkInteraction = state.onMarkInteraction
-            )
-            val effectiveImeBindings = remember(state.imeBindings, effectiveHostChrome) {
-                state.imeBindings.copy(hostChrome = effectiveHostChrome)
-            }
-            val whiteboardBindings = remember(state.whiteboardHost, state.whiteboardHost.hostStatus) {
-                state.whiteboardHost.toSurfaceBindings()
-            }
-            val theaterSession = remember(activeTabId, activeEmulator) {
-                activeTabId?.let { TheaterSessionSource(sessionId = it, emulator = activeEmulator) }
-            }
-            val inlinePreEdit = if (effectiveKeyboardMode == KeyboardMode.CLASSIC) {
-                resolveInlinePreEdit(settings.candidateCursorFollow, imeSnapshot)
-            } else {
-                null
-            }
-            val sessionDockState = rememberIosSessionDockState(
-                tabs,
-                activeTabId,
-                settings.hapticEnabled,
-                services.sessionController
-            )
-            val ctx = rememberIosPaneContext(
-                state,
-                metrics,
-                layoutConfig,
-                imeSnapshot,
-                modifiers,
-                effectiveKeyboardMode,
-                effectiveImeBindings,
-                whiteboardBindings,
-                inputOwner,
-                theaterSession,
-                sessionDockState
-            )
-            val viewportBindings = rememberIosViewportBindings(
-                services,
-                settings.terminalFontSizeSp,
-                settings.agentProcessFontScale,
-                state.pointerController,
-                state.copiedBadgeSeq,
-                state.einkRefreshSeq,
-                state.bannerDismissedKey,
-                state.hwKeyboardAutoHide,
-                inlinePreEdit,
-                state.visibilityHost,
-                state.onSelectionCopied,
-                state.onCopyTerminalText,
-                state.onMarkInteraction,
-                state.onTriggerEinkRefresh,
-                state.onDismissBanner,
-                { it?.let(state.anchors::updateTerminalCursorAnchor) },
-                state.anchors::updateTerminalPaneBounds
-            )
-            IosRootDeckOverlayLayer(state, ctx, viewportBindings, englishBubbleState, activeScenario)
+            IosRootDeckViewportBody(state, metrics, isOverlayActive)
         }
     }
+}
+
+@Composable
+private fun IosRootDeckViewportBody(
+    state: IosRootViewportState,
+    metrics: DeckViewportMetrics,
+    isOverlayActive: Boolean
+) {
+    val settings = state.settings
+    val services = state.services
+    val layoutConfig = rememberIosDeckLayoutConfig()
+    val imeSnapshot by state.inputRuntime.imeSnapshot.collectAsState()
+    val modifiers by state.inputRuntime.modifierState.collectAsState()
+    val englishBubbleState by state.inputRuntime.englishBubbleState.collectAsState()
+    val duoUiState by state.imeBindings.duoImeState.controller.uiState.collectAsState()
+    val tabs by services.sessionController.tabs.collectAsState()
+    val activeEmulator by services.sessionController.activeEmulator.collectAsState()
+    val activeOobSession by services.sessionController.activeOutOfBandSession.collectAsState()
+    val activeHerdrTerminal by services.sessionController.activeHerdrTerminal.collectAsState()
+    val activeTabId = tabs.firstOrNull { it.isActive }?.id
+
+    IosLiveBayPollingEffects(
+        state = state,
+        activeOobSession = activeOobSession,
+        activeSessionIds = tabs.mapTo(mutableSetOf()) { it.id },
+        isPortraitLayout = metrics.isPortraitLayout
+    )
+    val activeScenario = resolveActiveInputScenario(false, metrics.isPortraitLayout, settings.handMode)
+    LaunchedEffect(activeScenario) { state.inputRuntime.updateActiveInputScenario(activeScenario) }
+    val effectiveKeyboardMode = resolveEffectiveKeyboardMode(
+        normalizeIosKeyboardMode(settings.keyboardMode),
+        isDualScreen = false,
+        isPortraitLayout = metrics.isPortraitLayout,
+        isSingleScreenOverlay = isOverlayActive,
+        handMode = settings.handMode
+    )
+    val inputOwner = resolveIosWhiteboardInputOwner(
+        IntegratedKeyboardMountContext(
+            isIntegratedDuoIme = effectiveKeyboardMode == KeyboardMode.INTEGRATED_DUOIME,
+            deckVisible = state.visibilityHost.isDeckVisible(),
+            dualScreenActive = false,
+            isSingleScreenOverlay = isOverlayActive,
+            isPortraitLayout = metrics.isPortraitLayout,
+            dualScreenBoardActive = false,
+            portraitBoardActive = state.visibilityHost.state.portraitBoardActive
+        ),
+        duoUiState,
+        state.whiteboardHost.expandedModalOpen
+    )
+    LaunchedEffect(inputOwner, state.whiteboardHost.boardState) {
+        state.whiteboardHost.boardState.cancelActiveGesture()
+    }
+    val effectiveHostChrome = rememberIosEffectiveHostChrome(
+        baseChrome = state.imeBindings.hostChrome,
+        whiteboardHost = state.whiteboardHost,
+        inputOwner = inputOwner,
+        inWhiteboardMode = duoUiState.derived.sketchMode == SketchMode.WHITEBOARD,
+        onMarkInteraction = state.onMarkInteraction
+    )
+    val effectiveImeBindings = remember(state.imeBindings, effectiveHostChrome) {
+        state.imeBindings.copy(hostChrome = effectiveHostChrome)
+    }
+    val whiteboardBindings = remember(state.whiteboardHost, state.whiteboardHost.hostStatus) {
+        state.whiteboardHost.toSurfaceBindings()
+    }
+    val theaterSession = remember(activeTabId, activeEmulator) {
+        activeTabId?.let { TheaterSessionSource(sessionId = it, emulator = activeEmulator) }
+    }
+    val liveBay = remember(state.telemetryState, state.herdrBoardState, activeOobSession, state.onExpandHerdrBoard) {
+        IosLiveBayBindings(state.telemetryState, state.herdrBoardState, activeOobSession, state.onExpandHerdrBoard)
+    }
+    val inlinePreEdit = if (effectiveKeyboardMode == KeyboardMode.CLASSIC) {
+        resolveInlinePreEdit(settings.candidateCursorFollow, imeSnapshot)
+    } else {
+        null
+    }
+    val sessionDockState = rememberIosSessionDockState(
+        tabs,
+        activeTabId,
+        settings.hapticEnabled,
+        services.sessionController
+    )
+    val ctx = rememberIosPaneContext(
+        state, metrics, layoutConfig, imeSnapshot, modifiers, effectiveKeyboardMode, effectiveImeBindings,
+        whiteboardBindings, inputOwner, theaterSession, liveBay, sessionDockState
+    )
+    val effectiveFontSize = resolveEffectiveTerminalFontSize(
+        settings,
+        activeHerdrTerminal,
+        state.herdrBoardState.snapshotFor(activeTabId)
+    ).fontSizeSp
+    val viewportBindings = rememberIosViewportBindings(
+        services, effectiveFontSize, settings.agentProcessFontScale, state.pointerController,
+        state.copiedBadgeSeq, state.einkRefreshSeq, state.bannerDismissedKey, state.hwKeyboardAutoHide,
+        inlinePreEdit, state.visibilityHost, state.onSelectionCopied, state.onCopyTerminalText,
+        state.onMarkInteraction, state.onTriggerEinkRefresh, state.onDismissBanner,
+        { it?.let(state.anchors::updateTerminalCursorAnchor) },
+        state.anchors::updateTerminalPaneBounds,
+        onSelectFontSize = { nextSp ->
+            val focused = services.sessionController.activeHerdrTerminal.value
+            val boardSnap = state.herdrBoardState.snapshotFor(services.sessionController.activeTabId.value)
+            services.settingsRepo.update { current ->
+                applyActiveTerminalFontSizeUpdate(current, nextSp, focused, boardSnap).first
+            }
+        }
+    )
+    IosRootDeckOverlayLayer(state, ctx, viewportBindings, englishBubbleState, activeScenario)
 }
 
 @Suppress("LongParameterList")
@@ -471,6 +517,7 @@ private fun rememberIosPaneContext(
     whiteboardBindings: WhiteboardSurfaceBindings,
     whiteboardInputOwner: WhiteboardInputOwner,
     theaterSession: TheaterSessionSource?,
+    liveBay: IosLiveBayBindings,
     sessionDockState: SessionDockState
 ): IosDeckSharedPaneContext {
     val settings = state.settings
@@ -541,7 +588,7 @@ private fun rememberIosPaneContext(
         inputRuntime.feedbackPort, state.extensionRouter, state.onKeyStrike, onOpenSettings,
         state.quickShelfHistory, state.bayCallbacks, state.onMarkInteraction, portraitBoardActive,
         deckAlphaProvider, auroraSuppressed, whiteboardBindings, whiteboardInputOwner,
-        theaterSession, state.screensaver.protectionStage, state.isAppForeground
+        theaterSession, state.screensaver.protectionStage, state.isAppForeground, liveBay
     ) {
         IosDeckSharedPaneContext(
             settings, metrics, layoutConfig, imeSnapshot, modifiers, state.auroraMotion,
@@ -550,36 +597,8 @@ private fun rememberIosPaneContext(
             inputRuntime.feedbackPort, state.extensionRouter, state.onKeyStrike, onOpenSettings,
             state.quickShelfHistory, state.bayCallbacks, state.onMarkInteraction, portraitBoardActive,
             deckAlphaProvider, auroraSuppressed, whiteboardBindings, whiteboardInputOwner,
-            theaterSession, state.screensaver.protectionStage, state.isAppForeground
+            theaterSession, state.screensaver.protectionStage, state.isAppForeground, liveBay
         )
-    }
-}
-
-@Composable
-private fun BindIosModalScreensaverSync(
-    modalController: IosModalHostController,
-    quickMenuOpen: Boolean,
-    expandedWhiteboardOpen: Boolean,
-    screensaver: OledScreensaverState,
-    theaterSignals: TheaterSignalBus
-) {
-    LaunchedEffect(quickMenuOpen, modalController) {
-        modalController.updateQuickMenuOpen(quickMenuOpen)
-    }
-    LaunchedEffect(expandedWhiteboardOpen, modalController) {
-        modalController.expandedWhiteboardOpen = expandedWhiteboardOpen
-    }
-    LaunchedEffect(screensaver.isScreensaverActive, modalController) {
-        modalController.updateScreensaverActive(screensaver.isScreensaverActive)
-    }
-    LaunchedEffect(modalController, screensaver, theaterSignals) {
-        modalController.hardwareInteractionSeq.drop(1).collect {
-            val wasScreensaver = screensaver.isScreensaverActive
-            screensaver.dismissScreensaver()
-            if (!wasScreensaver) {
-                theaterSignals.recordAlternatingStrike()
-            }
-        }
     }
 }
 

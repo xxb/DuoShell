@@ -165,6 +165,37 @@ fun setIosTerminalFontSizeSp(repo: AppSettingsRepository, fontSizeSp: Float) {
     repo.update { it.copy(terminalFontSizeSp = clamped) }
 }
 
+/**
+ * Steps the active terminal font size (respecting Herdr board font-lock when Compose root has
+ * registered [IosModalHostController.activeFontStepHandler], falling back to global font size).
+ */
+fun adjustIosTerminalFontSize(
+    repo: AppSettingsRepository,
+    deltaSp: Float,
+    modalController: IosModalHostController? = null
+) {
+    val handler = modalController?.activeFontStepHandler
+    if (handler != null) {
+        handler(deltaSp)
+    } else {
+        setIosTerminalFontSizeSp(repo, repo.settings.value.terminalFontSizeSp + deltaSp)
+    }
+}
+
+/**
+ * Resets the active terminal font size to default (respecting Herdr board font-lock when Compose
+ * root has registered [IosModalHostController.activeFontSetHandler], falling back to global size).
+ */
+fun resetIosTerminalFontSize(repo: AppSettingsRepository, modalController: IosModalHostController? = null) {
+    val defaultSp = AppSettings().terminalFontSizeSp
+    val handler = modalController?.activeFontSetHandler
+    if (handler != null) {
+        handler(defaultSp)
+    } else {
+        setIosTerminalFontSizeSp(repo, defaultSp)
+    }
+}
+
 /** Updates `hapticEnabled` in [repo] across all open iOS windows. */
 fun setIosHapticEnabled(repo: AppSettingsRepository, enabled: Boolean) {
     repo.update { it.copy(hapticEnabled = enabled) }

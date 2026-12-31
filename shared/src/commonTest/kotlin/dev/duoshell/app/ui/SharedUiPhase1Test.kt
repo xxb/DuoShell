@@ -245,15 +245,6 @@ class SharedUiPhase1Test {
         assertTrue(iosCaps.supportsOledScreensaver)
         assertFalse(iosCaps.supportsGamepadStickRadar)
         assertTrue(iosCaps.supportsHardwareKeyboardAutoHide)
-        assertEquals(
-            setOf(
-                dev.duoshell.app.settings.DeckBayModule.NONE,
-                dev.duoshell.app.settings.DeckBayModule.WHITEBOARD,
-                dev.duoshell.app.settings.DeckBayModule.TRACKPAD,
-                dev.duoshell.app.settings.DeckBayModule.QUICK_SHELF,
-                dev.duoshell.app.settings.DeckBayModule.THEATER
-            ),
-            iosCaps.supportedBayModules
-        )
+        assertEquals(dev.duoshell.app.settings.DeckBayModule.entries.toSet(), iosCaps.supportedBayModules)
     }
 }

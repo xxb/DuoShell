@@ -30,8 +30,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal const val DEFAULT_OUT_OF_BAND_OUTPUT_BYTES = 32 * 1024
-internal const val MAX_OUT_OF_BAND_OUTPUT_BYTES = 1024 * 1024
 private const val MIN_OUT_OF_BAND_OUTPUT_BYTES = 1024
 private const val OUT_OF_BAND_READ_CHUNK_BYTES = 8 * 1024
 private const val OUT_OF_BAND_STDIN_CHUNK_BYTES = 8 * 1024

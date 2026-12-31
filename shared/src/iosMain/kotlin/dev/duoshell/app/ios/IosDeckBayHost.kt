@@ -18,6 +18,8 @@ import dev.duoshell.app.ui.components.QuickShelfCallbacks
 import dev.duoshell.app.ui.components.QuickShelfEntry
 import dev.duoshell.app.ui.components.QuickShelfEntryKind
 import dev.duoshell.app.ui.components.QuickShelfLogic
+import dev.duoshell.app.ui.components.SharedDeckBayLiveBoardBindings
+import dev.duoshell.app.ui.components.SharedDeckBayTelemetryBindings
 import dev.duoshell.app.ui.components.SharedDeckBayTheaterBindings
 import dev.duoshell.app.ui.components.SharedDeckModuleBay
 import dev.duoshell.app.ui.components.SharedDeckModuleBayBindings
@@ -128,6 +130,23 @@ internal fun IosDeckModuleBay(
         quickShelfEntries,
         defaultFallbackModule
     ) {
+        val telemetryBindings = ctx.liveBay.telemetryState?.let { state ->
+            SharedDeckBayTelemetryBindings(
+                telemetryState = state,
+                activeSession = ctx.liveBay.activeOobSession,
+                onRefresh = state::requestImmediateRefresh,
+                supportsLocalTelemetry = false
+            )
+        }
+        val liveBoardBindings = ctx.liveBay.herdrBoardState?.let { state ->
+            SharedDeckBayLiveBoardBindings(
+                boardState = state,
+                activeSession = ctx.liveBay.activeOobSession,
+                onSelectTarget = ctx.layoutActions.onSelectHerdrBoardTarget,
+                onRefresh = state::requestImmediateRefresh,
+                onExpandModal = ctx.liveBay.onExpandHerdrBoard
+            )
+        }
         SharedDeckModuleBayBindings(
             onMarkInteraction = ctx.onMarkInteraction,
             hapticEnabled = settings.hapticEnabled,
@@ -145,6 +164,8 @@ internal fun IosDeckModuleBay(
                 onSelectMatchup = ctx.layoutActions.onSelectTheaterMatchup,
                 isLifecycleStarted = ctx.isAppForeground
             ),
+            telemetry = telemetryBindings,
+            liveBoard = liveBoardBindings,
             defaultFallbackModule = defaultFallbackModule
         )
     }

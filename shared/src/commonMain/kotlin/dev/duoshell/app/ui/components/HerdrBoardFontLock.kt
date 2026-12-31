@@ -2,6 +2,8 @@
  * MIT License
  * Copyright (c) 2026 DuoShell Contributors
  */
+@file:Suppress("MatchingDeclarationName")
+
 package dev.duoshell.app.ui.components
 
 import dev.duoshell.app.settings.AppSettings
@@ -10,7 +12,7 @@ import dev.duoshell.app.settings.MIN_TERMINAL_FONT_SIZE_SP
 import dev.duoshell.app.settings.sanitizeHerdrBoardLockedFontSizeSp
 import dev.duoshell.app.ssh.HerdrBoardSnapshot
 
-internal data class ResolvedTerminalFontSize(
+data class ResolvedTerminalFontSize(
     val fontSizeSp: Float,
     val isBoardLocked: Boolean
 )
@@ -22,17 +24,15 @@ private fun matchesSnapshotEntry(
 ): Boolean {
     if (boardSnapshot == null) return false
     val resolvedAddr = boardSnapshot.targetAddress.trim()
-    if (resolvedAddr.isNotEmpty() && cleanFocused == resolvedAddr) {
-        return true
-    }
     val lookupKey = resolvedAddr.ifEmpty { effectiveTarget }
     val entry = boardSnapshot.terminals.firstOrNull {
         it.address == lookupKey || (it.name.isNotBlank() && it.name == lookupKey)
-    } ?: return false
-    return cleanFocused == entry.address || (entry.name.isNotBlank() && cleanFocused == entry.name)
+    }
+    return (resolvedAddr.isNotEmpty() && cleanFocused == resolvedAddr) ||
+        (entry != null && (cleanFocused == entry.address || (entry.name.isNotBlank() && cleanFocused == entry.name)))
 }
 
-internal fun isFocusedHerdrTerminalBoardTarget(
+fun isFocusedHerdrTerminalBoardTarget(
     focusedHerdrTerminal: String?,
     configuredTarget: String,
     boardSnapshot: HerdrBoardSnapshot?
@@ -40,23 +40,23 @@ internal fun isFocusedHerdrTerminalBoardTarget(
     val cleanFocused = focusedHerdrTerminal?.trim().orEmpty()
     val cleanConfigured = configuredTarget.trim()
     if (cleanFocused.isEmpty() || cleanConfigured.isEmpty()) return false
-    if (cleanFocused == cleanConfigured) return true
-    return matchesSnapshotEntry(cleanFocused, cleanConfigured, boardSnapshot)
+    return cleanFocused == cleanConfigured || matchesSnapshotEntry(cleanFocused, cleanConfigured, boardSnapshot)
 }
 
-internal fun resolveEffectiveTerminalFontSize(
+fun resolveEffectiveTerminalFontSize(
     settings: AppSettings,
     focusedHerdrTerminal: String?,
     boardSnapshot: HerdrBoardSnapshot?
 ): ResolvedTerminalFontSize {
     val lockedSp = sanitizeHerdrBoardLockedFontSizeSp(settings.herdrBoardLockedFontSizeSp)
-    if (lockedSp > 0f &&
+    return if (lockedSp > 0f &&
         isFocusedHerdrTerminalBoardTarget(focusedHerdrTerminal, settings.herdrBoardTarget, boardSnapshot)
     ) {
-        return ResolvedTerminalFontSize(fontSizeSp = lockedSp, isBoardLocked = true)
+        ResolvedTerminalFontSize(fontSizeSp = lockedSp, isBoardLocked = true)
+    } else {
+        val globalSp = settings.terminalFontSizeSp.coerceIn(MIN_TERMINAL_FONT_SIZE_SP, MAX_TERMINAL_FONT_SIZE_SP)
+        ResolvedTerminalFontSize(fontSizeSp = globalSp, isBoardLocked = false)
     }
-    val globalSp = settings.terminalFontSizeSp.coerceIn(MIN_TERMINAL_FONT_SIZE_SP, MAX_TERMINAL_FONT_SIZE_SP)
-    return ResolvedTerminalFontSize(fontSizeSp = globalSp, isBoardLocked = false)
 }
 
 private fun matchesSelectedBoardTarget(
@@ -66,14 +66,14 @@ private fun matchesSelectedBoardTarget(
 ): Boolean {
     val cleanFocused = focusedHerdrTerminal?.trim().orEmpty()
     if (cleanFocused.isEmpty() || cleanTarget.isEmpty()) return false
-    if (cleanFocused == cleanTarget) return true
     val entry = boardSnapshot?.terminals?.firstOrNull {
         it.address == cleanTarget || (it.name.isNotBlank() && it.name == cleanTarget)
-    } ?: return false
-    return cleanFocused == entry.address || (entry.name.isNotBlank() && cleanFocused == entry.name)
+    }
+    return cleanFocused == cleanTarget ||
+        (entry != null && (cleanFocused == entry.address || (entry.name.isNotBlank() && cleanFocused == entry.name)))
 }
 
-internal fun applySelectHerdrBoardTargetSettings(
+fun applySelectHerdrBoardTargetSettings(
     current: AppSettings,
     targetAddress: String,
     targetHint: String,
@@ -82,31 +82,32 @@ internal fun applySelectHerdrBoardTargetSettings(
 ): AppSettings {
     val cleanTarget = targetAddress.trim()
     val cleanHint = targetHint.trim()
-    if (cleanTarget.isEmpty()) {
-        return current.copy(
+    val existingLocked = sanitizeHerdrBoardLockedFontSizeSp(current.herdrBoardLockedFontSizeSp)
+    return when {
+        cleanTarget.isEmpty() -> current.copy(
             herdrBoardTarget = "",
             herdrBoardHint = "",
             herdrBoardLockedFontSizeSp = 0f
         )
+        cleanTarget == current.herdrBoardTarget.trim() && existingLocked > 0f ->
+            current.copy(herdrBoardTarget = cleanTarget, herdrBoardHint = cleanHint)
+        else -> {
+            val focusedMatchesNew = matchesSelectedBoardTarget(focusedHerdrTerminal, cleanTarget, currentBoardSnapshot)
+            val lockedSp = if (focusedMatchesNew) {
+                resolveEffectiveTerminalFontSize(current, focusedHerdrTerminal, currentBoardSnapshot).fontSizeSp
+            } else {
+                current.terminalFontSizeSp.coerceIn(MIN_TERMINAL_FONT_SIZE_SP, MAX_TERMINAL_FONT_SIZE_SP)
+            }
+            current.copy(
+                herdrBoardTarget = cleanTarget,
+                herdrBoardHint = cleanHint,
+                herdrBoardLockedFontSizeSp = sanitizeHerdrBoardLockedFontSizeSp(lockedSp)
+            )
+        }
     }
-    val existingLocked = sanitizeHerdrBoardLockedFontSizeSp(current.herdrBoardLockedFontSizeSp)
-    if (cleanTarget == current.herdrBoardTarget.trim() && existingLocked > 0f) {
-        return current.copy(herdrBoardTarget = cleanTarget, herdrBoardHint = cleanHint)
-    }
-    val focusedMatchesNew = matchesSelectedBoardTarget(focusedHerdrTerminal, cleanTarget, currentBoardSnapshot)
-    val lockedSp = if (focusedMatchesNew) {
-        resolveEffectiveTerminalFontSize(current, focusedHerdrTerminal, currentBoardSnapshot).fontSizeSp
-    } else {
-        current.terminalFontSizeSp.coerceIn(MIN_TERMINAL_FONT_SIZE_SP, MAX_TERMINAL_FONT_SIZE_SP)
-    }
-    return current.copy(
-        herdrBoardTarget = cleanTarget,
-        herdrBoardHint = cleanHint,
-        herdrBoardLockedFontSizeSp = sanitizeHerdrBoardLockedFontSizeSp(lockedSp)
-    )
 }
 
-internal fun applyActiveTerminalFontSizeUpdate(
+fun applyActiveTerminalFontSizeUpdate(
     current: AppSettings,
     nextSp: Float,
     focusedHerdrTerminal: String?,
@@ -126,7 +127,7 @@ internal fun applyActiveTerminalFontSizeUpdate(
     }
 }
 
-internal fun stepActiveTerminalFontSize(
+fun stepActiveTerminalFontSize(
     current: AppSettings,
     deltaSp: Float,
     focusedHerdrTerminal: String?,

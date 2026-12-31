@@ -133,6 +133,34 @@ enum class IosSshConnectionState {
 }
 
 /**
+ * Cancellable handle controlling a single out-of-band SSH exec or observe PTY subchannel.
+ */
+interface IosOutOfBandStreamHandle {
+    fun cancel()
+}
+
+/**
+ * Swift-friendly bounded exec result avoiding boxed `KotlinBoolean` lambda arguments.
+ */
+data class IosOutOfBandExecResult(
+    val output: String? = null,
+    val errorMessage: String? = null,
+    val timedOut: Boolean = false
+)
+
+/**
+ * Swift-friendly close payload for streaming PTY subchannels avoiding boxed `KotlinInt` args.
+ */
+data class IosOutOfBandStreamClose(
+    val exitCode: Int = -1,
+    val errorMessage: String? = null
+)
+
+private object NoOpIosOutOfBandStreamHandle : IosOutOfBandStreamHandle {
+    override fun cancel() = Unit
+}
+
+/**
  * Active SSH stream handle implemented by the native Swift transport layer (SwiftNIO SSH).
  */
 interface IosSshConnectionHandle {
@@ -141,6 +169,29 @@ interface IosSshConnectionHandle {
     fun resizePty(cols: Int, rows: Int)
 
     fun disconnect()
+
+    fun execOutOfBand(
+        command: String,
+        timeoutMs: Long,
+        maxOutputBytes: Int,
+        onComplete: (IosOutOfBandExecResult) -> Unit
+    ): IosOutOfBandStreamHandle {
+        onComplete(IosOutOfBandExecResult(errorMessage = "Out-of-band SSH exec unavailable"))
+        return NoOpIosOutOfBandStreamHandle
+    }
+
+    @Suppress("LongParameterList")
+    fun streamOutOfBandPty(
+        command: String,
+        cols: Int,
+        rows: Int,
+        connectTimeoutMs: Int,
+        onChunk: (ByteArray) -> Unit,
+        onClosed: (IosOutOfBandStreamClose) -> Unit
+    ): IosOutOfBandStreamHandle {
+        onClosed(IosOutOfBandStreamClose(exitCode = -1, errorMessage = "Out-of-band PTY streaming unavailable"))
+        return NoOpIosOutOfBandStreamHandle
+    }
 }
 
 /**

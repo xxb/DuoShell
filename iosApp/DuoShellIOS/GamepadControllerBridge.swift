@@ -43,17 +43,20 @@ final class IosSessionGamepadSink: GamepadActionSink {
     private let settingsRepo: AppSettingsRepository
     private let onQuickMenu: () -> Void
     private let onHardwareInteraction: () -> Bool
+    private let onAdjustFontSize: ((Float) -> Void)?
 
     init(
         sessionController: IosDuoShellSessionController,
         settingsRepo: AppSettingsRepository,
         onQuickMenu: @escaping () -> Void,
-        onHardwareInteraction: @escaping () -> Bool = { false }
+        onHardwareInteraction: @escaping () -> Bool = { false },
+        onAdjustFontSize: ((Float) -> Void)? = nil
     ) {
         self.sessionController = sessionController
         self.settingsRepo = settingsRepo
         self.onQuickMenu = onQuickMenu
         self.onHardwareInteraction = onHardwareInteraction
+        self.onAdjustFontSize = onAdjustFontSize
     }
 
     var isApplicationCursorKeys: Bool {
@@ -86,8 +89,12 @@ final class IosSessionGamepadSink: GamepadActionSink {
     }
 
     func adjustFontSize(deltaSp: Float) {
-        let current = IosSettingsBridgeKt.currentAppSettings(repo: settingsRepo).terminalFontSizeSp
-        IosSettingsBridgeKt.setIosTerminalFontSizeSp(repo: settingsRepo, fontSizeSp: current + deltaSp)
+        if let onAdjustFontSize {
+            onAdjustFontSize(deltaSp)
+        } else {
+            let current = IosSettingsBridgeKt.currentAppSettings(repo: settingsRepo).terminalFontSizeSp
+            IosSettingsBridgeKt.setIosTerminalFontSizeSp(repo: settingsRepo, fontSizeSp: current + deltaSp)
+        }
     }
 
     func onToggleQuickMenu() {

@@ -23,6 +23,7 @@ import dev.duoshell.app.ui.adjustSplitLeftDeckWidth
 import dev.duoshell.app.ui.adjustSplitRightDeckWidth
 import dev.duoshell.app.ui.applyOneHandedSideRailSplitterDrag
 import dev.duoshell.app.ui.components.TheaterSignalBus
+import dev.duoshell.app.ui.components.applySelectHerdrBoardTargetSettings
 import dev.duoshell.app.ui.components.resolveSettingsRotationSelection
 import dev.duoshell.app.ui.selectLeftSplitBayModuleSettings
 import dev.duoshell.app.ui.selectPortraitBayModuleSettings
@@ -51,14 +52,17 @@ internal data class IosDeckLayoutActions(
     val onTogglePortraitBayExpanded: () -> Unit,
     val onSetPortraitBayExpanded: (Boolean) -> Unit,
     val onSelectTheaterMatchup: (TheaterMatchup) -> Unit = {},
-    val onSelectTheaterRotationMode: (TheaterRotationMode, TheaterMatchup?) -> Unit = { _, _ -> }
+    val onSelectTheaterRotationMode: (TheaterRotationMode, TheaterMatchup?) -> Unit = { _, _ -> },
+    val onSelectHerdrBoardTarget: (String, String) -> Unit = { _, _ -> }
 )
 
+@Suppress("LongParameterList")
 internal fun createIosDeckLayoutActions(
     settingsRepo: AppSettingsRepository,
     inputRuntime: IosDeckInputRuntime,
     visibilityHost: IosDeckVisibilityHost = IosDeckVisibilityHost(),
-    theaterSignals: TheaterSignalBus? = null
+    theaterSignals: TheaterSignalBus? = null,
+    herdrTargetContextProvider: () -> Pair<String?, dev.duoshell.app.ssh.HerdrBoardSnapshot?> = { null to null }
 ): IosDeckLayoutActions = IosDeckLayoutActions(
     onDragLeftSplitWidth = { dx, w -> settingsRepo.update { adjustSplitLeftDeckWidth(it, dx, w) } },
     onDragRightSplitWidth = { dx, w -> settingsRepo.update { adjustSplitRightDeckWidth(it, -dx, w) } },
@@ -118,6 +122,18 @@ internal fun createIosDeckLayoutActions(
                 current = current,
                 targetMode = mode,
                 liveDisplayedMatchup = liveDisplayed ?: theaterSignals?.displayedMatchup?.value
+            )
+        }
+    },
+    onSelectHerdrBoardTarget = { target, hint ->
+        val (focusedHerdr, boardSnapshot) = herdrTargetContextProvider()
+        settingsRepo.update { current ->
+            applySelectHerdrBoardTargetSettings(
+                current = current,
+                targetAddress = target,
+                targetHint = hint,
+                focusedHerdrTerminal = focusedHerdr,
+                currentBoardSnapshot = boardSnapshot
             )
         }
     }

@@ -34,8 +34,6 @@ import dev.duoshell.app.feedback.KeyFeedbackController
 import dev.duoshell.app.feedback.rememberKeyFeedbackController
 import dev.duoshell.app.ime.duo.DuoShellDuoImeHost
 import dev.duoshell.app.settings.AppSettings
-import dev.duoshell.app.settings.DeckBayModule
-import dev.duoshell.app.settings.DeckHandMode
 import dev.duoshell.app.settings.DeckVisualTheme
 import dev.duoshell.app.ssh.HostProfile
 import dev.duoshell.app.ssh.ShellSession
@@ -880,54 +878,6 @@ private fun rememberDuoShellBayStates(
     )
     return remember(telemetry, herdrBoard) {
         DuoShellBayStates(telemetry = telemetry, herdrBoard = herdrBoard)
-    }
-}
-
-internal fun isTelemetrySlotVisible(
-    settings: AppSettings,
-    isPortraitLayout: Boolean = false,
-    dualScreenActive: Boolean = false,
-    deckVisible: Boolean = true,
-    boardActive: Boolean = false
-): Boolean {
-    if (!deckVisible) return false
-    if (dualScreenActive) {
-        return boardActive && settings.dualScreenBayModule == DeckBayModule.TELEMETRY
-    }
-    if (isPortraitLayout) {
-        return boardActive && settings.portraitBayModule == DeckBayModule.TELEMETRY
-    }
-    return when (settings.handMode) {
-        DeckHandMode.SPLIT ->
-            settings.effectiveLeftSplitBayModule() == DeckBayModule.TELEMETRY ||
-                settings.primaryBayModule == DeckBayModule.TELEMETRY
-        DeckHandMode.LEFT_ONE_HANDED,
-        DeckHandMode.RIGHT_ONE_HANDED ->
-            settings.primaryBayModule == DeckBayModule.TELEMETRY
-    }
-}
-
-internal fun isLiveBoardSlotVisible(
-    settings: AppSettings,
-    isPortraitLayout: Boolean = false,
-    dualScreenActive: Boolean = false,
-    deckVisible: Boolean = true,
-    boardActive: Boolean = false
-): Boolean {
-    if (!deckVisible) return false
-    if (dualScreenActive) {
-        return boardActive && settings.dualScreenBayModule == DeckBayModule.LIVE_BOARD
-    }
-    if (isPortraitLayout) {
-        return boardActive && settings.portraitBayModule == DeckBayModule.LIVE_BOARD
-    }
-    return when (settings.handMode) {
-        DeckHandMode.SPLIT ->
-            settings.effectiveLeftSplitBayModule() == DeckBayModule.LIVE_BOARD ||
-                settings.primaryBayModule == DeckBayModule.LIVE_BOARD
-        DeckHandMode.LEFT_ONE_HANDED,
-        DeckHandMode.RIGHT_ONE_HANDED ->
-            settings.primaryBayModule == DeckBayModule.LIVE_BOARD
     }
 }
 

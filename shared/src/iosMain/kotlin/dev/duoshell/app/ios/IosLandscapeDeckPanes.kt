@@ -29,6 +29,7 @@ import dev.duoshell.app.settings.DeckHandMode
 import dev.duoshell.app.settings.DeckInputScenario
 import dev.duoshell.app.settings.IdleProtectionStage
 import dev.duoshell.app.settings.KeyboardMode
+import dev.duoshell.app.ssh.OutOfBandExecSession
 import dev.duoshell.app.ui.DeckCandidateActions
 import dev.duoshell.app.ui.DeckKeyGridBindings
 import dev.duoshell.app.ui.DeckViewportMetrics
@@ -44,6 +45,8 @@ import dev.duoshell.app.ui.SharedSplitColumnConfig
 import dev.duoshell.app.ui.SharedSplitDeckColumn
 import dev.duoshell.app.ui.SharedUpperAuxState
 import dev.duoshell.app.ui.components.AuroraMotionState
+import dev.duoshell.app.ui.components.HerdrBoardState
+import dev.duoshell.app.ui.components.HostTelemetryState
 import dev.duoshell.app.ui.components.LocalSideRailMotionSuppressed
 import dev.duoshell.app.ui.components.LocalTheaterSignalBus
 import dev.duoshell.app.ui.components.ModifierIndicatorState
@@ -61,6 +64,14 @@ import dev.duoshell.app.ui.dock.SharedRightDeckBottomDock
 import dev.duoshell.app.ui.resolveSplitAuxRows
 import dev.duoshell.app.ui.resolveSplitKeypadRows
 import dev.duoshell.app.ui.theme.isEink
+
+@Stable
+internal data class IosLiveBayBindings(
+    val telemetryState: HostTelemetryState? = null,
+    val herdrBoardState: HerdrBoardState? = null,
+    val activeOobSession: OutOfBandExecSession? = null,
+    val onExpandHerdrBoard: () -> Unit = {}
+)
 
 @Stable
 internal data class IosDeckSharedPaneContext(
@@ -92,7 +103,8 @@ internal data class IosDeckSharedPaneContext(
     val whiteboardInputOwner: WhiteboardInputOwner = WhiteboardInputOwner.BAY_STRIP,
     val activeTheaterSession: TheaterSessionSource? = null,
     val protectionStage: IdleProtectionStage = IdleProtectionStage.ACTIVE,
-    val isAppForeground: Boolean = true
+    val isAppForeground: Boolean = true,
+    val liveBay: IosLiveBayBindings = IosLiveBayBindings()
 )
 
 internal fun Modifier.iosDeckDim(ctx: IosDeckSharedPaneContext): Modifier =
