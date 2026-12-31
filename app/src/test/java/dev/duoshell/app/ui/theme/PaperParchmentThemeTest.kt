@@ -42,8 +42,8 @@ class PaperParchmentThemeTest {
     private fun loadDefaultDeck(): DeckLayoutConfig {
         val projectRoot = sequenceOf(File("."), File(".."))
             .map { it.canonicalFile }
-            .first { File(it, "app/src/main/assets/layouts/default_deck.json").exists() }
-        val raw = File(projectRoot, "app/src/main/assets/layouts/default_deck.json").readText(Charsets.UTF_8)
+            .first { File(it, "shared/src/commonMain/assets/layouts/default_deck.json").exists() }
+        val raw = File(projectRoot, "shared/src/commonMain/assets/layouts/default_deck.json").readText(Charsets.UTF_8)
         return json.decodeFromString(raw)
     }
 

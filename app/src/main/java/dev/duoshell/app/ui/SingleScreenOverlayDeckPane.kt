@@ -44,9 +44,13 @@ import dev.duoshell.app.ui.components.BoundT9SymbolPanel
 import dev.duoshell.app.ui.components.DeckKeypadImeOverlay
 import dev.duoshell.app.ui.components.DeckKeypadImeOverlayConfig
 import dev.duoshell.app.ui.components.DockedCandidateStripSlot
+import dev.duoshell.app.ui.components.DualScreenOverlayControlPill
 import dev.duoshell.app.ui.components.deckAuroraBackdrop
 import dev.duoshell.app.ui.components.resolveSpacebarRowHeightWeights
 import dev.duoshell.app.ui.components.resolveT9HiddenLeftColumnRowCount
+import dev.duoshell.app.ui.dock.DeckBottomDockSeparator
+import dev.duoshell.app.ui.dock.QuickToolButtonSpec
+import dev.duoshell.app.ui.dock.rememberEffectiveDualScreenDockHeightsDp
 import dev.duoshell.app.ui.i18n.LocalAppStrings
 import dev.duoshell.app.ui.theme.LocalCyberMonoTypeface
 import dev.duoshell.app.ui.theme.LocalDeckVisualTheme

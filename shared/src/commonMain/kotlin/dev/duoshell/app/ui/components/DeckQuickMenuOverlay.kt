@@ -4,7 +4,6 @@
  */
 package dev.duoshell.app.ui.components
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +34,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.duoshell.app.platform.DuoShellPlatformCapabilities
+import dev.duoshell.app.platform.LocalPlatformCapabilities
 import dev.duoshell.app.settings.AppSettings
 import dev.duoshell.app.settings.DeckInputScenario
 import dev.duoshell.app.settings.DeckLayoutStyle
@@ -42,6 +43,7 @@ import dev.duoshell.app.settings.DeckVisualTheme
 import dev.duoshell.app.settings.DockToolAction
 import dev.duoshell.app.settings.KeyboardMode
 import dev.duoshell.app.settings.supportsT9
+import dev.duoshell.app.ui.PlatformBackHandler
 import dev.duoshell.app.ui.i18n.AppStrings
 import dev.duoshell.app.ui.i18n.LocalAppStrings
 import dev.duoshell.app.ui.theme.CyberColors
@@ -53,7 +55,7 @@ import dev.duoshell.app.ui.theme.NeonGlassColors
 import dev.duoshell.app.ui.theme.themeSurfaceTokens
 
 @Immutable
-internal data class QuickMenuDualScreenState(
+data class QuickMenuDualScreenState(
     val available: Boolean = false,
     val active: Boolean = false,
     val activeTerminalEink: Boolean = false,
@@ -63,7 +65,7 @@ internal data class QuickMenuDualScreenState(
 )
 
 @Immutable
-internal data class DeckQuickMenuCallbacks(
+data class DeckQuickMenuCallbacks(
     val onSelectLayoutStyle: (DeckLayoutStyle) -> Unit,
     val onToggleAuxCollapsed: () -> Unit,
     val onTogglePinTool: (DockToolAction) -> Unit,
@@ -82,7 +84,7 @@ internal data class DeckQuickMenuCallbacks(
     val onDismiss: () -> Unit
 )
 
-internal data class QuickMenuToolEntry(
+data class QuickMenuToolEntry(
     val action: DockToolAction,
     val icon: String,
     val title: String,
@@ -92,14 +94,16 @@ internal data class QuickMenuToolEntry(
     val onTrigger: () -> Unit
 )
 
+@Suppress("LongParameterList")
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun DeckQuickMenuOverlay(
+fun DeckQuickMenuOverlay(
     settings: AppSettings,
     sshSyncAvailable: Boolean,
     callbacks: DeckQuickMenuCallbacks,
     modifier: Modifier = Modifier,
-    dualScreen: QuickMenuDualScreenState = QuickMenuDualScreenState()
+    dualScreen: QuickMenuDualScreenState = QuickMenuDualScreenState(),
+    capabilities: DuoShellPlatformCapabilities = LocalPlatformCapabilities.current
 ) {
     val strings = LocalAppStrings.current
     val visualTheme = LocalDeckVisualTheme.current
@@ -110,7 +114,7 @@ internal fun DeckQuickMenuOverlay(
     val backdropSource = remember { MutableInteractionSource() }
     val cardSource = remember { MutableInteractionSource() }
 
-    BackHandler(onBack = callbacks.onDismiss)
+    PlatformBackHandler(onBack = callbacks.onDismiss)
 
     Box(
         modifier = modifier
@@ -160,6 +164,7 @@ internal fun DeckQuickMenuOverlay(
                 strings = strings,
                 tokens = tokens,
                 dualScreen = dualScreen,
+                capabilities = capabilities,
                 callbacks = callbacks
             )
 
@@ -167,6 +172,7 @@ internal fun DeckQuickMenuOverlay(
                 settings = settings,
                 strings = strings,
                 tokens = tokens,
+                capabilities = capabilities,
                 onSelectMode = { mode ->
                     callbacks.onSelectKeyboardMode(mode)
                     callbacks.onDismiss()
@@ -176,7 +182,10 @@ internal fun DeckQuickMenuOverlay(
             QuickMenuToolsSection(
                 settings = settings,
                 sshSyncAvailable = sshSyncAvailable,
-                showHandMode = !dualScreen.active && dualScreen.activeScenario != DeckInputScenario.PORTRAIT,
+                showHandMode = !dualScreen.active &&
+                    dualScreen.activeScenario != DeckInputScenario.PORTRAIT &&
+                    capabilities.supportsHandModeToggle,
+                capabilities = capabilities,
                 tokens = tokens,
                 callbacks = callbacks
             )
@@ -223,8 +232,17 @@ private fun QuickMenuKeyboardModeSection(
     settings: AppSettings,
     strings: AppStrings,
     tokens: DeckSurfaceTokens,
+    capabilities: DuoShellPlatformCapabilities,
     onSelectMode: (KeyboardMode) -> Unit
 ) {
+    val supportedModes = KeyboardMode.entries.filter { mode ->
+        when (mode) {
+            KeyboardMode.INTEGRATED_DUOIME -> true
+            KeyboardMode.CLASSIC -> capabilities.supportsClassicKeyboardMode
+            KeyboardMode.SYSTEM_IME -> capabilities.supportsSystemImeBar
+        }
+    }
+    if (supportedModes.size <= 1) return
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(
             text = strings.systemIme.keyboardModeQuickSwitchPrefix,
@@ -237,7 +255,7 @@ private fun QuickMenuKeyboardModeSection(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            KeyboardMode.entries.forEach { mode ->
+            supportedModes.forEach { mode ->
                 QuickMenuPill(
                     label = strings.keyboardModeLabel(mode),
                     selected = settings.keyboardMode == mode,
@@ -249,6 +267,7 @@ private fun QuickMenuKeyboardModeSection(
     }
 }
 
+@Suppress("LongParameterList")
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun QuickMenuLayoutStyleSection(
@@ -256,6 +275,7 @@ private fun QuickMenuLayoutStyleSection(
     strings: AppStrings,
     tokens: DeckSurfaceTokens,
     dualScreen: QuickMenuDualScreenState,
+    capabilities: DuoShellPlatformCapabilities,
     callbacks: DeckQuickMenuCallbacks
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -270,29 +290,31 @@ private fun QuickMenuLayoutStyleSection(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            DeckLayoutStyle.entries.forEach { style ->
-                val selected = settings.deckLayoutStyle == style
-                QuickMenuPill(
-                    label = strings.deckLayoutStyleLabel(style),
-                    selected = selected,
-                    tokens = tokens,
-                    onClick = { callbacks.onSelectLayoutStyle(style) }
-                )
-            }
-            if (settings.isStreamlinedLayout) {
-                val auxStateLabel = if (settings.streamlinedAuxCollapsed) {
-                    "${strings.deck.dockQuickMenuAuxToggle} · ${strings.common.off}"
-                } else {
-                    "${strings.deck.dockQuickMenuAuxToggle} · ${strings.common.on}"
+            if (capabilities.supportsClassicKeyboardMode) {
+                DeckLayoutStyle.entries.forEach { style ->
+                    val selected = settings.deckLayoutStyle == style
+                    QuickMenuPill(
+                        label = strings.deckLayoutStyleLabel(style),
+                        selected = selected,
+                        tokens = tokens,
+                        onClick = { callbacks.onSelectLayoutStyle(style) }
+                    )
                 }
-                QuickMenuPill(
-                    label = auxStateLabel,
-                    selected = !settings.streamlinedAuxCollapsed,
-                    tokens = tokens,
-                    onClick = callbacks.onToggleAuxCollapsed
-                )
+                if (settings.isStreamlinedLayout) {
+                    val auxStateLabel = if (settings.streamlinedAuxCollapsed) {
+                        "${strings.deck.dockQuickMenuAuxToggle} · ${strings.common.off}"
+                    } else {
+                        "${strings.deck.dockQuickMenuAuxToggle} · ${strings.common.on}"
+                    }
+                    QuickMenuPill(
+                        label = auxStateLabel,
+                        selected = !settings.streamlinedAuxCollapsed,
+                        tokens = tokens,
+                        onClick = callbacks.onToggleAuxCollapsed
+                    )
+                }
             }
-            if (dualScreen.available) {
+            if (dualScreen.available && capabilities.supportsSecondaryDisplay) {
                 val dualScreenLabel = if (dualScreen.active) {
                     "${strings.deck.dockQuickMenuDualScreenToggle} · ${strings.common.on}"
                 } else {
@@ -348,13 +370,15 @@ private fun QuickMenuLayoutStyleSection(
                     }
                 )
             }
-            QuickMenuScenarioPill(
-                settings = settings,
-                activeScenario = dualScreen.activeScenario,
-                strings = strings,
-                tokens = tokens,
-                onToggleScenarioT9 = callbacks.onToggleScenarioT9
-            )
+            if (capabilities.supportsClassicKeyboardMode) {
+                QuickMenuScenarioPill(
+                    settings = settings,
+                    activeScenario = dualScreen.activeScenario,
+                    strings = strings,
+                    tokens = tokens,
+                    onToggleScenarioT9 = callbacks.onToggleScenarioT9
+                )
+            }
         }
     }
 }
@@ -386,22 +410,25 @@ private fun QuickMenuScenarioPill(
     )
 }
 
+@Suppress("LongParameterList")
 @Composable
 private fun QuickMenuToolsSection(
     settings: AppSettings,
     sshSyncAvailable: Boolean,
     showHandMode: Boolean,
+    capabilities: DuoShellPlatformCapabilities,
     tokens: DeckSurfaceTokens,
     callbacks: DeckQuickMenuCallbacks
 ) {
     val strings = LocalAppStrings.current
-    val entries = remember(settings, sshSyncAvailable, showHandMode, strings, callbacks) {
+    val entries = remember(settings, sshSyncAvailable, showHandMode, capabilities, strings, callbacks) {
         buildQuickMenuToolEntries(
             settings = settings,
             sshSyncAvailable = sshSyncAvailable,
             strings = strings,
             callbacks = callbacks,
-            showHandMode = showHandMode
+            showHandMode = showHandMode,
+            capabilities = capabilities
         )
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -415,7 +442,7 @@ private fun QuickMenuToolsSection(
             val isPinned = entry.action in settings.pinnedDockTools
             QuickMenuToolRow(
                 entry = entry,
-                showPin = settings.isStreamlinedLayout,
+                showPin = settings.isStreamlinedLayout && capabilities.supportsClassicKeyboardMode,
                 isPinned = isPinned,
                 tokens = tokens,
                 onTogglePin = { callbacks.onTogglePinTool(entry.action) }
@@ -424,12 +451,14 @@ private fun QuickMenuToolsSection(
     }
 }
 
-internal fun buildQuickMenuToolEntries(
+@Suppress("LongParameterList")
+fun buildQuickMenuToolEntries(
     settings: AppSettings,
     sshSyncAvailable: Boolean,
     strings: AppStrings,
     callbacks: DeckQuickMenuCallbacks,
-    showHandMode: Boolean = true
+    showHandMode: Boolean = true,
+    capabilities: DuoShellPlatformCapabilities = DuoShellPlatformCapabilities.AndroidDefault
 ): List<QuickMenuToolEntry> {
     val lockLabel = if (settings.layoutUnlocked) {
         strings.deck.dockQuickMenuUnlockLayoutActive
@@ -442,21 +471,23 @@ internal fun buildQuickMenuToolEntries(
         "${strings.dockToolActionLabel(DockToolAction.SSH_SYNC)} (${strings.deck.dockQuickMenuSshUnavailable})"
     }
     return buildList {
-        add(
-            QuickMenuToolEntry(
-                action = DockToolAction.LAYOUT_LOCK,
-                icon = if (settings.layoutUnlocked) "🔓" else "🔒",
-                title = lockLabel,
-                enabled = true,
-                activeHighlight = settings.layoutUnlocked,
-                testTag = "quick_menu_layout_lock",
-                onTrigger = {
-                    callbacks.onToggleLayoutLock()
-                    callbacks.onDismiss()
-                }
+        if (capabilities.supportsLayoutUnlock) {
+            add(
+                QuickMenuToolEntry(
+                    action = DockToolAction.LAYOUT_LOCK,
+                    icon = if (settings.layoutUnlocked) "🔓" else "🔒",
+                    title = lockLabel,
+                    enabled = true,
+                    activeHighlight = settings.layoutUnlocked,
+                    testTag = "quick_menu_layout_lock",
+                    onTrigger = {
+                        callbacks.onToggleLayoutLock()
+                        callbacks.onDismiss()
+                    }
+                )
             )
-        )
-        if (showHandMode) {
+        }
+        if (showHandMode && capabilities.supportsHandModeToggle) {
             add(
                 QuickMenuToolEntry(
                     action = DockToolAction.HAND_MODE,
@@ -472,30 +503,34 @@ internal fun buildQuickMenuToolEntries(
                 )
             )
         }
-        add(
-            QuickMenuToolEntry(
-                action = DockToolAction.SCREENSAVER,
-                icon = "🌙",
-                title = strings.dockToolActionLabel(DockToolAction.SCREENSAVER),
-                enabled = true,
-                onTrigger = {
-                    callbacks.onDismiss()
-                    callbacks.onEnterScreensaver()
-                }
+        if (capabilities.supportsOledScreensaver) {
+            add(
+                QuickMenuToolEntry(
+                    action = DockToolAction.SCREENSAVER,
+                    icon = "🌙",
+                    title = strings.dockToolActionLabel(DockToolAction.SCREENSAVER),
+                    enabled = true,
+                    onTrigger = {
+                        callbacks.onDismiss()
+                        callbacks.onEnterScreensaver()
+                    }
+                )
             )
-        )
-        add(
-            QuickMenuToolEntry(
-                action = DockToolAction.SSH_SYNC,
-                icon = "⇅",
-                title = sshLabel,
-                enabled = sshSyncAvailable,
-                onTrigger = {
-                    callbacks.onDismiss()
-                    callbacks.onOpenSshSync()
-                }
+        }
+        if (capabilities.supportsRemoteSshSync) {
+            add(
+                QuickMenuToolEntry(
+                    action = DockToolAction.SSH_SYNC,
+                    icon = "⇅",
+                    title = sshLabel,
+                    enabled = sshSyncAvailable,
+                    onTrigger = {
+                        callbacks.onDismiss()
+                        callbacks.onOpenSshSync()
+                    }
+                )
             )
-        )
+        }
         add(
             QuickMenuToolEntry(
                 action = DockToolAction.SETTINGS,

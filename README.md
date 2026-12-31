@@ -22,7 +22,7 @@
 
 ## Module Structure
 
-- [`:app`](app/) — Android Cyberdeck UI, Multi-Touch Ortholinear Deck, Android Keystore Vault, JSch SSH Session Manager, Foreground Keep-Alive Service, and data-driven layout ([`default_deck.json`](app/src/main/assets/layouts/default_deck.json)).
+- [`:app`](app/) — Android Cyberdeck UI, Multi-Touch Ortholinear Deck, Android Keystore Vault, JSch SSH Session Manager, Foreground Keep-Alive Service, and data-driven layout ([`default_deck.json`](shared/src/commonMain/assets/layouts/default_deck.json)).
 - [`:shared`](shared/) — Kotlin Multiplatform + Compose Multiplatform shared layer (`DuoShellShared.framework` for iOS) unifying layouts, settings, deck models, SSH contracts, and DuoIME embed host.
 - [`:terminal-view`](terminal-view/) — Pure Kotlin Multiplatform + Compose Canvas VT100 / xterm-256 / TrueColor / CJK terminal emulator.
 - [`iosApp/`](iosApp/) — Universal iPad & iPhone SwiftUI host generated from [`iosApp/project.yml`](iosApp/project.yml) via XcodeGen.

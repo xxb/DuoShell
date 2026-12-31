@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import kotlin.concurrent.AtomicInt
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.skia.Canvas as SkiaCanvas
+import org.jetbrains.skia.Data as SkiaData
 import org.jetbrains.skia.Font
 import org.jetbrains.skia.FontEdging
 import org.jetbrains.skia.FontHinting
@@ -77,6 +78,24 @@ private val defaultIosMonospaceTypeface: PlatformTypeface by lazy {
 }
 
 actual fun defaultMonospaceTypeface(): PlatformTypeface = defaultIosMonospaceTypeface
+
+actual fun createPlatformTypefaceFromBytes(bytes: ByteArray, familyKey: String): PlatformTypeface? =
+    bytes.takeIf { it.isNotEmpty() }?.let { rawBytes ->
+        runCatching {
+            val data = SkiaData.makeFromBytes(rawBytes)
+            try {
+                FontMgr.default.makeFromData(data)
+            } finally {
+                data.close()
+            }
+        }.getOrNull()?.let { typeface ->
+            PlatformTypeface(
+                skiaTypeface = typeface,
+                boldSkiaTypeface = typeface,
+                familyKey = familyKey
+            )
+        }
+    }
 
 private class FallbackFontEntry(
     val typeface: SkiaTypeface,

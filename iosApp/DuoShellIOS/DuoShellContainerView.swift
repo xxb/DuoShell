@@ -15,16 +15,19 @@ final class HardwareKeyboardHostingViewController: UIViewController {
     private let onHardwareKeyData: (Data) -> Void
     private var windowActions: DuoShellWindowActions
     private var isKeyboardCaptureEnabled: Bool = true
+    private var backgroundColorArgb: Int64
     private lazy var cachedKeyCommands: [UIKeyCommand] = buildKeyCommands()
 
     init(
         childComposeController: UIViewController,
         windowActions: DuoShellWindowActions,
+        initialBackgroundArgb: Int64,
         isApplicationCursorKeys: @escaping () -> Bool,
         onHardwareKeyData: @escaping (Data) -> Void
     ) {
         self.childComposeController = childComposeController
         self.windowActions = windowActions
+        self.backgroundColorArgb = initialBackgroundArgb
         self.isApplicationCursorKeys = isApplicationCursorKeys
         self.onHardwareKeyData = onHardwareKeyData
         super.init(nibName: nil, bundle: nil)
@@ -46,6 +49,14 @@ final class HardwareKeyboardHostingViewController: UIViewController {
         windowActions = actions
     }
 
+    func updateBackgroundColor(argb: Int64) {
+        guard backgroundColorArgb != argb else { return }
+        backgroundColorArgb = argb
+        if isViewLoaded {
+            view.backgroundColor = Self.uiColor(fromArgb: argb)
+        }
+    }
+
     func setKeyboardCaptureEnabled(_ enabled: Bool) {
         isKeyboardCaptureEnabled = enabled
         if enabled {
@@ -59,7 +70,7 @@ final class HardwareKeyboardHostingViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 0x0B / 255.0, green: 0x0E / 255.0, blue: 0x14 / 255.0, alpha: 1.0)
+        view.backgroundColor = Self.uiColor(fromArgb: backgroundColorArgb)
         addChild(childComposeController)
         childComposeController.view.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(childComposeController.view)
@@ -70,6 +81,14 @@ final class HardwareKeyboardHostingViewController: UIViewController {
             childComposeController.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
         childComposeController.didMove(toParent: self)
+    }
+
+    private static func uiColor(fromArgb argb: Int64) -> UIColor {
+        let a = CGFloat((argb >> 24) & 0xFF) / 255.0
+        let r = CGFloat((argb >> 16) & 0xFF) / 255.0
+        let g = CGFloat((argb >> 8) & 0xFF) / 255.0
+        let b = CGFloat(argb & 0xFF) / 255.0
+        return UIColor(red: r, green: g, blue: b, alpha: a)
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -155,6 +174,7 @@ struct DuoShellContainerView: UIViewControllerRepresentable {
     let credentialStore: IosCredentialStoreBridge
     let feedbackBridge: IosHostFeedbackBridge
     let settingsStore: SettingsKeyValueStore
+    let backgroundColorArgb: Int64
     let isModalPresented: Bool
     let onOpenHostManager: () -> Void
     let onOpenSettings: () -> Void
@@ -174,6 +194,7 @@ struct DuoShellContainerView: UIViewControllerRepresentable {
         let host = HardwareKeyboardHostingViewController(
             childComposeController: composeController,
             windowActions: windowActions,
+            initialBackgroundArgb: backgroundColorArgb,
             isApplicationCursorKeys: { sessionController.emulator.applicationCursorKeys },
             onHardwareKeyData: { data in
                 IosSshBridgesKt.sendInputData(controller: sessionController, data: data)
@@ -185,6 +206,7 @@ struct DuoShellContainerView: UIViewControllerRepresentable {
 
     func updateUIViewController(_ uiViewController: HardwareKeyboardHostingViewController, context: Context) {
         uiViewController.updateWindowActions(windowActions)
+        uiViewController.updateBackgroundColor(argb: backgroundColorArgb)
         uiViewController.setKeyboardCaptureEnabled(!isModalPresented)
     }
 }

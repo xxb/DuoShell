@@ -37,6 +37,12 @@ targets:
       - path: DuoShellIOS
         excludes:
           - Info.plist
+      - path: ../shared/src/commonMain/assets/fonts/MapleMono-NF-CN-Regular.ttf
+        buildPhase: resources
+      - path: ../shared/src/commonMain/assets/fonts/OFL-MapleMono.txt
+        buildPhase: resources
+      - path: ../shared/src/commonMain/assets/layouts/default_deck.json
+        buildPhase: resources
     settings:
       base:
         INFOPLIST_FILE: DuoShellIOS/Info.plist

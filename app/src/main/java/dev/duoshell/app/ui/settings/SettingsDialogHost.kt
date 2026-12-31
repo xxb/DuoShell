@@ -52,9 +52,9 @@ import androidx.compose.ui.window.DialogProperties
 import dev.duoshell.app.BuildConfig
 import dev.duoshell.app.settings.AppSettings
 import dev.duoshell.app.ui.components.liquidGlassPanel
+import dev.duoshell.app.ui.dock.rememberEffectiveBottomDockHeightDp
 import dev.duoshell.app.ui.i18n.AppStrings
 import dev.duoshell.app.ui.i18n.LocalAppStrings
-import dev.duoshell.app.ui.rememberEffectiveBottomDockHeightDp
 import dev.duoshell.app.ui.theme.LocalCyberMonoFont
 import dev.duoshell.app.ui.theme.NeonGlassColors
 import dev.duoshell.app.ui.theme.themeSurfaceTokens

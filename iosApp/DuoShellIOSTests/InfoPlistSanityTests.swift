@@ -22,4 +22,19 @@ final class InfoPlistSanityTests: XCTestCase {
             "Info.plist must declare a non-empty NSLocalNetworkUsageDescription for local-network SSH connections."
         )
     }
+
+    func testBundledSharedAssetsPresentInMainBundle() {
+        let fontUrl = Bundle.main.url(forResource: "MapleMono-NF-CN-Regular", withExtension: "ttf")
+            ?? Bundle.main.url(forResource: "MapleMono-NF-CN-Regular", withExtension: "ttf", subdirectory: "fonts")
+        XCTAssertNotNil(
+            fontUrl,
+            "Shared MapleMono-NF-CN-Regular.ttf must be bundled into DuoShell.app resources."
+        )
+        let deckUrl = Bundle.main.url(forResource: "default_deck", withExtension: "json")
+            ?? Bundle.main.url(forResource: "default_deck", withExtension: "json", subdirectory: "layouts")
+        XCTAssertNotNil(
+            deckUrl,
+            "Shared default_deck.json must be bundled into DuoShell.app resources."
+        )
+    }
 }

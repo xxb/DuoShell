@@ -1047,8 +1047,11 @@ class DualScreenSupportTest {
     fun `dual-screen candidate strip stops before Up arrow so inverted-T arrows remain clickable`() {
         val projectRoot = sequenceOf(java.io.File("."), java.io.File(".."))
             .map { it.canonicalFile }
-            .first { java.io.File(it, "app/src/main/assets/layouts/default_deck.json").exists() }
-        val raw = java.io.File(projectRoot, "app/src/main/assets/layouts/default_deck.json").readText(Charsets.UTF_8)
+            .first { java.io.File(it, "shared/src/commonMain/assets/layouts/default_deck.json").exists() }
+        val raw = java.io.File(
+            projectRoot,
+            "shared/src/commonMain/assets/layouts/default_deck.json"
+        ).readText(Charsets.UTF_8)
         val config = SettingsJson.decodeFromString<DeckLayoutConfig>(raw)
 
         assertEquals(

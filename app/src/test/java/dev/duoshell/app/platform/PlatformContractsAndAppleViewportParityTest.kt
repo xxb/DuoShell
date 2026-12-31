@@ -65,8 +65,8 @@ class PlatformContractsAndAppleViewportParityTest {
     @Test
     fun `deckLayoutConfig loads default_deck json via pure DeckAssetTextReader`() {
         val candidates = listOf(
-            File("src/main/assets/${DeckLayoutConfig.DEFAULT_LAYOUT_ASSET_PATH}"),
-            File("app/src/main/assets/${DeckLayoutConfig.DEFAULT_LAYOUT_ASSET_PATH}")
+            File("../shared/src/commonMain/assets/${DeckLayoutConfig.DEFAULT_LAYOUT_ASSET_PATH}"),
+            File("shared/src/commonMain/assets/${DeckLayoutConfig.DEFAULT_LAYOUT_ASSET_PATH}")
         )
         val assetFile = candidates.firstOrNull { it.isFile }
             ?: error("Could not locate default_deck.json from ${File(".").absolutePath}")

@@ -7,12 +7,17 @@
 
 package dev.duoshell.app.ios
 
+import androidx.compose.ui.graphics.toArgb
 import dev.duoshell.app.platform.SettingsKeyValueStore
+import dev.duoshell.app.settings.AppLanguage
 import dev.duoshell.app.settings.AppSettings
 import dev.duoshell.app.settings.AppSettingsRepository
+import dev.duoshell.app.settings.DeckVisualTheme
 import dev.duoshell.app.settings.MAX_TERMINAL_FONT_SIZE_SP
 import dev.duoshell.app.settings.MIN_TERMINAL_FONT_SIZE_SP
 import dev.duoshell.app.settings.TerminalColorScheme
+import dev.duoshell.app.ui.i18n.resolveAppStringsForTag
+import dev.duoshell.app.ui.theme.themeSurfaceTokens
 import dev.duoshell.terminal.TerminalPaletteRegistry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,12 +25,24 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val KEY_IOS_AUTO_HIDE_HW_KEYBOARD = "ios_auto_hide_deck_hw_keyboard_v1"
 private const val DEFAULT_IOS_FONT_SIZE_SP = 14f
 
 private val GlobalAutoHideHardwareKeyboardRevision = MutableStateFlow(0L)
+
+/**
+ * Swift-friendly descriptor for a deck visual theme sourced from [themeSurfaceTokens].
+ */
+data class IosVisualThemeOption(
+    val theme: DeckVisualTheme,
+    val displayName: String,
+    val isLight: Boolean,
+    val previewBgArgb: Long,
+    val previewAccentArgb: Long
+)
 
 /**
  * Swift-friendly descriptor for a terminal color palette sourced directly from
@@ -61,6 +78,24 @@ fun iosSettingsBounds(): IosSettingsBounds = IosSettingsBounds(
 fun createIosAppSettingsRepository(store: SettingsKeyValueStore): AppSettingsRepository =
     AppSettingsRepository(store = store, isEinkDevice = false)
 
+/** Returns all 4 deck visual themes with English labels sourced from `AppStrings`. */
+fun allIosVisualThemes(): List<IosVisualThemeOption> = allIosVisualThemesForLanguage(AppLanguage.EN, "en")
+
+/** Returns all 4 deck visual themes with labels localized via `AppStrings` and swatches from [themeSurfaceTokens]. */
+fun allIosVisualThemesForLanguage(appLanguage: AppLanguage, systemLanguageTag: String): List<IosVisualThemeOption> {
+    val strings = resolveAppStringsForTag(appLanguage, systemLanguageTag)
+    return DeckVisualTheme.entries.map { theme ->
+        val tokens = themeSurfaceTokens(theme)
+        IosVisualThemeOption(
+            theme = theme,
+            displayName = strings.visualThemeLabel(theme),
+            isLight = tokens.isLight,
+            previewBgArgb = tokens.deckBg.toArgb().toLong() and 0xFFFFFFFFL,
+            previewAccentArgb = tokens.primaryAccent.toArgb().toLong() and 0xFFFFFFFFL
+        )
+    }
+}
+
 /** Returns all concrete terminal palettes from [TerminalColorScheme] and [TerminalPaletteRegistry]. */
 fun allIosTerminalPalettes(): List<IosTerminalPaletteOption> = TerminalColorScheme.entries
     .filter { it != TerminalColorScheme.FOLLOW_VISUAL_THEME }
@@ -76,6 +111,16 @@ fun allIosTerminalPalettes(): List<IosTerminalPaletteOption> = TerminalColorSche
             foregroundArgb = spec.defaultFg.toLong() and 0xFFFFFFFFL
         )
     }
+
+/** Returns all supported in-app languages for iOS Settings. */
+fun allIosAppLanguages(): List<AppLanguage> = AppLanguage.entries.toList()
+
+/** Returns whether [theme] is a light UI theme so SwiftUI drives `.preferredColorScheme`. */
+fun isIosVisualThemeLight(theme: DeckVisualTheme): Boolean = themeSurfaceTokens(theme).isLight
+
+/** Returns the ARGB `voidBg` color of [theme] so UIKit hosting views avoid launch/resize flash. */
+fun iosThemeVoidBgArgb(theme: DeckVisualTheme): Long =
+    themeSurfaceTokens(theme).voidBg.toArgb().toLong() and 0xFFFFFFFFL
 
 /** Strongly-typed Swift snapshot of the current [AppSettings]. */
 fun currentAppSettings(repo: AppSettingsRepository): AppSettings = repo.settings.value
@@ -96,6 +141,16 @@ fun observeSettings(repo: AppSettingsRepository, onChanged: (AppSettings) -> Uni
             scope.cancel()
         }
     }
+}
+
+/** Updates the active [DeckVisualTheme] in [repo] across all open iOS windows. */
+fun setIosVisualTheme(repo: AppSettingsRepository, theme: DeckVisualTheme) {
+    repo.update { it.copy(visualTheme = theme) }
+}
+
+/** Updates the active [AppLanguage] in [repo] across all open iOS windows. */
+fun setIosAppLanguage(repo: AppSettingsRepository, language: AppLanguage) {
+    repo.update { it.copy(appLanguage = language) }
 }
 
 /** Updates the active [TerminalColorScheme] in [repo] across all open iOS windows. */
@@ -135,7 +190,7 @@ fun getIosAutoHideHardwareKeyboard(store: SettingsKeyValueStore): Boolean =
 /** Persists `autoHideHardwareKeyboard` in [store] and notifies all open iOS windows. */
 fun setIosAutoHideHardwareKeyboard(store: SettingsKeyValueStore, enabled: Boolean) {
     store.putString(KEY_IOS_AUTO_HIDE_HW_KEYBOARD, enabled.toString())
-    GlobalAutoHideHardwareKeyboardRevision.value += 1L
+    GlobalAutoHideHardwareKeyboardRevision.update { it + 1L }
 }
 
 /** Reactively observes changes to `autoHideHardwareKeyboard` across open iOS windows. */

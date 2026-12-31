@@ -675,6 +675,7 @@ interface SystemImeStrings {
 }
 
 @Immutable
+@Suppress("TooManyFunctions")
 interface AppStrings {
     val effectiveLanguage: AppLanguage
     val common: CommonStrings

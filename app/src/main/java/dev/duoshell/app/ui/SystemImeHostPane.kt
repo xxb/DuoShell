@@ -53,6 +53,7 @@ import dev.duoshell.app.ime.duo.TerminalSystemImeProcessor
 import dev.duoshell.app.settings.DeckBayModule
 import dev.duoshell.app.ui.components.SystemImeCommandBar
 import dev.duoshell.app.ui.components.SystemImeCommandBarCallbacks
+import dev.duoshell.app.ui.dock.SessionHostConnectButton
 import dev.duoshell.app.ui.i18n.LocalAppStrings
 import dev.duoshell.app.ui.theme.DeckSurfaceTokens
 import dev.duoshell.app.ui.theme.LocalCyberMonoTypeface

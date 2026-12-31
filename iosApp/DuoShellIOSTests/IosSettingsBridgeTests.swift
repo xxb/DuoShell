@@ -42,7 +42,36 @@ final class IosSettingsBridgeTests: XCTestCase {
         XCTAssertTrue(palettes.contains(where: { !$0.isLight && !$0.isMonochrome }))
         XCTAssertFalse(bounds.defaultQuickInputs.isEmpty)
 
+        // Visual theme updates & SwiftUI host theme metadata
+        let themes = IosSettingsBridgeKt.allIosVisualThemes()
+        XCTAssertEqual(themes.count, 4)
+        IosSettingsBridgeKt.setIosVisualTheme(repo: repo, theme: .paperParchment)
+        XCTAssertEqual(
+            IosSettingsBridgeKt.currentAppSettings(repo: repo).visualTheme,
+            .paperParchment
+        )
+        XCTAssertTrue(IosSettingsBridgeKt.isIosVisualThemeLight(theme: .paperParchment))
+        XCTAssertTrue(IosSettingsBridgeKt.isIosVisualThemeLight(theme: .einkMonochrome))
+        XCTAssertFalse(IosSettingsBridgeKt.isIosVisualThemeLight(theme: .neonLiquidGlass))
+        XCTAssertFalse(IosSettingsBridgeKt.isIosVisualThemeLight(theme: .classicCharcoal))
+        XCTAssertNotEqual(
+            IosSettingsBridgeKt.iosThemeVoidBgArgb(theme: .einkMonochrome),
+            IosSettingsBridgeKt.iosThemeVoidBgArgb(theme: .neonLiquidGlass)
+        )
+
+        // App language updates
+        XCTAssertEqual(IosSettingsBridgeKt.allIosAppLanguages().count, 4)
+        IosSettingsBridgeKt.setIosAppLanguage(repo: repo, language: .en)
+        XCTAssertEqual(IosSettingsBridgeKt.currentAppSettings(repo: repo).appLanguage, .en)
+        IosSettingsBridgeKt.setIosAppLanguage(repo: repo, language: .zhTw)
+        XCTAssertEqual(IosSettingsBridgeKt.currentAppSettings(repo: repo).appLanguage, .zhTw)
+
         // Theme palette update persists through shared AppSettingsRepository
+        IosSettingsBridgeKt.setIosTerminalColorScheme(repo: repo, scheme: .followVisualTheme)
+        XCTAssertEqual(
+            IosSettingsBridgeKt.currentAppSettings(repo: repo).terminalColorScheme,
+            .followVisualTheme
+        )
         IosSettingsBridgeKt.setIosTerminalColorScheme(repo: repo, scheme: .tokyoNight)
         XCTAssertEqual(
             IosSettingsBridgeKt.currentAppSettings(repo: repo).terminalColorScheme,

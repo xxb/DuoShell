@@ -4,7 +4,6 @@
  */
 package dev.duoshell.app.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,31 +14,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.duoshell.app.settings.DeckVisualTheme
-import dev.duoshell.app.ssh.ConnectionState
-import dev.duoshell.app.ssh.DisconnectReason
 import dev.duoshell.app.ui.components.HorizontalZoneSplitter
 import dev.duoshell.app.ui.components.deckAuroraBackdrop
-import dev.duoshell.app.ui.components.liquidGlassPanel
-import dev.duoshell.app.ui.i18n.AppStrings
-import dev.duoshell.app.ui.i18n.LocalAppStrings
-import dev.duoshell.app.ui.theme.LocalCyberMonoFont
-import dev.duoshell.app.ui.theme.LocalDeckVisualTheme
-import dev.duoshell.app.ui.theme.LocalNeonGlassIntensity
-import dev.duoshell.app.ui.theme.NeonGlassColors
-import dev.duoshell.app.ui.theme.themeSurfaceTokens
+import dev.duoshell.app.ui.dock.DeckBottomDockSeparator
+import dev.duoshell.app.ui.dock.SessionHostConnectButton
 
 @Composable
 internal fun LeftSplitDeckColumn(
@@ -156,70 +141,5 @@ private fun LeftDeckBottomDock(sessionBindings: DeckSessionDockBindings, dockHei
                 tabHeight = tabRowHeight
             )
         }
-    }
-}
-
-internal fun resolveConnectionStatusLabel(
-    connState: ConnectionState,
-    disconnectReason: DisconnectReason,
-    strings: AppStrings? = null
-): String = if (strings != null) {
-    strings.connectionStatusPillLabel(connState, disconnectReason)
-} else {
-    when (connState) {
-        ConnectionState.CONNECTED -> "CONNECTED"
-        ConnectionState.CONNECTING ->
-            if (disconnectReason == DisconnectReason.ABNORMAL_DROP) "RECONNECTING" else "CONNECTING"
-        ConnectionState.SANDBOX -> "SANDBOX"
-        ConnectionState.ERROR ->
-            if (disconnectReason == DisconnectReason.ABNORMAL_DROP) "DROPPED" else "ERROR"
-        ConnectionState.DISCONNECTED ->
-            if (disconnectReason == DisconnectReason.ABNORMAL_DROP) "DROPPED" else "DISCONNECTED"
-    }
-}
-
-@Composable
-internal fun SessionHostConnectButton(onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
-    val strings = LocalAppStrings.current
-    val visualTheme = LocalDeckVisualTheme.current
-    val intensity = LocalNeonGlassIntensity.current
-    val tokens = themeSurfaceTokens(visualTheme)
-    val label = if (compact) strings.deck.dockSshCompact else strings.deck.dockSshFull
-    val accent = if (visualTheme == DeckVisualTheme.NEON_LIQUID_GLASS) {
-        NeonGlassColors.NeonCyan
-    } else {
-        tokens.primaryAccent
-    }
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .liquidGlassPanel(
-                visualTheme = visualTheme,
-                intensity = intensity,
-                cornerRadius = 8.dp,
-                classicFill = tokens.keyFn,
-                classicBorder = if (tokens.isLight) tokens.primaryAccent else tokens.border,
-                glassFill = NeonGlassColors.GlassUtilityBase.copy(alpha = 0.56f),
-                topLeftRim = Color(0xFF66F2FF).copy(alpha = (0.48f + 0.32f * intensity).coerceIn(0f, 0.86f)),
-                bottomRightRim = NeonGlassColors.NeonCyan.copy(
-                    alpha = (0.38f + 0.32f * intensity).coerceIn(0f, 0.80f)
-                ),
-                topSheenAlpha = 0.12f
-            )
-            .clickable(onClickLabel = strings.ssh.savedHostsTitle, onClick = onClick)
-            .padding(horizontal = if (compact) 8.dp else 10.dp)
-    ) {
-        Text(
-            text = label,
-            color = accent,
-            fontSize = 11.sp,
-            lineHeight = 13.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            softWrap = false,
-            fontFamily = LocalCyberMonoFont.current
-        )
     }
 }

@@ -71,21 +71,6 @@ data class HostEndpoint(
         get() = if (host.contains(':')) "[$host]:$port" else "$host:$port"
 }
 
-enum class EndpointErrorKind {
-    EMPTY,
-    WHITESPACE,
-    CONTAINS_USER,
-    INVALID_HOST_CHARS,
-    IPV6_BRACKET_FORMAT,
-    IPV6_INVALID_INNER,
-    IPV6_PORT_FORMAT,
-    INVALID_PORT_RANGE,
-    IPV6_BRACKET_POSITION,
-    EMPTY_HOST,
-    MISSING_PORT_AFTER_COLON,
-    GENERIC
-}
-
 sealed interface EndpointParseResult {
     data class Valid(
         val host: String,

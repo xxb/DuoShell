@@ -14,13 +14,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-enum class VoiceHintKind {
-    NONE,
-    LISTENING,
-    SPEAK_NOW,
-    SERVICE_UNAVAILABLE
-}
-
 data class VoiceUiState(
     val isListening: Boolean = false,
     val partialText: String = "",

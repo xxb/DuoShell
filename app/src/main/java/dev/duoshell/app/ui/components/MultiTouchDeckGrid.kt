@@ -9,8 +9,6 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.interaction.InteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -54,8 +52,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import dev.duoshell.app.deck.KeySpec
-import dev.duoshell.app.deck.T9SubPanel
-import dev.duoshell.app.deck.T9SymbolCategory
 import dev.duoshell.app.feedback.KeyFeedbackController
 import dev.duoshell.app.feedback.LocalBandInstrumentConfig
 import dev.duoshell.app.feedback.LocalKeyMotionSuppressed
@@ -77,26 +73,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-
-data class ModifierIndicatorState(
-    val fnActive: Boolean = false,
-    val fnLocked: Boolean = false,
-    val shiftActive: Boolean = false,
-    val shiftLocked: Boolean = false,
-    val ctrlActive: Boolean = false,
-    val ctrlLocked: Boolean = false,
-    val altActive: Boolean = false,
-    val altLocked: Boolean = false,
-    val superActive: Boolean = false,
-    val superLocked: Boolean = false,
-    val isChineseMode: Boolean = false,
-    val chineseBadge: String = "全拼",
-    val asciiBypassActive: Boolean = false,
-    val hasChinesePreEdit: Boolean = false,
-    val t9SubPanel: T9SubPanel = T9SubPanel.NONE,
-    val t9SymbolCategory: T9SymbolCategory = T9SymbolCategory.COMMON,
-    val isTraditionalChinese: Boolean = false
-)
 
 enum class FlickDirection {
     UP,
@@ -260,28 +236,7 @@ internal data class ResolvedKeycapColors(
     val isLiquidGlass: Boolean = false
 )
 
-internal const val EINK_KEY_HOLD_DURATION_MS = 260L
 internal const val EINK_PRESSED_OUTER_EXPANSION_DP = 2.0f
-
-@Composable
-internal fun rememberEinkHeldPressedState(
-    interactionSource: InteractionSource,
-    isEinkTheme: Boolean,
-    holdDurationMs: Long = EINK_KEY_HOLD_DURATION_MS
-): Boolean {
-    val rawPressed by interactionSource.collectIsPressedAsState()
-    if (!isEinkTheme) return rawPressed
-    var held by remember(interactionSource) { mutableStateOf(false) }
-    LaunchedEffect(rawPressed, holdDurationMs) {
-        if (rawPressed) {
-            held = true
-        } else if (held) {
-            delay(holdDurationMs)
-            held = false
-        }
-    }
-    return rawPressed || held
-}
 
 internal fun isEinkKeyFeedbackAllowed(isEinkTheme: Boolean, isUiStarted: Boolean, occluded: Boolean): Boolean =
     isEinkTheme && isUiStarted && !occluded

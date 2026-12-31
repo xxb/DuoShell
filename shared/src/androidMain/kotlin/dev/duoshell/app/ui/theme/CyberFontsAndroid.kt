@@ -2,12 +2,18 @@
  * MIT License
  * Copyright (c) 2026 DuoShell Contributors
  */
+@file:Suppress("MatchingDeclarationName")
+
 package dev.duoshell.app.ui.theme
 
 import android.content.Context
 import android.graphics.Typeface
-import androidx.compose.material3.Typography
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.AndroidFont
 import androidx.compose.ui.text.font.FontFamily
@@ -15,6 +21,7 @@ import androidx.compose.ui.text.font.FontLoadingStrategy
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import dev.duoshell.terminal.PlatformTypeface
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,16 +32,14 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * Singleton loader for the bundled `Maple Mono NF CN` typeface (SIL OFL 1.1).
+ * Singleton loader for the bundled `Maple Mono NF CN` typeface (SIL OFL 1.1) on Android.
  *
- * - Provides exact 2:1 CJK/ASCII monospace geometry (`WcWidth` aligned), crisp coding glyphs
- *   (`0`, `1`, `l`, `I`, `@`, `~`, `/`), Nerd Font symbols, and full Simplified/Traditional Hanzi.
- * - Loads asynchronously once on [Dispatchers.IO] and shares a single [Typeface] instance across
- *   the terminal Canvas, multi-touch keycap Canvas, and Compose [Typography].
+ * Loads asynchronously once on [Dispatchers.IO] and shares a single [Typeface] instance across
+ * the terminal Canvas, multi-touch keycap Canvas, and Compose `Typography`.
  */
 object CyberFonts {
-    const val BUNDLED_FONT_ASSET_PATH = "fonts/MapleMono-NF-CN-Regular.ttf"
-    const val BUNDLED_FONT_LICENSE_ASSET_PATH = "fonts/OFL-MapleMono.txt"
+    const val BUNDLED_FONT_ASSET_PATH = CyberFontAssets.BUNDLED_FONT_ASSET_PATH
+    const val BUNDLED_FONT_LICENSE_ASSET_PATH = CyberFontAssets.BUNDLED_FONT_LICENSE_ASSET_PATH
 
     private val loadMutex = Mutex()
 
@@ -71,8 +76,18 @@ object CyberFonts {
         }
 }
 
-val LocalCyberMonoTypeface = staticCompositionLocalOf<Typeface?> { Typeface.MONOSPACE }
-val LocalCyberMonoFont = staticCompositionLocalOf<FontFamily> { FontFamily.Monospace }
+@Composable
+internal actual fun rememberLoadedCyberMonoFonts(): Pair<PlatformTypeface?, FontFamily> {
+    val context = LocalContext.current
+    LaunchedEffect(context) {
+        CyberFonts.ensureLoaded(context)
+    }
+    val monoTypeface by CyberFonts.monoTypeface.collectAsState()
+    val monoFontFamily = remember(monoTypeface) {
+        CyberFonts.toComposeFontFamily(monoTypeface)
+    }
+    return monoTypeface to monoFontFamily
+}
 
 @OptIn(ExperimentalTextApi::class)
 private class PreloadedTypefaceFont(
@@ -107,23 +122,3 @@ private class PreloadedTypefaceFont(
         return result
     }
 }
-
-private val BaselineTypography = Typography()
-
-internal fun buildCyberdeckTypography(fontFamily: FontFamily): Typography = Typography(
-    displayLarge = BaselineTypography.displayLarge.copy(fontFamily = fontFamily),
-    displayMedium = BaselineTypography.displayMedium.copy(fontFamily = fontFamily),
-    displaySmall = BaselineTypography.displaySmall.copy(fontFamily = fontFamily),
-    headlineLarge = BaselineTypography.headlineLarge.copy(fontFamily = fontFamily),
-    headlineMedium = BaselineTypography.headlineMedium.copy(fontFamily = fontFamily),
-    headlineSmall = BaselineTypography.headlineSmall.copy(fontFamily = fontFamily),
-    titleLarge = BaselineTypography.titleLarge.copy(fontFamily = fontFamily),
-    titleMedium = BaselineTypography.titleMedium.copy(fontFamily = fontFamily),
-    titleSmall = BaselineTypography.titleSmall.copy(fontFamily = fontFamily),
-    bodyLarge = BaselineTypography.bodyLarge.copy(fontFamily = fontFamily),
-    bodyMedium = BaselineTypography.bodyMedium.copy(fontFamily = fontFamily),
-    bodySmall = BaselineTypography.bodySmall.copy(fontFamily = fontFamily),
-    labelLarge = BaselineTypography.labelLarge.copy(fontFamily = fontFamily),
-    labelMedium = BaselineTypography.labelMedium.copy(fontFamily = fontFamily),
-    labelSmall = BaselineTypography.labelSmall.copy(fontFamily = fontFamily)
-)

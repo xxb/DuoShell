@@ -19,10 +19,11 @@ class BundledFontMetricsTest {
     fun `bundled Maple Mono NF CN font has OFL license CJK coverage and exact 2 to 1 cell geometry`() {
         val projectRoot = sequenceOf(File("."), File(".."))
             .map { it.canonicalFile }
-            .first { File(it, "app/src/main/assets/${CyberFonts.BUNDLED_FONT_ASSET_PATH}").exists() }
+            .first { File(it, "shared/src/commonMain/assets/${CyberFonts.BUNDLED_FONT_ASSET_PATH}").exists() }
 
-        val fontFile = File(projectRoot, "app/src/main/assets/${CyberFonts.BUNDLED_FONT_ASSET_PATH}")
-        val licenseFile = File(projectRoot, "app/src/main/assets/${CyberFonts.BUNDLED_FONT_LICENSE_ASSET_PATH}")
+        val fontFile = File(projectRoot, "shared/src/commonMain/assets/${CyberFonts.BUNDLED_FONT_ASSET_PATH}")
+        val licenseFile =
+            File(projectRoot, "shared/src/commonMain/assets/${CyberFonts.BUNDLED_FONT_LICENSE_ASSET_PATH}")
 
         assertTrue("Bundled font file must exist", fontFile.isFile && fontFile.length() > 1_000_000L)
         assertTrue("Bundled SIL OFL license file must exist", licenseFile.isFile)

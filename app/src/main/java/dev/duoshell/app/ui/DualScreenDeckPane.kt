@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,7 +47,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -70,19 +67,23 @@ import dev.duoshell.app.ui.components.BoundT9SymbolPanel
 import dev.duoshell.app.ui.components.DeckKeypadImeOverlay
 import dev.duoshell.app.ui.components.DeckKeypadImeOverlayConfig
 import dev.duoshell.app.ui.components.DockedCandidateStripSlot
+import dev.duoshell.app.ui.components.DualScreenOverlayControlPill
 import dev.duoshell.app.ui.components.deckAuroraBackdrop
 import dev.duoshell.app.ui.components.liquidGlassPanel
-import dev.duoshell.app.ui.components.rememberEinkHeldPressedState
 import dev.duoshell.app.ui.components.resolveSpacebarRowHeightWeights
 import dev.duoshell.app.ui.components.resolveT9HiddenLeftColumnRowCount
+import dev.duoshell.app.ui.dock.DeckBottomDockSeparator
+import dev.duoshell.app.ui.dock.DeckQuickToolbarRow
+import dev.duoshell.app.ui.dock.DockButtonStyleEnv
+import dev.duoshell.app.ui.dock.QuickToolButton
+import dev.duoshell.app.ui.dock.QuickToolButtonSpec
+import dev.duoshell.app.ui.dock.SessionHostConnectButton
 import dev.duoshell.app.ui.i18n.LocalAppStrings
-import dev.duoshell.app.ui.theme.EinkMonochromeColors
 import dev.duoshell.app.ui.theme.LocalCyberMonoFont
 import dev.duoshell.app.ui.theme.LocalCyberMonoTypeface
 import dev.duoshell.app.ui.theme.LocalDeckVisualTheme
 import dev.duoshell.app.ui.theme.LocalNeonGlassIntensity
 import dev.duoshell.app.ui.theme.NeonGlassColors
-import dev.duoshell.app.ui.theme.isEink
 import dev.duoshell.app.ui.theme.themeSurfaceTokens
 import dev.duoshell.app.ui.voice.VoiceHintKind
 import dev.duoshell.terminal.TerminalPaletteSpec
@@ -817,105 +818,6 @@ internal fun DualScreenHiddenDeckWakeSurface(uiState: DuoShellUiState, actions: 
                 )
             }
         }
-    }
-}
-
-private data class OverlayControlPillColors(
-    val classicFill: Color,
-    val classicBorder: Color,
-    val glassFill: Color,
-    val textColor: Color,
-    val strokeWidthDp: Dp
-)
-
-private fun resolveOverlayControlPillColors(
-    visualTheme: DeckVisualTheme,
-    highlighted: Boolean,
-    einkPressed: Boolean
-): OverlayControlPillColors {
-    val tokens = themeSurfaceTokens(visualTheme)
-    val isGlass = visualTheme == DeckVisualTheme.NEON_LIQUID_GLASS
-    val baseFill = if (highlighted) tokens.selectedBg else tokens.cardBg.copy(alpha = 0.84f)
-    val baseBorder = when {
-        highlighted -> tokens.primaryAccent
-        tokens.isLight -> tokens.borderStrong
-        else -> tokens.border
-    }
-    val glassFill = if (highlighted) {
-        NeonGlassColors.ActiveCyanPlate.copy(alpha = 0.88f)
-    } else {
-        NeonGlassColors.GlassOverlay.copy(alpha = 0.72f)
-    }
-    val baseText = when {
-        highlighted && isGlass -> NeonGlassColors.ActiveCyanInk
-        highlighted -> tokens.selectedText
-        else -> tokens.primaryAccent
-    }
-    if (visualTheme.isEink && einkPressed) {
-        val invFill = if (highlighted) EinkMonochromeColors.PureWhite else EinkMonochromeColors.PureBlack
-        val invText = if (highlighted) EinkMonochromeColors.PureBlack else EinkMonochromeColors.PureWhite
-        return OverlayControlPillColors(
-            classicFill = invFill,
-            classicBorder = EinkMonochromeColors.PureBlack,
-            glassFill = glassFill,
-            textColor = invText,
-            strokeWidthDp = 2.4.dp
-        )
-    }
-    return OverlayControlPillColors(
-        classicFill = baseFill,
-        classicBorder = baseBorder,
-        glassFill = glassFill,
-        textColor = baseText,
-        strokeWidthDp = 1.dp
-    )
-}
-
-@Composable
-internal fun DualScreenOverlayControlPill(
-    glyph: String,
-    contentDesc: String,
-    onClick: () -> Unit,
-    highlighted: Boolean = false
-) {
-    val visualTheme = LocalDeckVisualTheme.current
-    val intensity = LocalNeonGlassIntensity.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val einkPressed = rememberEinkHeldPressedState(interactionSource, visualTheme.isEink)
-    val colors = resolveOverlayControlPillColors(visualTheme, highlighted, einkPressed)
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .defaultMinSize(minWidth = 42.dp, minHeight = 38.dp)
-            .clip(RoundedCornerShape(9.dp))
-            .liquidGlassPanel(
-                visualTheme = visualTheme,
-                intensity = intensity,
-                cornerRadius = 9.dp,
-                classicFill = colors.classicFill,
-                classicBorder = colors.classicBorder,
-                glassFill = colors.glassFill,
-                topLeftRim = NeonGlassColors.NeonCyan.copy(alpha = if (highlighted) 0.78f else 0.45f),
-                bottomRightRim = NeonGlassColors.NeonPinkSoft.copy(alpha = if (highlighted) 0.60f else 0.30f),
-                topSheenAlpha = if (highlighted) 0.24f else 0.14f,
-                strokeWidthDp = colors.strokeWidthDp
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            )
-            .semantics { contentDescription = contentDesc }
-            .padding(horizontal = 12.dp, vertical = 7.dp)
-    ) {
-        Text(
-            text = glyph,
-            color = colors.textColor,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = LocalCyberMonoFont.current
-        )
     }
 }
 

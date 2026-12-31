@@ -16,21 +16,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-enum class ConnectionState {
-    SANDBOX,
-    CONNECTING,
-    CONNECTED,
-    DISCONNECTED,
-    ERROR
-}
-
-enum class DisconnectReason {
-    NONE,
-    USER_EOF_EXIT,
-    ABNORMAL_DROP,
-    MANUAL_DISCONNECT
-}
-
 internal const val CTRL_D_BYTE: Byte = 0x04
 internal const val CTRL_D_EXIT_WINDOW_MS = 5_000L
 internal const val WAKE_PROBE_RECONNECT_WINDOW_MS = 75_000L
