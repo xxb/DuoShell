@@ -336,7 +336,12 @@ private fun rememberIosPaneContext(
     val inputRuntime = state.inputRuntime
     val monoTypeface = LocalCyberMonoTypeface.current
     val deckVisible = state.visibilityHost.isDeckVisible()
-    val onOpenSettings = remember(services) { { services.onOpenSettings?.invoke() } }
+    val onOpenSettings: () -> Unit = remember(services) {
+        {
+            services.onOpenSettings?.invoke()
+            Unit
+        }
+    }
     val gridBindings = remember(inputRuntime, settings, monoTypeface, state.anchors, state.onKeyStrike) {
         inputRuntime.buildGridBindings(settings, monoTypeface, state.onKeyStrike, state.anchors::reportKeyStrikeAnchor)
     }
