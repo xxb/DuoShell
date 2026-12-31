@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import dev.duoime.core.model.FeedbackKey
 import dev.duoime.embed.KeyboardHostCallbacks
 import dev.duoshell.app.feedback.LocalDeckKeyFeedbackPort
 import dev.duoshell.app.feedback.LocalKeyMotionSuppressed
@@ -38,11 +39,22 @@ import dev.duoshell.app.ui.DeckOverlayAnchorState
 import dev.duoshell.app.ui.OledScreensaverState
 import dev.duoshell.app.ui.components.AuroraMotionState
 import dev.duoshell.app.ui.components.EnglishBubbleUiState
+import dev.duoshell.app.ui.components.ExpandedWhiteboardModal
+import dev.duoshell.app.ui.components.LocalSketchHapticSettings
+import dev.duoshell.app.ui.components.LocalSketchSendTrigger
+import dev.duoshell.app.ui.components.LocalSketchTheaterSceneJson
+import dev.duoshell.app.ui.components.LocalSketchToTheaterAction
+import dev.duoshell.app.ui.components.LocalTheaterDisplaySignalPort
+import dev.duoshell.app.ui.components.LocalTheaterRotationBinding
+import dev.duoshell.app.ui.components.LocalTheaterSignalBus
 import dev.duoshell.app.ui.components.LocalTrackpadPointerBindings
+import dev.duoshell.app.ui.components.LocalWhiteboardInputOwner
 import dev.duoshell.app.ui.components.ScreensaverDisplayState
 import dev.duoshell.app.ui.components.ScreensaverOverlayConfig
 import dev.duoshell.app.ui.components.ScreensaverSessionSnapshot
 import dev.duoshell.app.ui.components.SharedOledScreensaverOverlay
+import dev.duoshell.app.ui.components.SketchHapticSettings
+import dev.duoshell.app.ui.components.TheaterSignalBus
 import dev.duoshell.app.ui.components.resolveTerminalConnectionBannerSpec
 import dev.duoshell.app.ui.dock.SessionDockState
 import dev.duoshell.app.ui.dock.resolveNextCloseArmedSessionId
@@ -82,6 +94,8 @@ internal data class IosRootViewportState(
     val pointerController: TerminalPointerController,
     val quickShelfHistory: IosQuickShelfHistoryState,
     val bayCallbacks: IosBayRuntimeCallbacks,
+    val theaterSignals: TheaterSignalBus,
+    val whiteboardHost: IosWhiteboardHostState,
     val onKeyStrike: () -> Unit,
     val onMarkInteraction: () -> Unit,
     val onOpenQuickMenu: () -> Unit,
@@ -145,11 +159,25 @@ internal fun IosRootDeckOverlayLayer(
             onSelectMode = state.layoutActions.onSelectKeyboardMode
         )
     }
+    val rotationBinding = rememberIosTheaterRotationBinding(ctx.settings, state.layoutActions)
+    val sketchSendTrigger: ((() -> Unit) -> Unit) = remember(state.whiteboardHost) {
+        { switchSlot -> state.whiteboardHost.sendToTheater(switchSlot) }
+    }
     CompositionLocalProvider(
         LocalKeyMotionSuppressed provides ctx.settings.visualTheme.isEink,
         LocalDeckKeyFeedbackPort provides state.inputRuntime.feedbackPort,
         LocalTrackpadPointerBindings provides trackpadPointerBindings,
-        LocalKeyboardModeQuickSwitch provides modeQuickSwitch
+        LocalKeyboardModeQuickSwitch provides modeQuickSwitch,
+        LocalTheaterSignalBus provides state.theaterSignals,
+        LocalTheaterDisplaySignalPort provides state.theaterSignals,
+        LocalTheaterRotationBinding provides rotationBinding,
+        LocalSketchTheaterSceneJson provides ctx.settings.sketchTheaterSceneJson,
+        LocalSketchHapticSettings provides SketchHapticSettings(
+            enabled = ctx.settings.hapticEnabled,
+            strength = ctx.settings.hapticStrength
+        ),
+        LocalSketchSendTrigger provides sketchSendTrigger,
+        LocalWhiteboardInputOwner provides ctx.whiteboardInputOwner
     ) {
         Box(
             modifier = Modifier
@@ -192,6 +220,18 @@ internal fun IosRootDeckOverlayLayer(
                     onDismiss = state.onCloseQuickMenu
                 )
             )
+        }
+        if (state.whiteboardHost.expandedModalOpen) {
+            val wbBindings = ctx.whiteboardBindings ?: state.whiteboardHost.toSurfaceBindings()
+            val sendToTheater: () -> Unit = remember(state.whiteboardHost) {
+                { state.whiteboardHost.sendToTheater(null) }
+            }
+            CompositionLocalProvider(LocalSketchToTheaterAction provides sendToTheater) {
+                ExpandedWhiteboardModal(
+                    bindings = wbBindings,
+                    onDismiss = { state.whiteboardHost.expandedModalOpen = false }
+                )
+            }
         }
         IosUnifiedModalsHost(settings = state.settings, metrics = ctx.metrics, services = state.services)
         IosScreensaverOverlaySlot(state)
@@ -387,11 +427,13 @@ internal fun copyPngBytesToIosPasteboard(pngBytes: ByteArray) {
 internal fun createIosKeyboardHostCallbacks(
     feedbackBridge: IosHostFeedbackBridge,
     onKeyStrike: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onFeedbackKeyTap: (FeedbackKey) -> Unit = {}
 ): KeyboardHostCallbacks = KeyboardHostCallbacks(
     onDismissRequested = onDismiss,
-    onFeedbackKey = {
+    onFeedbackKey = { key ->
         onKeyStrike()
+        onFeedbackKeyTap(key)
         feedbackBridge.performKeyHaptic(strong = false)
     },
     onRepeatFeedbackKey = {

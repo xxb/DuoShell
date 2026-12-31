@@ -636,49 +636,6 @@ private fun playCandidateFlickFeedback(settings: AppSettings, feedbackController
     )
 }
 
-internal fun applySketchSceneToTheaterSettings(
-    current: AppSettings,
-    sceneJson: String,
-    switchActiveWhiteboardSlot: Boolean
-): AppSettings {
-    val safeRotationMode = if (
-        current.theaterRotationMode != TheaterRotationMode.OFF &&
-        TheaterMatchup.SKETCH_PHYSICS_SANDBOX !in current.theaterRotationMode.pool()
-    ) {
-        TheaterRotationMode.OFF
-    } else {
-        current.theaterRotationMode
-    }
-    val base = current.copy(
-        sketchTheaterSceneJson = sceneJson,
-        theaterMatchup = TheaterMatchup.SKETCH_PHYSICS_SANDBOX,
-        theaterRotationMode = safeRotationMode,
-        deckBayMigrated = true
-    )
-    if (!switchActiveWhiteboardSlot) return base
-    return when {
-        base.handMode == DeckHandMode.SPLIT &&
-            base.effectiveLeftSplitBayModule() == DeckBayModule.WHITEBOARD &&
-            base.primaryBayModule != DeckBayModule.WHITEBOARD -> {
-            base.copy(
-                leftSplitBayModule = DeckBayModule.THEATER,
-                streamlinedDualBayEnabled = true
-            )
-        }
-        base.primaryBayModule == DeckBayModule.WHITEBOARD -> {
-            base.copy(primaryBayModule = DeckBayModule.THEATER)
-        }
-        base.handMode == DeckHandMode.SPLIT &&
-            base.effectiveLeftSplitBayModule() == DeckBayModule.WHITEBOARD -> {
-            base.copy(
-                leftSplitBayModule = DeckBayModule.THEATER,
-                streamlinedDualBayEnabled = true
-            )
-        }
-        else -> base.copy(primaryBayModule = DeckBayModule.THEATER)
-    }
-}
-
 internal enum class ActiveVisibleBaySlot {
     DUAL_SCREEN,
     PORTRAIT,

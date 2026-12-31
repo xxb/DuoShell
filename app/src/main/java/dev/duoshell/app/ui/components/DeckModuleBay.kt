@@ -8,8 +8,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import dev.duoshell.app.feedback.KeyFeedbackController
 import dev.duoshell.app.platform.DuoShellPlatformCapabilities
 import dev.duoshell.app.settings.DeckBayModule
@@ -17,8 +21,6 @@ import dev.duoshell.app.settings.IdleProtectionStage
 import dev.duoshell.app.settings.TheaterMatchup
 import dev.duoshell.app.ssh.ShellSession
 import dev.duoshell.app.ui.i18n.LocalAppStrings
-
-internal val LocalSketchSendTrigger = compositionLocalOf<((() -> Unit) -> Unit)?> { null }
 
 internal data class HerdrBoardHostBindings(
     val boardState: HerdrBoardState,
@@ -61,7 +63,13 @@ internal fun DeckModuleBay(
     bindings: DeckModuleBayBindings,
     modifier: Modifier = Modifier
 ) {
-    val sharedBindings = remember(bindings) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val lifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
+    val isLifecycleStarted = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+    val sessionSource = remember(bindings.activeSession?.id, bindings.activeSession?.emulator) {
+        bindings.activeSession?.let { TheaterSessionSource(sessionId = it.id, emulator = it.emulator) }
+    }
+    val sharedBindings = remember(bindings, sessionSource, isLifecycleStarted) {
         SharedDeckModuleBayBindings(
             onMarkInteraction = bindings.onMarkInteraction,
             hapticEnabled = bindings.hapticEnabled,
@@ -77,18 +85,21 @@ internal fun DeckModuleBay(
                 onInsertShelfText = bindings.onQuickShelfInsertEntry,
                 onMarkInteraction = bindings.onMarkInteraction
             ),
+            whiteboard = bindings.whiteboard,
+            theater = SharedDeckBayTheaterBindings(
+                activeSession = sessionSource,
+                protectionStage = bindings.protectionStage,
+                matchup = bindings.theaterMatchup,
+                onSelectMatchup = bindings.onSelectTheaterMatchup,
+                isLifecycleStarted = isLifecycleStarted
+            ),
             defaultFallbackModule = DeckBayModule.WHITEBOARD
         )
     }
     val extraSlots = DeckModuleBayExtraSlotRenderers(
-        renderCompactExtras = { mod -> DeckBayCompactModuleExtras(mod, bindings) },
-        renderWhiteboard = { fill ->
-            val triggerSend = LocalSketchSendTrigger.current
-            val sendFromThisSlot: (() -> Unit)? = triggerSend?.let { send ->
-                { send { onSelectModule(DeckBayModule.THEATER) } }
-            }
-            CompositionLocalProvider(LocalSketchToTheaterAction provides sendFromThisSlot) {
-                UnifiedBayWhiteboardPanel(bindings = bindings.whiteboard, modifier = fill)
+        renderCompactExtras = { mod ->
+            if (mod == DeckBayModule.LIVE_BOARD) {
+                HerdrBoardCompactBayPills(bindings.activeSession, bindings.onMarkInteraction)
             }
         },
         renderTelemetry = { fill ->
@@ -106,67 +117,19 @@ internal fun DeckModuleBay(
                 onMarkInteraction = bindings.onMarkInteraction,
                 modifier = fill
             )
-        },
-        renderTheater = { fill ->
-            CompositionLocalProvider(LocalTheaterTelemetryState provides bindings.telemetryState) {
-                CyberTheaterPanel(
-                    activeSession = bindings.activeSession,
-                    protectionStage = bindings.protectionStage,
-                    matchup = bindings.theaterMatchup,
-                    onSelectMatchup = bindings.onSelectTheaterMatchup,
-                    onMarkInteraction = bindings.onMarkInteraction,
-                    isVisible = true,
-                    hapticEnabled = bindings.hapticEnabled,
-                    hapticStrength = bindings.hapticStrength,
-                    feedbackController = bindings.feedbackController,
-                    modifier = fill
-                )
-            }
         }
     )
-    SharedDeckModuleBay(
-        module = module,
-        onSelectModule = onSelectModule,
-        bindings = sharedBindings,
-        extraSlots = extraSlots,
-        modifier = modifier
-    )
-}
-
-@Composable
-private fun DeckBayCompactModuleExtras(module: DeckBayModule, bindings: DeckModuleBayBindings) {
-    when (module) {
-        DeckBayModule.WHITEBOARD -> {
-            CompactBayPill(
-                label = "⛶",
-                selected = false,
-                onClick = {
-                    bindings.onMarkInteraction()
-                    bindings.whiteboard.onExpandModal()
-                }
-            )
-            CompactBayPill(
-                label = "📎",
-                selected = false,
-                onClick = {
-                    bindings.onMarkInteraction()
-                    bindings.whiteboard.onPickFile()
-                }
-            )
-        }
-        DeckBayModule.THEATER -> {
-            val strings = LocalAppStrings.current
-            CompactBayPill(
-                label = strings.theaterMatchupLabel(bindings.theaterMatchup),
-                selected = false,
-                onClick = {
-                    bindings.onMarkInteraction()
-                    bindings.onSelectTheaterMatchup(bindings.theaterMatchup.next())
-                }
-            )
-        }
-        DeckBayModule.LIVE_BOARD -> HerdrBoardCompactBayPills(bindings.activeSession, bindings.onMarkInteraction)
-        DeckBayModule.TRACKPAD, DeckBayModule.QUICK_SHELF, DeckBayModule.NONE, DeckBayModule.TELEMETRY -> Unit
+    val telemetryFeedProvider = remember(bindings.telemetryState, bindings.activeSession?.id) {
+        { bindings.telemetryState.snapshotFor(bindings.activeSession?.id).toOrbitalFeed() }
+    }
+    CompositionLocalProvider(LocalOrbitalTelemetryFeed provides telemetryFeedProvider) {
+        SharedDeckModuleBay(
+            module = module,
+            onSelectModule = onSelectModule,
+            bindings = sharedBindings,
+            extraSlots = extraSlots,
+            modifier = modifier
+        )
     }
 }
 

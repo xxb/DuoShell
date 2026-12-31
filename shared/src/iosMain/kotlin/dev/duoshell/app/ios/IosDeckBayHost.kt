@@ -18,8 +18,12 @@ import dev.duoshell.app.ui.components.QuickShelfCallbacks
 import dev.duoshell.app.ui.components.QuickShelfEntry
 import dev.duoshell.app.ui.components.QuickShelfEntryKind
 import dev.duoshell.app.ui.components.QuickShelfLogic
+import dev.duoshell.app.ui.components.SharedDeckBayTheaterBindings
 import dev.duoshell.app.ui.components.SharedDeckModuleBay
 import dev.duoshell.app.ui.components.SharedDeckModuleBayBindings
+import dev.duoshell.app.ui.components.TheaterDeckSide
+import dev.duoshell.app.ui.components.TheaterKeyImpulseKind
+import dev.duoshell.app.ui.components.TheaterSignalBus
 import dev.duoshell.app.ui.components.TrackpadPointerBindings
 import dev.duoshell.app.ui.components.TrackpadPointerHostCallbacks
 import dev.duoshell.app.ui.components.TrackpadPointerTarget
@@ -67,8 +71,9 @@ internal fun rememberIosTrackpadPointerBindings(
 @Composable
 internal fun rememberIosBayRuntimeCallbacks(
     inputRuntime: IosDeckInputRuntime,
-    onMarkInteraction: () -> Unit
-): IosBayRuntimeCallbacks = remember(inputRuntime, onMarkInteraction) {
+    onMarkInteraction: () -> Unit,
+    theaterSignals: TheaterSignalBus? = null
+): IosBayRuntimeCallbacks = remember(inputRuntime, onMarkInteraction, theaterSignals) {
     IosBayRuntimeCallbacks(
         onTrackpadVertical = { up, fast ->
             onMarkInteraction()
@@ -81,10 +86,15 @@ internal fun rememberIosBayRuntimeCallbacks(
         shelfCallbacks = QuickShelfCallbacks(
             onTriggerTextCommand = { text, enter ->
                 onMarkInteraction()
+                theaterSignals?.emit(
+                    TheaterDeckSide.RIGHT,
+                    if (enter) TheaterKeyImpulseKind.HEAVY_ENTER else TheaterKeyImpulseKind.TAP_STRIKE
+                )
                 inputRuntime.dispatcher.injectQuickCommand(inputRuntime.terminalSink, text, enter)
             },
             onSendControlBytes = { bytes ->
                 onMarkInteraction()
+                theaterSignals?.recordControlBytes(bytes)
                 inputRuntime.dispatcher.sendQuickControlBytes(inputRuntime.terminalSink, bytes)
             },
             onClearScreen = {
@@ -114,6 +124,7 @@ internal fun IosDeckModuleBay(
         ctx,
         settings.hapticEnabled,
         settings.hapticStrength,
+        settings.theaterMatchup,
         quickShelfEntries,
         defaultFallbackModule
     ) {
@@ -126,6 +137,14 @@ internal fun IosDeckModuleBay(
             onTrackpadHorizontalStep = ctx.quickShelfCallbacks.onTrackpadHorizontal,
             quickShelfEntries = quickShelfEntries,
             quickShelfCallbacks = ctx.quickShelfCallbacks.shelfCallbacks,
+            whiteboard = ctx.whiteboardBindings,
+            theater = SharedDeckBayTheaterBindings(
+                activeSession = ctx.activeTheaterSession,
+                protectionStage = ctx.protectionStage,
+                matchup = settings.theaterMatchup,
+                onSelectMatchup = ctx.layoutActions.onSelectTheaterMatchup,
+                isLifecycleStarted = ctx.isAppForeground
+            ),
             defaultFallbackModule = defaultFallbackModule
         )
     }

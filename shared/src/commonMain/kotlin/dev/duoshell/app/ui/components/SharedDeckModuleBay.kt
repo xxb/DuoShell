@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -108,11 +109,55 @@ private fun DeckBayCompactRow(
             },
             pillHeightDp = 22.dp
         )
-        if (module == DeckBayModule.QUICK_SHELF) {
-            DeckBayCompactQuickShelfExtras(bindings)
-        } else {
-            extraSlots.renderCompactExtras?.invoke(module)
+        when (module) {
+            DeckBayModule.QUICK_SHELF -> DeckBayCompactQuickShelfExtras(bindings)
+            DeckBayModule.WHITEBOARD, DeckBayModule.THEATER ->
+                DeckBayCompactSharedExtras(module, bindings, extraSlots)
+            else -> extraSlots.renderCompactExtras?.invoke(module)
         }
+    }
+}
+
+@Composable
+private fun DeckBayCompactSharedExtras(
+    module: DeckBayModule,
+    bindings: SharedDeckModuleBayBindings,
+    extraSlots: DeckModuleBayExtraSlotRenderers
+) {
+    when {
+        module == DeckBayModule.WHITEBOARD && bindings.whiteboard != null -> {
+            val wb = bindings.whiteboard
+            CompactBayPill(
+                label = "⛶",
+                selected = false,
+                onClick = {
+                    bindings.onMarkInteraction()
+                    wb.onExpandModal()
+                }
+            )
+            wb.onPickFile?.let { pickFile ->
+                CompactBayPill(
+                    label = "📎",
+                    selected = false,
+                    onClick = {
+                        bindings.onMarkInteraction()
+                        pickFile()
+                    }
+                )
+            }
+        }
+        module == DeckBayModule.THEATER && bindings.theater != null -> {
+            val th = bindings.theater
+            CompactBayPill(
+                label = LocalAppStrings.current.theaterMatchupLabel(th.matchup),
+                selected = false,
+                onClick = {
+                    bindings.onMarkInteraction()
+                    th.onSelectMatchup(th.matchup.next())
+                }
+            )
+        }
+        else -> extraSlots.renderCompactExtras?.invoke(module)
     }
 }
 
@@ -165,7 +210,7 @@ private fun DeckBayFullContent(
             }
         )
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            DeckBayModuleSlotBody(module, bindings, extraSlots)
+            DeckBayModuleSlotBody(module, onSelectModule, bindings, extraSlots)
         }
     }
 }
@@ -173,6 +218,7 @@ private fun DeckBayFullContent(
 @Composable
 private fun DeckBayModuleSlotBody(
     module: DeckBayModule,
+    onSelectModule: (DeckBayModule) -> Unit,
     bindings: SharedDeckModuleBayBindings,
     extraSlots: DeckModuleBayExtraSlotRenderers
 ) {
@@ -191,10 +237,41 @@ private fun DeckBayModuleSlotBody(
             callbacks = bindings.quickShelfCallbacks,
             modifier = fill
         )
-        DeckBayModule.WHITEBOARD -> extraSlots.renderWhiteboard?.invoke(fill)
+        DeckBayModule.WHITEBOARD -> {
+            val wb = bindings.whiteboard
+            if (wb != null) {
+                val triggerSend = LocalSketchSendTrigger.current
+                val sendFromThisSlot: (() -> Unit)? = triggerSend?.let { send ->
+                    { send { onSelectModule(DeckBayModule.THEATER) } }
+                }
+                CompositionLocalProvider(LocalSketchToTheaterAction provides sendFromThisSlot) {
+                    UnifiedBayWhiteboardPanel(bindings = wb, modifier = fill)
+                }
+            } else {
+                extraSlots.renderWhiteboard?.invoke(fill)
+            }
+        }
         DeckBayModule.TELEMETRY -> extraSlots.renderTelemetry?.invoke(fill)
         DeckBayModule.LIVE_BOARD -> extraSlots.renderLiveBoard?.invoke(fill)
-        DeckBayModule.THEATER -> extraSlots.renderTheater?.invoke(fill)
+        DeckBayModule.THEATER -> {
+            val th = bindings.theater
+            if (th != null) {
+                SharedCyberTheaterPanel(
+                    state = SharedCyberTheaterState(th.activeSession, th.protectionStage, th.matchup),
+                    callbacks = SharedCyberTheaterCallbacks(th.onSelectMatchup, bindings.onMarkInteraction),
+                    options = SharedCyberTheaterOptions(
+                        isVisible = true,
+                        isLifecycleStarted = th.isLifecycleStarted,
+                        hapticEnabled = bindings.hapticEnabled,
+                        hapticStrength = bindings.hapticStrength,
+                        feedbackPort = bindings.feedbackPort
+                    ),
+                    modifier = fill
+                )
+            } else {
+                extraSlots.renderTheater?.invoke(fill)
+            }
+        }
         DeckBayModule.NONE -> Unit
     }
 }

@@ -954,7 +954,8 @@ object AppStringsEn : AppStrings {
             SketchStatusCode.FILE_TOO_LARGE to "File too large (max 100 MiB)",
             SketchStatusCode.FILE_PICKER_UNAVAILABLE to "System file picker unavailable",
             SketchStatusCode.THEATER_SCENE_EMPTY to "Draw strokes before staging",
-            SketchStatusCode.THEATER_SCENE_APPLIED to "Sent sketch to physics stage"
+            SketchStatusCode.THEATER_SCENE_APPLIED to "Sent sketch to physics stage",
+            SketchStatusCode.CLIPBOARD_PNG_COPIED to "✓ Copied PNG to clipboard"
         )
     }
 

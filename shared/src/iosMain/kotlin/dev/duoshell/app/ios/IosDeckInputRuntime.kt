@@ -69,6 +69,14 @@ internal class IosSessionTerminalSink(
     }
 }
 
+internal data class IosDeckInputRuntimeConfig(
+    val clipboardTextProvider: () -> String? = { UIPasteboard.generalPasteboard.string },
+    val engineFactory: (AppSettings, DeckInputScenario) -> Pair<LiteLocalEngine, EnglishLexicon?> =
+        ::createDefaultIosLocalEngine,
+    val onMarkInteraction: () -> Unit = {},
+    val onRecordKeyImpulse: (dev.duoshell.app.deck.KeySpec) -> Unit = {}
+)
+
 /**
  * Thread-safe iOS runtime owning the classic/T9 ortholinear [DeckKeyActionDispatcher],
  * [LocalChineseInputEngine], clipboard paste routing, and feedback port — mirroring Android's
@@ -79,11 +87,13 @@ internal class IosDeckInputRuntime(
     private val sessionController: IosDuoShellSessionController,
     private val settingsRepo: AppSettingsRepository,
     feedbackBridge: IosHostFeedbackBridge,
-    private val clipboardTextProvider: () -> String? = { UIPasteboard.generalPasteboard.string },
-    private val engineFactory: (AppSettings, DeckInputScenario) -> Pair<LiteLocalEngine, EnglishLexicon?> =
-        ::createDefaultIosLocalEngine,
-    private val onMarkInteraction: () -> Unit = {}
+    config: IosDeckInputRuntimeConfig = IosDeckInputRuntimeConfig()
 ) {
+    private val clipboardTextProvider: () -> String? = config.clipboardTextProvider
+    private val engineFactory: (AppSettings, DeckInputScenario) -> Pair<LiteLocalEngine, EnglishLexicon?> =
+        config.engineFactory
+    private val onMarkInteraction: () -> Unit = config.onMarkInteraction
+    private val onRecordKeyImpulse: (dev.duoshell.app.deck.KeySpec) -> Unit = config.onRecordKeyImpulse
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     internal val terminalSink = IosSessionTerminalSink(sessionController)
     val feedbackPort: DeckKeyFeedbackPort = IosDeckKeyFeedbackPort(feedbackBridge)
@@ -131,7 +141,8 @@ internal class IosDeckInputRuntime(
 
     val keySessionListener: MultiTouchKeySessionListener = createDeckKeySessionListener(
         dispatcher = dispatcher,
-        onMarkInteraction = onMarkInteraction
+        onMarkInteraction = onMarkInteraction,
+        onRecordKeyImpulse = onRecordKeyImpulse
     )
 
     init {

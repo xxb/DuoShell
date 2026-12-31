@@ -12,6 +12,8 @@ import dev.duoshell.app.settings.DeckInputScenario
 import dev.duoshell.app.settings.DeckLayoutStyle
 import dev.duoshell.app.settings.DockToolAction
 import dev.duoshell.app.settings.KeyboardMode
+import dev.duoshell.app.settings.TheaterMatchup
+import dev.duoshell.app.settings.TheaterRotationMode
 import dev.duoshell.app.ui.DeckViewportMetrics
 import dev.duoshell.app.ui.adjustBottomPadding
 import dev.duoshell.app.ui.adjustKeypadHeight
@@ -20,6 +22,8 @@ import dev.duoshell.app.ui.adjustPortraitKeypadHeight
 import dev.duoshell.app.ui.adjustSplitLeftDeckWidth
 import dev.duoshell.app.ui.adjustSplitRightDeckWidth
 import dev.duoshell.app.ui.applyOneHandedSideRailSplitterDrag
+import dev.duoshell.app.ui.components.TheaterSignalBus
+import dev.duoshell.app.ui.components.resolveSettingsRotationSelection
 import dev.duoshell.app.ui.selectLeftSplitBayModuleSettings
 import dev.duoshell.app.ui.selectPortraitBayModuleSettings
 import dev.duoshell.app.ui.selectPrimaryBayModuleSettings
@@ -45,13 +49,16 @@ internal data class IosDeckLayoutActions(
     val onSelectLeftSplitBayModule: (DeckBayModule) -> Unit,
     val onSelectPortraitBayModule: (DeckBayModule) -> Unit,
     val onTogglePortraitBayExpanded: () -> Unit,
-    val onSetPortraitBayExpanded: (Boolean) -> Unit
+    val onSetPortraitBayExpanded: (Boolean) -> Unit,
+    val onSelectTheaterMatchup: (TheaterMatchup) -> Unit = {},
+    val onSelectTheaterRotationMode: (TheaterRotationMode, TheaterMatchup?) -> Unit = { _, _ -> }
 )
 
 internal fun createIosDeckLayoutActions(
     settingsRepo: AppSettingsRepository,
     inputRuntime: IosDeckInputRuntime,
-    visibilityHost: IosDeckVisibilityHost = IosDeckVisibilityHost()
+    visibilityHost: IosDeckVisibilityHost = IosDeckVisibilityHost(),
+    theaterSignals: TheaterSignalBus? = null
 ): IosDeckLayoutActions = IosDeckLayoutActions(
     onDragLeftSplitWidth = { dx, w -> settingsRepo.update { adjustSplitLeftDeckWidth(it, dx, w) } },
     onDragRightSplitWidth = { dx, w -> settingsRepo.update { adjustSplitRightDeckWidth(it, -dx, w) } },
@@ -100,5 +107,18 @@ internal fun createIosDeckLayoutActions(
     },
     onSetPortraitBayExpanded = { expanded ->
         visibilityHost.state.portraitBoardActive = expanded
+    },
+    onSelectTheaterMatchup = { matchup ->
+        settingsRepo.update { it.copy(theaterMatchup = matchup, deckBayMigrated = true) }
+        theaterSignals?.notifyManualMatchupSelected()
+    },
+    onSelectTheaterRotationMode = { mode, liveDisplayed ->
+        settingsRepo.update { current ->
+            resolveSettingsRotationSelection(
+                current = current,
+                targetMode = mode,
+                liveDisplayedMatchup = liveDisplayed ?: theaterSignals?.displayedMatchup?.value
+            )
+        }
     }
 )

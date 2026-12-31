@@ -77,18 +77,20 @@ class IosPhase2B2UnifiedDeckTest {
             sessionController = controller,
             settingsRepo = settingsRepo,
             feedbackBridge = DefaultIosHostFeedbackBridge(),
-            clipboardTextProvider = { clipboardText },
-            engineFactory = { settings, scenario ->
-                val bundle = LiteBundledResources.defaultBundle()
-                LocalChineseInputEngine(
-                    dictionary = bundle.pinyinDictionary,
-                    converter = bundle.chineseConverter,
-                    initialMode = LiteSchemaMode.ENGLISH,
-                    initialVariant = settings.chineseVariant,
-                    defaultChineseMode = settings.effectiveChineseInputMode(scenario),
-                    englishLexicon = bundle.englishLexicon
-                ) to bundle.englishLexicon
-            }
+            config = IosDeckInputRuntimeConfig(
+                clipboardTextProvider = { clipboardText },
+                engineFactory = { settings, scenario ->
+                    val bundle = LiteBundledResources.defaultBundle()
+                    LocalChineseInputEngine(
+                        dictionary = bundle.pinyinDictionary,
+                        converter = bundle.chineseConverter,
+                        initialMode = LiteSchemaMode.ENGLISH,
+                        initialVariant = settings.chineseVariant,
+                        defaultChineseMode = settings.effectiveChineseInputMode(scenario),
+                        englishLexicon = bundle.englishLexicon
+                    ) to bundle.englishLexicon
+                }
+            )
         )
         try {
             // Test pure ASCII + Shift dispatch before engine finishes async load.

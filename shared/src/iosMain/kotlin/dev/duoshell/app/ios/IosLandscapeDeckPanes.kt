@@ -27,6 +27,7 @@ import dev.duoshell.app.settings.AppSettings
 import dev.duoshell.app.settings.DeckBayModule
 import dev.duoshell.app.settings.DeckHandMode
 import dev.duoshell.app.settings.DeckInputScenario
+import dev.duoshell.app.settings.IdleProtectionStage
 import dev.duoshell.app.settings.KeyboardMode
 import dev.duoshell.app.ui.DeckCandidateActions
 import dev.duoshell.app.ui.DeckKeyGridBindings
@@ -44,9 +45,13 @@ import dev.duoshell.app.ui.SharedSplitDeckColumn
 import dev.duoshell.app.ui.SharedUpperAuxState
 import dev.duoshell.app.ui.components.AuroraMotionState
 import dev.duoshell.app.ui.components.LocalSideRailMotionSuppressed
+import dev.duoshell.app.ui.components.LocalTheaterSignalBus
 import dev.duoshell.app.ui.components.ModifierIndicatorState
 import dev.duoshell.app.ui.components.OneHandedSideRail
+import dev.duoshell.app.ui.components.TheaterSessionSource
 import dev.duoshell.app.ui.components.VerticalDeckSplitter
+import dev.duoshell.app.ui.components.WhiteboardInputOwner
+import dev.duoshell.app.ui.components.WhiteboardSurfaceBindings
 import dev.duoshell.app.ui.dock.SessionDockState
 import dev.duoshell.app.ui.dock.SharedDockToolCallbacks
 import dev.duoshell.app.ui.dock.SharedDockToolState
@@ -82,7 +87,12 @@ internal data class IosDeckSharedPaneContext(
     val onMarkInteraction: () -> Unit,
     val portraitBoardActive: Boolean,
     val deckAlphaProvider: () -> Float = { 1f },
-    val auroraSuppressed: Boolean = false
+    val auroraSuppressed: Boolean = false,
+    val whiteboardBindings: WhiteboardSurfaceBindings? = null,
+    val whiteboardInputOwner: WhiteboardInputOwner = WhiteboardInputOwner.BAY_STRIP,
+    val activeTheaterSession: TheaterSessionSource? = null,
+    val protectionStage: IdleProtectionStage = IdleProtectionStage.ACTIVE,
+    val isAppForeground: Boolean = true
 )
 
 internal fun Modifier.iosDeckDim(ctx: IosDeckSharedPaneContext): Modifier =
@@ -215,7 +225,7 @@ private fun IosSplitRightWing(ctx: IosDeckSharedPaneContext) {
                 module = settings.primaryBayModule,
                 onSelectModule = ctx.layoutActions.onSelectPrimaryBayModule,
                 ctx = ctx,
-                defaultFallbackModule = DeckBayModule.TRACKPAD,
+                defaultFallbackModule = DeckBayModule.WHITEBOARD,
                 modifier = bayModifier
             )
         },
@@ -340,7 +350,7 @@ private fun IosOneHandedMergedWing(ctx: IosDeckSharedPaneContext, isLeftHanded: 
                     module = settings.primaryBayModule,
                     onSelectModule = ctx.layoutActions.onSelectPrimaryBayModule,
                     ctx = ctx,
-                    defaultFallbackModule = DeckBayModule.TRACKPAD,
+                    defaultFallbackModule = DeckBayModule.WHITEBOARD,
                     modifier = bayModifier
                 )
             },
@@ -375,8 +385,12 @@ private fun IosOneHandedSideRailSlot(
     val metrics = ctx.metrics
     if (metrics.effectiveSideRailWidthDp <= 0f) return
     val settings = ctx.settings
+    val theaterSignals = LocalTheaterSignalBus.current
     val railOnKeyDown: (KeySpec) -> Unit = if (useIntegratedDuoIme) {
-        { spec -> ctx.extensionRouter.dispatchSideRailKey(spec) }
+        { spec ->
+            theaterSignals?.recordKeySpec(spec)
+            ctx.extensionRouter.dispatchSideRailKey(spec)
+        }
     } else {
         ctx.gridBindings.onKeyDown
     }

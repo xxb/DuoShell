@@ -190,7 +190,7 @@ private fun IosPortraitBottomDeckBody(ctx: IosDeckSharedPaneContext) {
                             }
                         },
                         ctx = ctx,
-                        defaultFallbackModule = DeckBayModule.TRACKPAD,
+                        defaultFallbackModule = DeckBayModule.WHITEBOARD,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -249,7 +249,7 @@ private fun IosPortraitStripSlot(ctx: IosDeckSharedPaneContext, boardActive: Boo
                     requested = settings.portraitBayModule,
                     capabilities = DuoShellPlatformCapabilities.IosDefault,
                     allowNone = false,
-                    fallback = DeckBayModule.TRACKPAD
+                    fallback = DeckBayModule.WHITEBOARD
                 )
             )
             val bayLabel = if (boardActive) {

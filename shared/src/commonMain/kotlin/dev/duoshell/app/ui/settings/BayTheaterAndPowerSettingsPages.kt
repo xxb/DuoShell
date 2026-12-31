@@ -113,21 +113,21 @@ private fun BoardModuleGroupFlows(
             title = strings.settings.dualScreenBoardModuleLabel,
             selected = settings.dualScreenBayModule,
             allowNone = false,
-            fallback = DeckBayModule.TRACKPAD,
+            fallback = DeckBayModule.WHITEBOARD,
             onSelect = { mod -> onUpdate { selectDualScreenBayModuleSettings(it, mod) } }
         )
         BoardSettingsGroup.PORTRAIT -> DeckBayModuleChipFlow(
             title = strings.settings.portraitBoardModuleLabel,
             selected = settings.portraitBayModule,
             allowNone = false,
-            fallback = DeckBayModule.TRACKPAD,
+            fallback = DeckBayModule.WHITEBOARD,
             onSelect = { mod -> onUpdate { selectPortraitBayModuleSettings(it, mod) } }
         )
         BoardSettingsGroup.LANDSCAPE_SINGLE -> {
             DeckBayModuleChipFlow(
                 title = strings.settings.primaryBayLabel,
                 selected = settings.primaryBayModule,
-                fallback = DeckBayModule.TRACKPAD,
+                fallback = DeckBayModule.WHITEBOARD,
                 onSelect = { mod ->
                     onUpdate {
                         it.copy(
