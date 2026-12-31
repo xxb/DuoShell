@@ -27,6 +27,8 @@ import dev.duoshell.app.settings.resolveActiveInputScenario
 import dev.duoshell.app.ui.components.LocalTheaterDisplaySignalPort
 import dev.duoshell.app.ui.components.resolveSettingsHighlightedMatchup
 import dev.duoshell.app.ui.components.resolveSettingsRotationSelection
+import dev.duoshell.app.ui.components.resolveSupportedBayModule
+import dev.duoshell.app.ui.components.supportedDeckBayModules
 import dev.duoshell.app.ui.i18n.LocalAppStrings
 import dev.duoshell.app.ui.selectDualScreenBayModuleSettings
 import dev.duoshell.app.ui.selectPortraitBayModuleSettings
@@ -85,15 +87,17 @@ internal fun ModuleBayTheaterSettingsPage(
         }
     }
 
-    SettingsSectionCard(visualTheme = settings.visualTheme, intensity = settings.neonGlassIntensity) {
-        Text(
-            text = strings.settings.settingsSectionTheater,
-            color = tokens.primaryAccent,
-            fontWeight = FontWeight.Bold,
-            fontFamily = LocalCyberMonoFont.current,
-            fontSize = 12.sp
-        )
-        TheaterBaySettingsSection(settings = settings, onUpdate = onUpdate)
+    if (DeckBayModule.THEATER in capabilities.supportedBayModules) {
+        SettingsSectionCard(visualTheme = settings.visualTheme, intensity = settings.neonGlassIntensity) {
+            Text(
+                text = strings.settings.settingsSectionTheater,
+                color = tokens.primaryAccent,
+                fontWeight = FontWeight.Bold,
+                fontFamily = LocalCyberMonoFont.current,
+                fontSize = 12.sp
+            )
+            TheaterBaySettingsSection(settings = settings, onUpdate = onUpdate)
+        }
     }
 }
 
@@ -109,18 +113,21 @@ private fun BoardModuleGroupFlows(
             title = strings.settings.dualScreenBoardModuleLabel,
             selected = settings.dualScreenBayModule,
             allowNone = false,
+            fallback = DeckBayModule.TRACKPAD,
             onSelect = { mod -> onUpdate { selectDualScreenBayModuleSettings(it, mod) } }
         )
         BoardSettingsGroup.PORTRAIT -> DeckBayModuleChipFlow(
             title = strings.settings.portraitBoardModuleLabel,
             selected = settings.portraitBayModule,
             allowNone = false,
+            fallback = DeckBayModule.TRACKPAD,
             onSelect = { mod -> onUpdate { selectPortraitBayModuleSettings(it, mod) } }
         )
         BoardSettingsGroup.LANDSCAPE_SINGLE -> {
             DeckBayModuleChipFlow(
                 title = strings.settings.primaryBayLabel,
                 selected = settings.primaryBayModule,
+                fallback = DeckBayModule.TRACKPAD,
                 onSelect = { mod ->
                     onUpdate {
                         it.copy(
@@ -134,6 +141,7 @@ private fun BoardModuleGroupFlows(
             DeckBayModuleChipFlow(
                 title = strings.settings.leftSplitBayLabel,
                 selected = settings.effectiveLeftSplitBayModule(),
+                fallback = DeckBayModule.QUICK_SHELF,
                 onSelect = { mod ->
                     onUpdate {
                         it.copy(
@@ -154,18 +162,17 @@ private fun DeckBayModuleChipFlow(
     title: String,
     selected: DeckBayModule,
     allowNone: Boolean = true,
+    fallback: DeckBayModule = DeckBayModule.TRACKPAD,
     onSelect: (DeckBayModule) -> Unit
 ) {
     val strings = LocalAppStrings.current
-    val modules = if (allowNone) {
-        DeckBayModule.entries
-    } else {
-        DeckBayModule.entries.filter { it != DeckBayModule.NONE }
-    }
+    val capabilities = LocalPlatformCapabilities.current
+    val modules = supportedDeckBayModules(capabilities, allowNone)
+    val effectiveSelected = resolveSupportedBayModule(selected, capabilities, allowNone, fallback)
     SettingsLabeledChipFlow(title = title) {
         modules.forEach { module ->
             FilterChip(
-                selected = selected == module,
+                selected = effectiveSelected == module,
                 onClick = { onSelect(module) },
                 label = { Text(strings.deckBayModuleSettingsLabel(module), fontSize = 12.sp) }
             )

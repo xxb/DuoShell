@@ -6,7 +6,6 @@
 
 package dev.duoshell.app.ios
 
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -24,6 +23,7 @@ import dev.duoshell.app.feedback.LocalBandInstrumentConfig
 import dev.duoshell.app.feedback.LocalKeySoundStyle
 import dev.duoshell.app.ime.duo.IntegratedExtensionButtonRouter
 import dev.duoshell.app.settings.AppSettings
+import dev.duoshell.app.settings.DeckBayModule
 import dev.duoshell.app.settings.DeckHandMode
 import dev.duoshell.app.settings.DeckInputScenario
 import dev.duoshell.app.settings.KeyboardMode
@@ -75,7 +75,11 @@ internal data class IosDeckSharedPaneContext(
     val feedbackPort: DeckKeyFeedbackPort,
     val extensionRouter: IntegratedExtensionButtonRouter,
     val onStrikeContact: () -> Unit,
-    val onOpenSettings: () -> Unit
+    val onOpenSettings: () -> Unit,
+    val quickShelfHistory: IosQuickShelfHistoryState,
+    val quickShelfCallbacks: IosBayRuntimeCallbacks,
+    val onMarkInteraction: () -> Unit,
+    val portraitBoardActive: Boolean
 )
 
 /**
@@ -146,7 +150,15 @@ private fun IosSplitLeftWing(ctx: IosDeckSharedPaneContext) {
     SharedSplitDeckColumn(
         config = leftConfig,
         gridBindings = ctx.gridBindings,
-        bayContent = { Spacer(it) },
+        bayContent = { bayModifier ->
+            IosDeckModuleBay(
+                module = settings.effectiveLeftSplitBayModule(),
+                onSelectModule = ctx.layoutActions.onSelectLeftSplitBayModule,
+                ctx = ctx,
+                defaultFallbackModule = DeckBayModule.QUICK_SHELF,
+                modifier = bayModifier
+            )
+        },
         bottomDockContent = {
             SharedLeftDeckBottomDock(
                 sessionDockState = ctx.sessionDockState,
@@ -186,7 +198,15 @@ private fun IosSplitRightWing(ctx: IosDeckSharedPaneContext) {
     SharedSplitDeckColumn(
         config = rightConfig,
         gridBindings = ctx.gridBindings,
-        bayContent = { Spacer(it) },
+        bayContent = { bayModifier ->
+            IosDeckModuleBay(
+                module = settings.primaryBayModule,
+                onSelectModule = ctx.layoutActions.onSelectPrimaryBayModule,
+                ctx = ctx,
+                defaultFallbackModule = DeckBayModule.TRACKPAD,
+                modifier = bayModifier
+            )
+        },
         bottomDockContent = {
             SharedRightDeckBottomDock(
                 dockToolState = ctx.dockToolState.copy(hideHandModeControls = false),
@@ -300,7 +320,15 @@ private fun IosOneHandedMergedWing(ctx: IosDeckSharedPaneContext, isLeftHanded: 
         gridBindings = ctx.gridBindings,
         candidateCallbacks = ctx.candidateCallbacks,
         slots = SharedOneHandedColumnSlots(
-            bayContent = { Spacer(it) },
+            bayContent = { bayModifier ->
+                IosDeckModuleBay(
+                    module = settings.primaryBayModule,
+                    onSelectModule = ctx.layoutActions.onSelectPrimaryBayModule,
+                    ctx = ctx,
+                    defaultFallbackModule = DeckBayModule.TRACKPAD,
+                    modifier = bayModifier
+                )
+            },
             integratedDuoImeContent = { panelModifier ->
                 DuoImeKeyboard(
                     state = ctx.imeBindings.duoImeState,

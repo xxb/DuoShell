@@ -120,7 +120,11 @@ class IosModalHostController {
     private val _isModalPresented = MutableStateFlow(false)
     val isModalPresented: StateFlow<Boolean> = _isModalPresented.asStateFlow()
 
+    private val _isAppForeground = MutableStateFlow(true)
+    val isAppForeground: StateFlow<Boolean> = _isAppForeground.asStateFlow()
+
     private var quickMenuOpen = false
+    private var screensaverActive = false
 
     fun openHostManager() {
         sharedSynchronized(lock) {
@@ -165,8 +169,13 @@ class IosModalHostController {
             _showHostManager.value = false
             _showSettings.value = false
             quickMenuOpen = false
+            screensaverActive = false
             publishPresentedLocked()
         }
+    }
+
+    fun setAppForeground(foreground: Boolean) {
+        _isAppForeground.value = foreground
     }
 
     internal fun updateQuickMenuOpen(open: Boolean) {
@@ -178,8 +187,17 @@ class IosModalHostController {
         }
     }
 
+    internal fun updateScreensaverActive(active: Boolean) {
+        sharedSynchronized(lock) {
+            if (screensaverActive != active) {
+                screensaverActive = active
+                publishPresentedLocked()
+            }
+        }
+    }
+
     private fun publishPresentedLocked() {
-        _isModalPresented.value = _showHostManager.value || _showSettings.value || quickMenuOpen
+        _isModalPresented.value = _showHostManager.value || _showSettings.value || quickMenuOpen || screensaverActive
     }
 }
 

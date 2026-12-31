@@ -277,6 +277,7 @@ private struct DuoShellWindowRootView: View {
             if scenePhase == .active {
                 DuoShellIosHostRuntime.activeSceneRuntime = runtime
             }
+            runtime.modalController.setAppForeground(foreground: scenePhase == .active)
             runtime.gamepadBridge.setEnabled(isGamepadActive)
             runtime.gamepadBridge.startObservingControllers()
             runtime.keyboardMonitor.start()
@@ -285,6 +286,7 @@ private struct DuoShellWindowRootView: View {
             if phase == .active {
                 DuoShellIosHostRuntime.activeSceneRuntime = runtime
             }
+            runtime.modalController.setAppForeground(foreground: phase == .active)
         }
         .onChange(of: isGamepadActive) { active in
             runtime.gamepadBridge.setEnabled(active)

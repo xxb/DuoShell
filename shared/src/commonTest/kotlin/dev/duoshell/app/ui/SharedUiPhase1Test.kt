@@ -220,7 +220,12 @@ class SharedUiPhase1Test {
             capabilities = DuoShellPlatformCapabilities.IosDefault
         )
         assertEquals(
-            listOf(DockToolAction.LAYOUT_LOCK, DockToolAction.HAND_MODE, DockToolAction.SETTINGS),
+            listOf(
+                DockToolAction.LAYOUT_LOCK,
+                DockToolAction.HAND_MODE,
+                DockToolAction.SCREENSAVER,
+                DockToolAction.SETTINGS
+            ),
             iosEntries.map { it.action }
         )
 
@@ -230,13 +235,23 @@ class SharedUiPhase1Test {
         assertTrue(androidCaps.supportsCustomKeySoundSynthesis)
         assertTrue(androidCaps.supportsModuleBay)
         assertTrue(androidCaps.supportsGamepadStickRadar)
+        assertEquals(dev.duoshell.app.settings.DeckBayModule.entries.toSet(), androidCaps.supportedBayModules)
 
         val iosCaps = DuoShellPlatformCapabilities.IosDefault
         assertFalse(iosCaps.supportsScreenOrientationLock)
         assertFalse(iosCaps.supportsRemoteMicForwarding)
         assertFalse(iosCaps.supportsCustomKeySoundSynthesis)
-        assertFalse(iosCaps.supportsModuleBay)
+        assertTrue(iosCaps.supportsModuleBay)
+        assertTrue(iosCaps.supportsOledScreensaver)
         assertFalse(iosCaps.supportsGamepadStickRadar)
         assertTrue(iosCaps.supportsHardwareKeyboardAutoHide)
+        assertEquals(
+            setOf(
+                dev.duoshell.app.settings.DeckBayModule.NONE,
+                dev.duoshell.app.settings.DeckBayModule.TRACKPAD,
+                dev.duoshell.app.settings.DeckBayModule.QUICK_SHELF
+            ),
+            iosCaps.supportedBayModules
+        )
     }
 }

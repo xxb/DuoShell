@@ -84,7 +84,7 @@ internal class IosDeckInputRuntime(
         ::createDefaultIosLocalEngine
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val terminalSink = IosSessionTerminalSink(sessionController)
+    internal val terminalSink = IosSessionTerminalSink(sessionController)
     val feedbackPort: DeckKeyFeedbackPort = IosDeckKeyFeedbackPort(feedbackBridge)
 
     @Volatile

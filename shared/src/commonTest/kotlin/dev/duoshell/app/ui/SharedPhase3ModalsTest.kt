@@ -44,7 +44,7 @@ class SharedPhase3ModalsTest {
             visibleSettingsCategories(DuoShellPlatformCapabilities.AndroidDefault)
         )
         val iosCategories = visibleSettingsCategories(DuoShellPlatformCapabilities.IosDefault)
-        assertFalse(SettingsCategory.BAY_THEATER in iosCategories)
+        assertTrue(SettingsCategory.BAY_THEATER in iosCategories)
         assertFalse(SettingsCategory.POWER in iosCategories)
         assertTrue(SettingsCategory.GENERAL in iosCategories)
         assertTrue(SettingsCategory.APPEARANCE in iosCategories)

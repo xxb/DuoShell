@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -64,10 +65,12 @@ import dev.duoshell.app.ui.components.EnglishBubbleUiState
 import dev.duoshell.app.ui.components.FingerCloudCandidateBubble
 import dev.duoshell.app.ui.components.FloatingCandidateBar
 import dev.duoshell.app.ui.components.HorizontalZoneSplitter
+import dev.duoshell.app.ui.components.LocalBayAllowsNone
 import dev.duoshell.app.ui.components.PortraitControlStripRow
 import dev.duoshell.app.ui.components.QuickMenuDualScreenState
 import dev.duoshell.app.ui.components.deckAuroraBackdrop
 import dev.duoshell.app.ui.components.resolveSpacebarRowHeightWeights
+import dev.duoshell.app.ui.components.resolveSupportedBayModule
 import dev.duoshell.app.ui.dock.DeckBottomDockSeparator
 import dev.duoshell.app.ui.dock.QuickToolButtonSpec
 import dev.duoshell.app.ui.dock.SharedCompactDeckDock
@@ -167,8 +170,31 @@ private fun IosPortraitBottomDeckBody(ctx: IosDeckSharedPaneContext) {
                 )
             }
         }
-        IosPortraitStripSlot(ctx, useIntegratedDuoIme)
-        if (useIntegratedDuoIme) {
+        IosPortraitStripSlot(ctx, boardActive = ctx.portraitBoardActive, useIntegratedDuoIme)
+        if (ctx.portraitBoardActive) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(lowerContentHeightDp.dp)
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            ) {
+                CompositionLocalProvider(LocalBayAllowsNone provides false) {
+                    IosDeckModuleBay(
+                        module = settings.portraitBayModule,
+                        onSelectModule = { target ->
+                            if (target == DeckBayModule.NONE) {
+                                ctx.layoutActions.onSetPortraitBayExpanded(false)
+                            } else {
+                                ctx.layoutActions.onSelectPortraitBayModule(target)
+                            }
+                        },
+                        ctx = ctx,
+                        defaultFallbackModule = DeckBayModule.TRACKPAD,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+        } else if (useIntegratedDuoIme) {
             DuoImeKeyboard(
                 state = ctx.imeBindings.duoImeState,
                 sink = ctx.imeBindings.terminalSink,
@@ -194,11 +220,11 @@ private fun IosPortraitBottomDeckBody(ctx: IosDeckSharedPaneContext) {
 }
 
 @Composable
-private fun IosPortraitStripSlot(ctx: IosDeckSharedPaneContext, useIntegratedDuoIme: Boolean) {
+private fun IosPortraitStripSlot(ctx: IosDeckSharedPaneContext, boardActive: Boolean, useIntegratedDuoIme: Boolean) {
     val settings = ctx.settings
-    val candidateStripActive = !useIntegratedDuoIme &&
+    val candidateStripActive = !boardActive &&
+        !useIntegratedDuoIme &&
         (ctx.imeSnapshot.hasPreEdit || ctx.modifiers.asciiBypassActive)
-    if (!candidateStripActive && (useIntegratedDuoIme || !settings.isStreamlinedLayout)) return
     val strings = LocalAppStrings.current
     val stripHeightDp = if (candidateStripActive && ctx.imeSnapshot.hasPreEdit && !ctx.imeSnapshot.isExpandedWindow) {
         DeckProportionConstraints.PORTRAIT_CANDIDATE_STRIP_HEIGHT_DP
@@ -217,15 +243,32 @@ private fun IosPortraitStripSlot(ctx: IosDeckSharedPaneContext, useIntegratedDuo
                 callbacks = ctx.candidateCallbacks
             )
         } else {
+            val bayShort = strings.deckBayModuleShortLabel(
+                resolveSupportedBayModule(
+                    requested = settings.portraitBayModule,
+                    capabilities = DuoShellPlatformCapabilities.IosDefault,
+                    allowNone = false,
+                    fallback = DeckBayModule.TRACKPAD
+                )
+            )
+            val bayLabel = if (boardActive) {
+                strings.deck.portraitBoardReturnKeyboard
+            } else {
+                "${strings.deck.portraitBayExpandPrefix} · $bayShort"
+            }
+            val showAuxToggle = !boardActive && settings.isStreamlinedLayout
             val auxLabel = if (settings.streamlinedAuxCollapsed) {
                 strings.deck.auxStripRestore
             } else {
                 strings.deck.auxStripCollapse
             }
             PortraitControlStripRow(
-                primaryLabel = auxLabel,
-                primaryHighlighted = settings.streamlinedAuxCollapsed,
-                onPrimaryClick = ctx.layoutActions.onToggleAuxCollapsed
+                primaryLabel = bayLabel,
+                primaryHighlighted = boardActive,
+                onPrimaryClick = ctx.layoutActions.onTogglePortraitBayExpanded,
+                secondaryLabel = if (showAuxToggle) auxLabel else null,
+                secondaryHighlighted = settings.streamlinedAuxCollapsed,
+                onSecondaryClick = if (showAuxToggle) ctx.layoutActions.onToggleAuxCollapsed else null
             )
         }
     }
@@ -590,6 +633,7 @@ internal data class IosQuickMenuActions(
     val onToggleDeckVisibility: () -> Unit,
     val onDockSingleScreenDeck: () -> Unit,
     val onTriggerEinkRefresh: () -> Unit,
+    val onEnterScreensaver: () -> Unit,
     val onOpenSettings: () -> Unit,
     val onDismiss: () -> Unit
 )
@@ -608,7 +652,7 @@ internal fun IosRootQuickMenuOverlay(state: IosQuickMenuHostState, actions: IosQ
             onSelectKeyboardMode = actions.layoutActions.onSelectKeyboardMode,
             onToggleLayoutLock = actions.layoutActions.onToggleLayoutLock,
             onCycleHandMode = actions.layoutActions.onCycleHandMode,
-            onEnterScreensaver = {},
+            onEnterScreensaver = actions.onEnterScreensaver,
             onOpenSshSync = {},
             onOpenSettings = actions.onOpenSettings,
             onDismiss = actions.onDismiss

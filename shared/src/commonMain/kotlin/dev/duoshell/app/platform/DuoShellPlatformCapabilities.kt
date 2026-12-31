@@ -6,6 +6,7 @@ package dev.duoshell.app.platform
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
+import dev.duoshell.app.settings.DeckBayModule
 
 /**
  * Single-source capability flags gating platform-restricted controls inside the shared Compose UI.
@@ -30,7 +31,8 @@ data class DuoShellPlatformCapabilities(
     val supportsRemoteMicForwarding: Boolean,
     val supportsCustomKeySoundSynthesis: Boolean,
     val supportsModuleBay: Boolean,
-    val supportsGamepadStickRadar: Boolean = true
+    val supportsGamepadStickRadar: Boolean = true,
+    val supportedBayModules: Set<DeckBayModule> = DeckBayModule.entries.toSet()
 ) {
     companion object {
         val AndroidDefault: DuoShellPlatformCapabilities = DuoShellPlatformCapabilities(
@@ -49,12 +51,14 @@ data class DuoShellPlatformCapabilities(
             supportsRemoteMicForwarding = true,
             supportsCustomKeySoundSynthesis = true,
             supportsModuleBay = true,
-            supportsGamepadStickRadar = true
+            supportsGamepadStickRadar = true,
+            supportedBayModules = DeckBayModule.entries.toSet()
         )
 
         /**
-         * Phase 3 iOS capability profile. Phase 4 flips module bay, OLED screensaver, and book
-         * reader to `true` as shared modules land.
+         * Phase 4A iOS capability profile enabling shared module bay (trackpad + quick shelf)
+         * and OLED screensaver. Later phases add whiteboard, theaters, telemetry, live board,
+         * and book reader.
          */
         val IosDefault: DuoShellPlatformCapabilities = DuoShellPlatformCapabilities(
             supportsSecondaryDisplay = false,
@@ -63,7 +67,7 @@ data class DuoShellPlatformCapabilities(
             supportsVoiceInput = false,
             supportsRemoteSshSync = false,
             supportsBookReader = false,
-            supportsOledScreensaver = false,
+            supportsOledScreensaver = true,
             supportsHardwareKeyboardAutoHide = true,
             supportsHandModeToggle = true,
             supportsLayoutUnlock = true,
@@ -71,8 +75,13 @@ data class DuoShellPlatformCapabilities(
             supportsScreenOrientationLock = false,
             supportsRemoteMicForwarding = false,
             supportsCustomKeySoundSynthesis = false,
-            supportsModuleBay = false,
-            supportsGamepadStickRadar = false
+            supportsModuleBay = true,
+            supportsGamepadStickRadar = false,
+            supportedBayModules = setOf(
+                DeckBayModule.NONE,
+                DeckBayModule.TRACKPAD,
+                DeckBayModule.QUICK_SHELF
+            )
         )
     }
 }
