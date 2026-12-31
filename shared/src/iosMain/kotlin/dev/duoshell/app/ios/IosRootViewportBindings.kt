@@ -34,12 +34,19 @@ import dev.duoshell.app.settings.AppSettings
 import dev.duoshell.app.settings.AppSettingsRepository
 import dev.duoshell.app.settings.DeckHandMode
 import dev.duoshell.app.settings.DeckInputScenario
+import dev.duoshell.app.settings.DeckVisualTheme
 import dev.duoshell.app.ssh.HostProfile
+import dev.duoshell.app.ssh.OutOfBandExecSession
 import dev.duoshell.app.ui.DeckOverlayAnchorState
 import dev.duoshell.app.ui.OledScreensaverState
 import dev.duoshell.app.ui.components.AuroraMotionState
 import dev.duoshell.app.ui.components.EnglishBubbleUiState
 import dev.duoshell.app.ui.components.ExpandedWhiteboardModal
+import dev.duoshell.app.ui.components.HerdrBoardModalCallbacks
+import dev.duoshell.app.ui.components.HerdrBoardPollingConfig
+import dev.duoshell.app.ui.components.HerdrBoardState
+import dev.duoshell.app.ui.components.HostTelemetryState
+import dev.duoshell.app.ui.components.LocalOrbitalTelemetryFeed
 import dev.duoshell.app.ui.components.LocalSketchHapticSettings
 import dev.duoshell.app.ui.components.LocalSketchSendTrigger
 import dev.duoshell.app.ui.components.LocalSketchTheaterSceneJson
@@ -52,18 +59,28 @@ import dev.duoshell.app.ui.components.LocalWhiteboardInputOwner
 import dev.duoshell.app.ui.components.ScreensaverDisplayState
 import dev.duoshell.app.ui.components.ScreensaverOverlayConfig
 import dev.duoshell.app.ui.components.ScreensaverSessionSnapshot
+import dev.duoshell.app.ui.components.SharedExpandedHerdrBoardModal
+import dev.duoshell.app.ui.components.SharedHerdrBoardPollingEffect
 import dev.duoshell.app.ui.components.SharedOledScreensaverOverlay
+import dev.duoshell.app.ui.components.SharedTelemetryPollingEffect
 import dev.duoshell.app.ui.components.SketchHapticSettings
+import dev.duoshell.app.ui.components.TelemetryPollingRequest
 import dev.duoshell.app.ui.components.TheaterSignalBus
 import dev.duoshell.app.ui.components.resolveTerminalConnectionBannerSpec
+import dev.duoshell.app.ui.components.toHerdrBoardStrings
+import dev.duoshell.app.ui.components.toOrbitalFeed
 import dev.duoshell.app.ui.dock.SessionDockState
 import dev.duoshell.app.ui.dock.resolveNextCloseArmedSessionId
 import dev.duoshell.app.ui.i18n.LocalAppStrings
+import dev.duoshell.app.ui.isLiveBoardSlotVisible
+import dev.duoshell.app.ui.isTelemetrySlotVisible
 import dev.duoshell.app.ui.theme.isEink
 import dev.duoshell.terminal.InlineImePreEdit
 import dev.duoshell.terminal.LocalTerminalPalette
 import dev.duoshell.terminal.TerminalCursorAnchor
+import dev.duoshell.terminal.TerminalPaletteRegistry
 import dev.duoshell.terminal.TerminalPointerController
+import kotlinx.coroutines.flow.drop
 import platform.UIKit.UIImage
 import platform.UIKit.UIPasteboard
 
@@ -96,6 +113,11 @@ internal data class IosRootViewportState(
     val bayCallbacks: IosBayRuntimeCallbacks,
     val theaterSignals: TheaterSignalBus,
     val whiteboardHost: IosWhiteboardHostState,
+    val telemetryState: HostTelemetryState,
+    val herdrBoardState: HerdrBoardState,
+    val expandedHerdrBoardOpen: Boolean,
+    val onExpandHerdrBoard: () -> Unit,
+    val onCloseExpandedHerdrBoard: () -> Unit,
     val onKeyStrike: () -> Unit,
     val onMarkInteraction: () -> Unit,
     val onOpenQuickMenu: () -> Unit,
@@ -163,6 +185,10 @@ internal fun IosRootDeckOverlayLayer(
     val sketchSendTrigger: ((() -> Unit) -> Unit) = remember(state.whiteboardHost) {
         { switchSlot -> state.whiteboardHost.sendToTheater(switchSlot) }
     }
+    val activeOobSession = ctx.liveBay.activeOobSession
+    val orbitalTelemetryFeedProvider = remember(state.telemetryState, activeOobSession?.id) {
+        { state.telemetryState.snapshotFor(activeOobSession?.id).toOrbitalFeed() }
+    }
     CompositionLocalProvider(
         LocalKeyMotionSuppressed provides ctx.settings.visualTheme.isEink,
         LocalDeckKeyFeedbackPort provides state.inputRuntime.feedbackPort,
@@ -171,6 +197,7 @@ internal fun IosRootDeckOverlayLayer(
         LocalTheaterSignalBus provides state.theaterSignals,
         LocalTheaterDisplaySignalPort provides state.theaterSignals,
         LocalTheaterRotationBinding provides rotationBinding,
+        LocalOrbitalTelemetryFeed provides orbitalTelemetryFeedProvider,
         LocalSketchTheaterSceneJson provides ctx.settings.sketchTheaterSceneJson,
         LocalSketchHapticSettings provides SketchHapticSettings(
             enabled = ctx.settings.hapticEnabled,
@@ -232,6 +259,18 @@ internal fun IosRootDeckOverlayLayer(
                     onDismiss = { state.whiteboardHost.expandedModalOpen = false }
                 )
             }
+        }
+        if (state.expandedHerdrBoardOpen) {
+            SharedExpandedHerdrBoardModal(
+                boardState = state.herdrBoardState,
+                activeSession = activeOobSession,
+                callbacks = HerdrBoardModalCallbacks(
+                    onSelectTarget = state.layoutActions.onSelectHerdrBoardTarget,
+                    onRefresh = state.herdrBoardState::requestImmediateRefresh,
+                    onMarkInteraction = state.onMarkInteraction,
+                    onDismiss = state.onCloseExpandedHerdrBoard
+                )
+            )
         }
         IosUnifiedModalsHost(settings = state.settings, metrics = ctx.metrics, services = state.services)
         IosScreensaverOverlaySlot(state)
@@ -319,7 +358,8 @@ internal fun rememberIosViewportBindings(
     onTriggerEinkRefresh: () -> Unit,
     onDismissBanner: (String?) -> Unit,
     onCursorAnchorChanged: (TerminalCursorAnchor?) -> Unit,
-    onTerminalPaneBoundsChanged: (Offset, Int) -> Unit
+    onTerminalPaneBoundsChanged: (Offset, Int) -> Unit,
+    onSelectFontSize: ((Float) -> Unit)? = null
 ): IosTerminalViewportBindings {
     val connectionState by services.sessionController.connectionState.collectAsState()
     val statusMessage by services.sessionController.statusMessage.collectAsState()
@@ -358,6 +398,7 @@ internal fun rememberIosViewportBindings(
     val currentBannerKey = rememberUpdatedState(bannerKey)
     val currentActiveTabId = rememberUpdatedState(activeTabId)
     val currentActiveProfile = rememberUpdatedState(activeProfile)
+    val currentOnSelectFontSize = rememberUpdatedState(onSelectFontSize)
 
     return remember(
         services,
@@ -405,7 +446,12 @@ internal fun rememberIosViewportBindings(
             },
             onFontSizeChange = { nextSp ->
                 onMarkInteraction()
-                setIosTerminalFontSizeSp(services.settingsRepo, nextSp)
+                val override = currentOnSelectFontSize.value
+                if (override != null) {
+                    override(nextSp)
+                } else {
+                    setIosTerminalFontSizeSp(services.settingsRepo, nextSp)
+                }
             },
             onCursorAnchorChanged = onCursorAnchorChanged,
             onTerminalPaneBoundsChanged = onTerminalPaneBoundsChanged
@@ -445,3 +491,86 @@ internal fun createIosKeyboardHostCallbacks(
         feedbackBridge.performKeyHaptic(strong = true)
     }
 )
+
+@Composable
+internal fun IosLiveBayPollingEffects(
+    state: IosRootViewportState,
+    activeOobSession: OutOfBandExecSession?,
+    activeSessionIds: Set<String>,
+    isPortraitLayout: Boolean
+) {
+    val settings = state.settings
+    val deckVisible = state.visibilityHost.isDeckVisible()
+    val boardActive = state.visibilityHost.state.portraitBoardActive
+    SharedTelemetryPollingEffect(
+        telemetryState = state.telemetryState,
+        request = TelemetryPollingRequest(
+            activeSession = activeOobSession,
+            activeSessionIds = activeSessionIds,
+            isTelemetrySlotVisible = isTelemetrySlotVisible(
+                settings = settings,
+                isPortraitLayout = isPortraitLayout,
+                dualScreenActive = false,
+                deckVisible = deckVisible,
+                boardActive = boardActive
+            ),
+            protectionStage = state.screensaver.protectionStage,
+            isUiStarted = state.isAppForeground,
+            supportsLocalTelemetry = false
+        )
+    )
+    SharedHerdrBoardPollingEffect(
+        boardState = state.herdrBoardState,
+        activeSession = activeOobSession,
+        activeSessionIds = activeSessionIds,
+        config = HerdrBoardPollingConfig(
+            isLiveBoardSlotVisible = isLiveBoardSlotVisible(
+                settings = settings,
+                isPortraitLayout = isPortraitLayout,
+                dualScreenActive = false,
+                deckVisible = deckVisible,
+                boardActive = boardActive
+            ) || state.expandedHerdrBoardOpen,
+            protectionStage = state.screensaver.protectionStage,
+            configuredTarget = settings.herdrBoardTarget,
+            configuredHint = settings.herdrBoardHint,
+            isEinkTheme = settings.visualTheme == DeckVisualTheme.EINK_MONOCHROME,
+            strings = LocalAppStrings.current.overlays.toHerdrBoardStrings(),
+            terminalPaletteSpec = TerminalPaletteRegistry.specFor(settings.effectiveTerminalPaletteId()),
+            isUiStarted = state.isAppForeground
+        )
+    )
+}
+
+@Suppress("LongParameterList")
+@Composable
+internal fun BindIosModalScreensaverSync(
+    modalController: IosModalHostController,
+    quickMenuOpen: Boolean,
+    expandedWhiteboardOpen: Boolean,
+    expandedHerdrBoardOpen: Boolean,
+    screensaver: OledScreensaverState,
+    theaterSignals: TheaterSignalBus
+) {
+    LaunchedEffect(quickMenuOpen, modalController) {
+        modalController.updateQuickMenuOpen(quickMenuOpen)
+    }
+    LaunchedEffect(expandedWhiteboardOpen, modalController) {
+        modalController.expandedWhiteboardOpen = expandedWhiteboardOpen
+    }
+    LaunchedEffect(expandedHerdrBoardOpen, modalController) {
+        modalController.expandedHerdrBoardOpen = expandedHerdrBoardOpen
+    }
+    LaunchedEffect(screensaver.isScreensaverActive, modalController) {
+        modalController.updateScreensaverActive(screensaver.isScreensaverActive)
+    }
+    LaunchedEffect(modalController, screensaver, theaterSignals) {
+        modalController.hardwareInteractionSeq.drop(1).collect {
+            val wasScreensaver = screensaver.isScreensaverActive
+            screensaver.dismissScreensaver()
+            if (!wasScreensaver) {
+                theaterSignals.recordAlternatingStrike()
+            }
+        }
+    }
+}

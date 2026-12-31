@@ -111,7 +111,7 @@ private fun DeckBayCompactRow(
         )
         when (module) {
             DeckBayModule.QUICK_SHELF -> DeckBayCompactQuickShelfExtras(bindings)
-            DeckBayModule.WHITEBOARD, DeckBayModule.THEATER ->
+            DeckBayModule.WHITEBOARD, DeckBayModule.THEATER, DeckBayModule.LIVE_BOARD ->
                 DeckBayCompactSharedExtras(module, bindings, extraSlots)
             else -> extraSlots.renderCompactExtras?.invoke(module)
         }
@@ -127,35 +127,41 @@ private fun DeckBayCompactSharedExtras(
     when {
         module == DeckBayModule.WHITEBOARD && bindings.whiteboard != null -> {
             val wb = bindings.whiteboard
-            CompactBayPill(
-                label = "⛶",
-                selected = false,
-                onClick = {
-                    bindings.onMarkInteraction()
-                    wb.onExpandModal()
-                }
-            )
+            CompactBayPill("⛶", false, {
+                bindings.onMarkInteraction()
+                wb.onExpandModal()
+            })
             wb.onPickFile?.let { pickFile ->
-                CompactBayPill(
-                    label = "📎",
-                    selected = false,
-                    onClick = {
-                        bindings.onMarkInteraction()
-                        pickFile()
-                    }
-                )
+                CompactBayPill("📎", false, {
+                    bindings.onMarkInteraction()
+                    pickFile()
+                })
             }
         }
         module == DeckBayModule.THEATER && bindings.theater != null -> {
             val th = bindings.theater
-            CompactBayPill(
-                label = LocalAppStrings.current.theaterMatchupLabel(th.matchup),
-                selected = false,
-                onClick = {
-                    bindings.onMarkInteraction()
-                    th.onSelectMatchup(th.matchup.next())
-                }
-            )
+            CompactBayPill(LocalAppStrings.current.theaterMatchupLabel(th.matchup), false, {
+                bindings.onMarkInteraction()
+                th.onSelectMatchup(th.matchup.next())
+            })
+        }
+        module == DeckBayModule.LIVE_BOARD && bindings.liveBoard != null -> {
+            val lb = bindings.liveBoard
+            val strings = LocalAppStrings.current
+            val label = lb.boardState.snapshotFor(lb.activeSession?.id)?.targetLabel
+                ?.let { "📡 $it" } ?: "📡 ${strings.overlays.herdrBoardPickerFallback}"
+            CompactBayPill(label, false, {
+                bindings.onMarkInteraction()
+                lb.onExpandModal()
+            })
+            CompactBayPill("↻", false, {
+                bindings.onMarkInteraction()
+                lb.onRefresh()
+            })
+            CompactBayPill("⛶", false, {
+                bindings.onMarkInteraction()
+                lb.onExpandModal()
+            })
         }
         else -> extraSlots.renderCompactExtras?.invoke(module)
     }
@@ -232,47 +238,89 @@ private fun DeckBayModuleSlotBody(
             feedbackController = bindings.feedbackPort,
             modifier = fill
         )
-        DeckBayModule.QUICK_SHELF -> QuickShelfPanel(
-            entries = bindings.quickShelfEntries,
-            callbacks = bindings.quickShelfCallbacks,
-            modifier = fill
-        )
-        DeckBayModule.WHITEBOARD -> {
-            val wb = bindings.whiteboard
-            if (wb != null) {
-                val triggerSend = LocalSketchSendTrigger.current
-                val sendFromThisSlot: (() -> Unit)? = triggerSend?.let { send ->
-                    { send { onSelectModule(DeckBayModule.THEATER) } }
-                }
-                CompositionLocalProvider(LocalSketchToTheaterAction provides sendFromThisSlot) {
-                    UnifiedBayWhiteboardPanel(bindings = wb, modifier = fill)
-                }
+        DeckBayModule.QUICK_SHELF -> QuickShelfPanel(bindings.quickShelfEntries, bindings.quickShelfCallbacks, fill)
+        DeckBayModule.WHITEBOARD -> DeckBayWhiteboardSlot(bindings, onSelectModule, extraSlots, fill)
+        DeckBayModule.TELEMETRY -> {
+            val t = bindings.telemetry
+            if (t != null) {
+                SharedHostTelemetryPanel(
+                    telemetryState = t.telemetryState,
+                    activeSession = t.activeSession,
+                    onRefresh = t.onRefresh,
+                    onMarkInteraction = bindings.onMarkInteraction,
+                    modifier = fill,
+                    supportsLocalTelemetry = t.supportsLocalTelemetry
+                )
             } else {
-                extraSlots.renderWhiteboard?.invoke(fill)
+                extraSlots.renderTelemetry?.invoke(fill)
             }
         }
-        DeckBayModule.TELEMETRY -> extraSlots.renderTelemetry?.invoke(fill)
-        DeckBayModule.LIVE_BOARD -> extraSlots.renderLiveBoard?.invoke(fill)
-        DeckBayModule.THEATER -> {
-            val th = bindings.theater
-            if (th != null) {
-                SharedCyberTheaterPanel(
-                    state = SharedCyberTheaterState(th.activeSession, th.protectionStage, th.matchup),
-                    callbacks = SharedCyberTheaterCallbacks(th.onSelectMatchup, bindings.onMarkInteraction),
-                    options = SharedCyberTheaterOptions(
-                        isVisible = true,
-                        isLifecycleStarted = th.isLifecycleStarted,
-                        hapticEnabled = bindings.hapticEnabled,
-                        hapticStrength = bindings.hapticStrength,
-                        feedbackPort = bindings.feedbackPort
+        DeckBayModule.LIVE_BOARD -> {
+            val lb = bindings.liveBoard
+            if (lb != null) {
+                SharedHerdrBoardPanel(
+                    boardState = lb.boardState,
+                    activeSession = lb.activeSession,
+                    callbacks = HerdrBoardPanelCallbacks(
+                        onSelectTarget = lb.onSelectTarget,
+                        onRefresh = lb.onRefresh,
+                        onExpandModal = lb.onExpandModal,
+                        onMarkInteraction = bindings.onMarkInteraction
                     ),
                     modifier = fill
                 )
             } else {
-                extraSlots.renderTheater?.invoke(fill)
+                extraSlots.renderLiveBoard?.invoke(fill)
             }
         }
+        DeckBayModule.THEATER -> DeckBayTheaterSlot(bindings, extraSlots, fill)
         DeckBayModule.NONE -> Unit
+    }
+}
+
+@Composable
+private fun DeckBayWhiteboardSlot(
+    bindings: SharedDeckModuleBayBindings,
+    onSelectModule: (DeckBayModule) -> Unit,
+    extraSlots: DeckModuleBayExtraSlotRenderers,
+    modifier: Modifier
+) {
+    val wb = bindings.whiteboard
+    if (wb != null) {
+        val triggerSend = LocalSketchSendTrigger.current
+        val sendFromThisSlot: (() -> Unit)? = triggerSend?.let { send ->
+            { send { onSelectModule(DeckBayModule.THEATER) } }
+        }
+        CompositionLocalProvider(LocalSketchToTheaterAction provides sendFromThisSlot) {
+            UnifiedBayWhiteboardPanel(bindings = wb, modifier = modifier)
+        }
+    } else {
+        extraSlots.renderWhiteboard?.invoke(modifier)
+    }
+}
+
+@Composable
+private fun DeckBayTheaterSlot(
+    bindings: SharedDeckModuleBayBindings,
+    extraSlots: DeckModuleBayExtraSlotRenderers,
+    modifier: Modifier
+) {
+    val th = bindings.theater
+    if (th != null) {
+        SharedCyberTheaterPanel(
+            state = SharedCyberTheaterState(th.activeSession, th.protectionStage, th.matchup),
+            callbacks = SharedCyberTheaterCallbacks(th.onSelectMatchup, bindings.onMarkInteraction),
+            options = SharedCyberTheaterOptions(
+                isVisible = true,
+                isLifecycleStarted = th.isLifecycleStarted,
+                hapticEnabled = bindings.hapticEnabled,
+                hapticStrength = bindings.hapticStrength,
+                feedbackPort = bindings.feedbackPort
+            ),
+            modifier = modifier
+        )
+    } else {
+        extraSlots.renderTheater?.invoke(modifier)
     }
 }
 

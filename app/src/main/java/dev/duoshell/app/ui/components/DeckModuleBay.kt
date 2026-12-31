@@ -20,7 +20,7 @@ import dev.duoshell.app.settings.DeckBayModule
 import dev.duoshell.app.settings.IdleProtectionStage
 import dev.duoshell.app.settings.TheaterMatchup
 import dev.duoshell.app.ssh.ShellSession
-import dev.duoshell.app.ui.i18n.LocalAppStrings
+import dev.duoshell.app.ssh.asOutOfBandExecSession
 
 internal data class HerdrBoardHostBindings(
     val boardState: HerdrBoardState,
@@ -66,10 +66,12 @@ internal fun DeckModuleBay(
     val lifecycleOwner = LocalLifecycleOwner.current
     val lifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
     val isLifecycleStarted = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+    val herdrBindings = LocalHerdrBoardHostBindings.current
+    val oobSession = remember(bindings.activeSession) { bindings.activeSession?.asOutOfBandExecSession() }
     val sessionSource = remember(bindings.activeSession?.id, bindings.activeSession?.emulator) {
         bindings.activeSession?.let { TheaterSessionSource(sessionId = it.id, emulator = it.emulator) }
     }
-    val sharedBindings = remember(bindings, sessionSource, isLifecycleStarted) {
+    val sharedBindings = remember(bindings, oobSession, sessionSource, herdrBindings, isLifecycleStarted) {
         SharedDeckModuleBayBindings(
             onMarkInteraction = bindings.onMarkInteraction,
             hapticEnabled = bindings.hapticEnabled,
@@ -93,32 +95,24 @@ internal fun DeckModuleBay(
                 onSelectMatchup = bindings.onSelectTheaterMatchup,
                 isLifecycleStarted = isLifecycleStarted
             ),
+            telemetry = SharedDeckBayTelemetryBindings(
+                telemetryState = bindings.telemetryState,
+                activeSession = oobSession,
+                onRefresh = bindings.onTelemetryRefresh,
+                supportsLocalTelemetry = true
+            ),
+            liveBoard = herdrBindings?.let { herdr ->
+                SharedDeckBayLiveBoardBindings(
+                    boardState = herdr.boardState,
+                    activeSession = oobSession,
+                    onSelectTarget = herdr.onSelectTarget,
+                    onRefresh = herdr.onRefresh,
+                    onExpandModal = herdr.onExpandModal
+                )
+            },
             defaultFallbackModule = DeckBayModule.WHITEBOARD
         )
     }
-    val extraSlots = DeckModuleBayExtraSlotRenderers(
-        renderCompactExtras = { mod ->
-            if (mod == DeckBayModule.LIVE_BOARD) {
-                HerdrBoardCompactBayPills(bindings.activeSession, bindings.onMarkInteraction)
-            }
-        },
-        renderTelemetry = { fill ->
-            HostTelemetryPanel(
-                telemetryState = bindings.telemetryState,
-                activeSession = bindings.activeSession,
-                onRefresh = bindings.onTelemetryRefresh,
-                onMarkInteraction = bindings.onMarkInteraction,
-                modifier = fill
-            )
-        },
-        renderLiveBoard = { fill ->
-            HerdrBoardFullBayContent(
-                activeSession = bindings.activeSession,
-                onMarkInteraction = bindings.onMarkInteraction,
-                modifier = fill
-            )
-        }
-    )
     val telemetryFeedProvider = remember(bindings.telemetryState, bindings.activeSession?.id) {
         { bindings.telemetryState.snapshotFor(bindings.activeSession?.id).toOrbitalFeed() }
     }
@@ -127,60 +121,7 @@ internal fun DeckModuleBay(
             module = module,
             onSelectModule = onSelectModule,
             bindings = sharedBindings,
-            extraSlots = extraSlots,
             modifier = modifier
         )
     }
-}
-
-@Composable
-private fun HerdrBoardCompactBayPills(activeSession: ShellSession?, onMarkInteraction: () -> Unit) {
-    val bindings = LocalHerdrBoardHostBindings.current ?: return
-    val strings = LocalAppStrings.current
-    val snapshot = bindings.boardState.snapshotFor(activeSession?.id)
-    val label = snapshot?.targetLabel?.let { "📡 $it" } ?: "📡 ${strings.overlays.herdrBoardPickerFallback}"
-    CompactBayPill(
-        label = label,
-        selected = false,
-        onClick = {
-            onMarkInteraction()
-            bindings.onExpandModal()
-        }
-    )
-    CompactBayPill(
-        label = "↻",
-        selected = false,
-        onClick = {
-            onMarkInteraction()
-            bindings.onRefresh()
-        }
-    )
-    CompactBayPill(
-        label = "⛶",
-        selected = false,
-        onClick = {
-            onMarkInteraction()
-            bindings.onExpandModal()
-        }
-    )
-}
-
-@Composable
-private fun HerdrBoardFullBayContent(
-    activeSession: ShellSession?,
-    onMarkInteraction: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val bindings = LocalHerdrBoardHostBindings.current ?: return
-    HerdrBoardPanel(
-        boardState = bindings.boardState,
-        activeSession = activeSession,
-        callbacks = HerdrBoardPanelCallbacks(
-            onSelectTarget = bindings.onSelectTarget,
-            onRefresh = bindings.onRefresh,
-            onExpandModal = bindings.onExpandModal,
-            onMarkInteraction = onMarkInteraction
-        ),
-        modifier = modifier
-    )
 }

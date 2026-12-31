@@ -33,38 +33,33 @@ class SharedPhase4AModuleBayAndOledTest {
     @Test
     fun bayCapabilityFilteringAndRenderModesMatchContract() {
         val iosCaps = DuoShellPlatformCapabilities.IosDefault
+        assertEquals(DeckBayModule.entries, supportedDeckBayModules(iosCaps, allowNone = true))
         assertEquals(
-            listOf(
+            DeckBayModule.entries.filter { it != DeckBayModule.NONE },
+            supportedDeckBayModules(iosCaps, allowNone = false)
+        )
+        assertEquals(
+            DeckBayModule.TELEMETRY,
+            resolveSupportedBayModule(DeckBayModule.TELEMETRY, iosCaps, allowNone = true)
+        )
+        assertEquals(
+            DeckBayModule.LIVE_BOARD,
+            resolveSupportedBayModule(DeckBayModule.LIVE_BOARD, iosCaps, allowNone = true)
+        )
+        val restrictedCaps = iosCaps.copy(
+            supportedBayModules = setOf(
                 DeckBayModule.WHITEBOARD,
                 DeckBayModule.TRACKPAD,
                 DeckBayModule.QUICK_SHELF,
                 DeckBayModule.THEATER,
                 DeckBayModule.NONE
-            ),
-            supportedDeckBayModules(iosCaps, allowNone = true)
-        )
-        assertEquals(
-            listOf(
-                DeckBayModule.WHITEBOARD,
-                DeckBayModule.TRACKPAD,
-                DeckBayModule.QUICK_SHELF,
-                DeckBayModule.THEATER
-            ),
-            supportedDeckBayModules(iosCaps, allowNone = false)
-        )
-        assertEquals(
-            DeckBayModule.WHITEBOARD,
-            resolveSupportedBayModule(DeckBayModule.WHITEBOARD, iosCaps, allowNone = true)
-        )
-        assertEquals(
-            DeckBayModule.THEATER,
-            resolveSupportedBayModule(DeckBayModule.THEATER, iosCaps, allowNone = true)
+            )
         )
         assertEquals(
             DeckBayModule.QUICK_SHELF,
             resolveSupportedBayModule(
                 requested = DeckBayModule.TELEMETRY,
-                capabilities = iosCaps,
+                capabilities = restrictedCaps,
                 allowNone = true,
                 fallback = DeckBayModule.QUICK_SHELF
             )
@@ -73,7 +68,7 @@ class SharedPhase4AModuleBayAndOledTest {
             DeckBayModule.WHITEBOARD,
             resolveSupportedBayModule(
                 requested = DeckBayModule.LIVE_BOARD,
-                capabilities = iosCaps,
+                capabilities = restrictedCaps,
                 allowNone = true,
                 fallback = DeckBayModule.WHITEBOARD
             )

@@ -128,10 +128,20 @@ class IosModalHostController {
 
     private var quickMenuOpen = false
     private var _expandedWhiteboardOpen = false
+    private var _expandedHerdrBoardOpen = false
     private var screensaverActive = false
 
     val isScreensaverActive: Boolean
         get() = sharedSynchronized(lock) { screensaverActive }
+
+    private val hasAnyModalOpenLocked: Boolean
+        get() = listOf(
+            _showHostManager.value,
+            _showSettings.value,
+            quickMenuOpen,
+            _expandedWhiteboardOpen,
+            _expandedHerdrBoardOpen
+        ).any { it }
 
     internal var expandedWhiteboardOpen: Boolean
         get() = sharedSynchronized(lock) { _expandedWhiteboardOpen }
@@ -139,8 +149,18 @@ class IosModalHostController {
             sharedSynchronized(lock) {
                 if (_expandedWhiteboardOpen != value) {
                     _expandedWhiteboardOpen = value
-                    _isModalPresented.value =
-                        _showHostManager.value || _showSettings.value || quickMenuOpen || _expandedWhiteboardOpen
+                    _isModalPresented.value = hasAnyModalOpenLocked
+                }
+            }
+        }
+
+    internal var expandedHerdrBoardOpen: Boolean
+        get() = sharedSynchronized(lock) { _expandedHerdrBoardOpen }
+        set(value) {
+            sharedSynchronized(lock) {
+                if (_expandedHerdrBoardOpen != value) {
+                    _expandedHerdrBoardOpen = value
+                    _isModalPresented.value = hasAnyModalOpenLocked
                 }
             }
         }
@@ -149,8 +169,7 @@ class IosModalHostController {
         sharedSynchronized(lock) {
             _showSettings.value = false
             _showHostManager.value = true
-            _isModalPresented.value =
-                _showHostManager.value || _showSettings.value || quickMenuOpen || _expandedWhiteboardOpen
+            _isModalPresented.value = hasAnyModalOpenLocked
         }
     }
 
@@ -158,16 +177,14 @@ class IosModalHostController {
         sharedSynchronized(lock) {
             _showSettings.value = false
             _showHostManager.value = !_showHostManager.value
-            _isModalPresented.value =
-                _showHostManager.value || _showSettings.value || quickMenuOpen || _expandedWhiteboardOpen
+            _isModalPresented.value = hasAnyModalOpenLocked
         }
     }
 
     fun dismissHostManager() {
         sharedSynchronized(lock) {
             _showHostManager.value = false
-            _isModalPresented.value =
-                _showHostManager.value || _showSettings.value || quickMenuOpen || _expandedWhiteboardOpen
+            _isModalPresented.value = hasAnyModalOpenLocked
         }
     }
 
@@ -175,16 +192,14 @@ class IosModalHostController {
         sharedSynchronized(lock) {
             _showHostManager.value = false
             _showSettings.value = true
-            _isModalPresented.value =
-                _showHostManager.value || _showSettings.value || quickMenuOpen || _expandedWhiteboardOpen
+            _isModalPresented.value = hasAnyModalOpenLocked
         }
     }
 
     fun dismissSettings() {
         sharedSynchronized(lock) {
             _showSettings.value = false
-            _isModalPresented.value =
-                _showHostManager.value || _showSettings.value || quickMenuOpen || _expandedWhiteboardOpen
+            _isModalPresented.value = hasAnyModalOpenLocked
         }
     }
 
@@ -194,6 +209,7 @@ class IosModalHostController {
             _showSettings.value = false
             quickMenuOpen = false
             _expandedWhiteboardOpen = false
+            _expandedHerdrBoardOpen = false
             screensaverActive = false
             _isModalPresented.value = false
         }
@@ -218,8 +234,7 @@ class IosModalHostController {
         sharedSynchronized(lock) {
             if (quickMenuOpen != open) {
                 quickMenuOpen = open
-                _isModalPresented.value =
-                    _showHostManager.value || _showSettings.value || quickMenuOpen || _expandedWhiteboardOpen
+                _isModalPresented.value = hasAnyModalOpenLocked
             }
         }
     }

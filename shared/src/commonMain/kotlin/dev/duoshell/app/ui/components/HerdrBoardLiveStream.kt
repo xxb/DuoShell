@@ -2,6 +2,8 @@
  * MIT License
  * Copyright (c) 2026 DuoShell Contributors
  */
+@file:Suppress("MatchingDeclarationName")
+
 package dev.duoshell.app.ui.components
 
 import dev.duoshell.app.ssh.HERDR_LIVE_COLOR_FRAME_INTERVAL_MS
@@ -10,7 +12,6 @@ import dev.duoshell.app.ssh.HERDR_LIVE_DEFAULT_ROWS
 import dev.duoshell.app.ssh.HERDR_LIVE_EINK_FRAME_INTERVAL_MS
 import dev.duoshell.terminal.TerminalEmulator
 import kotlin.coroutines.coroutineContext
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -43,7 +44,7 @@ internal class HerdrLiveSessionHolder(
     val emulator: TerminalEmulator
 )
 
-internal data class HerdrLiveObserveConfig(
+data class HerdrLiveObserveConfig(
     val sessionId: String,
     val targetAddress: String,
     val cols: Int,
@@ -52,16 +53,16 @@ internal data class HerdrLiveObserveConfig(
     val maxInitialFailures: Int = HERDR_LIVE_DEFAULT_MAX_INITIAL_FAILURES
 )
 
-internal fun resolveEffectiveHerdrLiveDimensions(cols: Int, rows: Int): Pair<Int, Int> {
+fun resolveEffectiveHerdrLiveDimensions(cols: Int, rows: Int): Pair<Int, Int> {
     val safeCols = if (cols > 0) cols.coerceIn(HERDR_LIVE_MIN_COLS, HERDR_LIVE_MAX_COLS) else HERDR_LIVE_DEFAULT_COLS
     val safeRows = if (rows > 0) rows.coerceIn(HERDR_LIVE_MIN_ROWS, HERDR_LIVE_MAX_ROWS) else HERDR_LIVE_DEFAULT_ROWS
     return safeCols to safeRows
 }
 
-internal fun resolveHerdrLiveFrameIntervalMs(isEinkTheme: Boolean): Long =
+fun resolveHerdrLiveFrameIntervalMs(isEinkTheme: Boolean): Long =
     if (isEinkTheme) HERDR_LIVE_EINK_FRAME_INTERVAL_MS else HERDR_LIVE_COLOR_FRAME_INTERVAL_MS
 
-internal fun shouldRenderHerdrLiveTerminal(
+fun shouldRenderHerdrLiveTerminal(
     viewMode: HerdrBoardViewMode,
     streamStatus: HerdrLiveStreamStatus,
     hasFrame: Boolean,
@@ -71,7 +72,7 @@ internal fun shouldRenderHerdrLiveTerminal(
     hasFrame &&
     emulator != null
 
-internal suspend fun runHerdrLiveObserveLoop(
+suspend fun runHerdrLiveObserveLoop(
     config: HerdrLiveObserveConfig,
     onStatusChanged: (HerdrLiveStreamStatus) -> Unit,
     onBytesReceived: (ByteArray, Int) -> Unit,
@@ -96,8 +97,6 @@ internal suspend fun runHerdrLiveObserveLoop(
             onStatusChanged(HerdrLiveStreamStatus.CONNECTING)
             delay(config.retryDelayMs.coerceAtLeast(50L))
         }
-    } catch (ce: CancellationException) {
-        throw ce
     } finally {
         if (!markedUnavailable) {
             onStatusChanged(HerdrLiveStreamStatus.IDLE)

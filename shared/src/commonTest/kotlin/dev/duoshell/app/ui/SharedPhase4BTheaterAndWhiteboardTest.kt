@@ -30,12 +30,14 @@ import kotlin.test.assertTrue
 
 class SharedPhase4BTheaterAndWhiteboardTest {
     @Test
-    fun iosCapabilitiesEnableWhiteboardAndTheaterOnly() {
+    fun iosCapabilitiesEnableWhiteboardTheaterTelemetryAndLiveBoard() {
         val iosCaps = DuoShellPlatformCapabilities.IosDefault
         assertTrue(DeckBayModule.WHITEBOARD in iosCaps.supportedBayModules)
         assertTrue(DeckBayModule.THEATER in iosCaps.supportedBayModules)
+        assertTrue(DeckBayModule.TELEMETRY in iosCaps.supportedBayModules)
+        assertTrue(DeckBayModule.LIVE_BOARD in iosCaps.supportedBayModules)
         assertEquals(
-            DeckBayModule.WHITEBOARD,
+            DeckBayModule.TELEMETRY,
             resolveSupportedBayModule(DeckBayModule.TELEMETRY, iosCaps, allowNone = true, DeckBayModule.WHITEBOARD)
         )
         assertEquals(

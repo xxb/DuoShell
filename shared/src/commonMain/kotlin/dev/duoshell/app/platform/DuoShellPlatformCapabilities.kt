@@ -56,9 +56,9 @@ data class DuoShellPlatformCapabilities(
         )
 
         /**
-         * Phase 4B iOS capability profile enabling shared module bay (whiteboard, trackpad,
-         * quick shelf, theaters) and OLED screensaver. Later phases add telemetry, live board,
-         * and book reader.
+         * Phase 4C iOS capability profile enabling the full shared module bay (whiteboard,
+         * trackpad, quick shelf, telemetry, live board, theaters) and OLED screensaver.
+         * Phase 4D adds the shared E-Ink book reader overlay.
          */
         val IosDefault: DuoShellPlatformCapabilities = DuoShellPlatformCapabilities(
             supportsSecondaryDisplay = false,
@@ -77,13 +77,7 @@ data class DuoShellPlatformCapabilities(
             supportsCustomKeySoundSynthesis = false,
             supportsModuleBay = true,
             supportsGamepadStickRadar = false,
-            supportedBayModules = setOf(
-                DeckBayModule.WHITEBOARD,
-                DeckBayModule.TRACKPAD,
-                DeckBayModule.QUICK_SHELF,
-                DeckBayModule.THEATER,
-                DeckBayModule.NONE
-            )
+            supportedBayModules = DeckBayModule.entries.toSet()
         )
     }
 }

@@ -12,6 +12,26 @@ private final class RecordingSshHandle: IosSshConnectionHandle {
     }
     func resizePty(cols: Int32, rows: Int32) {}
     func disconnect() {}
+    func execOutOfBand(
+        command: String,
+        timeoutMs: Int64,
+        maxOutputBytes: Int32,
+        onComplete: @escaping (IosOutOfBandExecResult) -> Void
+    ) -> any IosOutOfBandStreamHandle {
+        onComplete(IosOutOfBandExecResult(output: nil, errorMessage: "unused", timedOut: false))
+        return NoOpOobStreamHandle()
+    }
+    func streamOutOfBandPty(
+        command: String,
+        cols: Int32,
+        rows: Int32,
+        connectTimeoutMs: Int32,
+        onChunk: @escaping (KotlinByteArray) -> Void,
+        onClosed: @escaping (IosOutOfBandStreamClose) -> Void
+    ) -> any IosOutOfBandStreamHandle {
+        onClosed(IosOutOfBandStreamClose(exitCode: 0, errorMessage: nil))
+        return NoOpOobStreamHandle()
+    }
 }
 
 private final class RecordingTransportFactory: IosSshTransportFactory {

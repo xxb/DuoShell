@@ -10,6 +10,8 @@ import dev.duoshell.app.platform.SharedLock
 import dev.duoshell.app.platform.sharedSynchronized
 import dev.duoshell.app.ssh.HostProfile
 import dev.duoshell.app.ssh.HostSecret
+import dev.duoshell.app.ssh.OutOfBandExecSession
+import dev.duoshell.app.ssh.buildSshSourceTag
 import dev.duoshell.terminal.TerminalEmulator
 import kotlin.concurrent.AtomicInt
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +50,7 @@ class IosDuoShellSessionController(
     private var nextTabSeq: Int = 1
 
     private val tabList = mutableListOf<IosTerminalTabState>()
+    private val tabOobSessions = mutableMapOf<String, IosTabOutOfBandSession>()
     private var currentActiveTab: IosTerminalTabState
 
     private val _profiles = MutableStateFlow(
@@ -70,6 +73,13 @@ class IosDuoShellSessionController(
     val emulator: TerminalEmulator
         get() = _activeEmulator.value
 
+    private val _activeOutOfBandSession: MutableStateFlow<OutOfBandExecSession>
+    val activeOutOfBandSession: StateFlow<OutOfBandExecSession>
+        get() = _activeOutOfBandSession.asStateFlow()
+
+    private val _activeHerdrTerminal = MutableStateFlow<String?>(null)
+    val activeHerdrTerminal: StateFlow<String?> = _activeHerdrTerminal.asStateFlow()
+
     private val _connectionState = MutableStateFlow(IosSshConnectionState.DISCONNECTED)
     val connectionState: StateFlow<IosSshConnectionState> = _connectionState.asStateFlow()
 
@@ -86,6 +96,7 @@ class IosDuoShellSessionController(
         _tabs = MutableStateFlow(listOf(initialTab.toSnapshot(isActive = true)))
         _activeTabId = MutableStateFlow(initialTab.id)
         _activeEmulator = MutableStateFlow(initialTab.emulator)
+        _activeOutOfBandSession = MutableStateFlow(tabOobSessions.getValue(initialTab.id))
         sharedSynchronized(GlobalIosProfileStoreLock) {
             GlobalActiveIosControllers.add(this)
         }
@@ -145,8 +156,10 @@ class IosDuoShellSessionController(
                 target.epoch++
                 val prevHandle = target.handle
                 target.handle = null
+                target.herdrTerminal = null
                 target.localLineBuffer.clear()
                 tabList.removeAt(idx)
+                tabOobSessions.remove(tabId)
 
                 val replacementActive = if (tabList.isEmpty()) {
                     val fresh = allocateLocalTabLocked(title = "Local Sandbox")
@@ -165,6 +178,7 @@ class IosDuoShellSessionController(
             }
         }
         target.emulator.onWriteBack = null
+        target.emulator.onUserVarChanged = null
         handleToClose?.disconnect()
         syncTabDimensions(newlyActive)
     }
@@ -344,7 +358,10 @@ class IosDuoShellSessionController(
             sharedSynchronized(GlobalIosProfileStoreLock) {
                 GlobalActiveIosControllers.remove(this)
             }
-            val snapshotTabs = sharedSynchronized(lock) { tabList.toList() }
+            val snapshotTabs = sharedSynchronized(lock) {
+                tabOobSessions.clear()
+                tabList.toList()
+            }
             val handlesToClose = mutableListOf<IosSshConnectionHandle>()
             for (tab in snapshotTabs) {
                 sharedSynchronized(tab.terminalIoLock) {
@@ -353,13 +370,46 @@ class IosDuoShellSessionController(
                         tab.epoch++
                         tab.handle?.let { handlesToClose += it }
                         tab.handle = null
+                        tab.herdrTerminal = null
                         tab.localLineBuffer.clear()
                     }
                 }
                 tab.emulator.onWriteBack = null
+                tab.emulator.onUserVarChanged = null
             }
             for (handle in handlesToClose) {
                 handle.disconnect()
+            }
+        }
+    }
+
+    internal fun canRunOutOfBandExec(tab: IosTerminalTabState): Boolean = activeHandleFor(tab) != null
+
+    internal fun activeHandleFor(tab: IosTerminalTabState): IosSshConnectionHandle? = sharedSynchronized(lock) {
+        if (disposed.value == 0 && !tab.closed && tab.connectionState == IosSshConnectionState.CONNECTED) {
+            tab.handle
+        } else {
+            null
+        }
+    }
+
+    internal fun activeSourceTagFor(tab: IosTerminalTabState): String? = sharedSynchronized(lock) {
+        val handle = tab.handle
+        val profile = tab.profile
+        val live = disposed.value == 0 && !tab.closed && tab.connectionState == IosSshConnectionState.CONNECTED
+        if (live && handle != null && profile != null) {
+            buildSshSourceTag(profile.username, profile.host, profile.port, handle.hashCode())
+        } else {
+            null
+        }
+    }
+
+    private fun handleTabHerdrTerminalChanged(tab: IosTerminalTabState, value: String?) {
+        sharedSynchronized(lock) {
+            if (disposed.value != 0 || tab.closed) return
+            tab.herdrTerminal = value
+            if (currentActiveTab.id == tab.id) {
+                _activeHerdrTerminal.value = value
             }
         }
     }
@@ -372,16 +422,28 @@ class IosDuoShellSessionController(
             initialTitle = title,
             initialCols = currentCols,
             initialRows = currentRows,
-            onWriteBack = { bytes -> sendInputBytesToTab(tabRef, bytes) }
+            onWriteBack = { bytes -> sendInputBytesToTab(tabRef, bytes) },
+            onHerdrTerminalChanged = { value -> handleTabHerdrTerminalChanged(tabRef, value) }
         )
+        tabOobSessions[id] = IosTabOutOfBandSession(this, tabRef)
         return tabRef
     }
 
     private fun publishActiveTabStateLocked() {
         val active = currentActiveTab
+        for (tab in tabList) {
+            tab.mappedConnectionState.value = mapIosConnectionState(
+                state = tab.connectionState,
+                hasProfile = tab.profile != null
+            ).first
+            tab.hostProfileFlow.value = tab.profile
+            tab.titleFlow.value = tab.title
+        }
         _tabs.value = tabList.map { it.toSnapshot(isActive = it.id == active.id) }
         _activeTabId.value = active.id
         _activeEmulator.value = active.emulator
+        _activeOutOfBandSession.value = tabOobSessions.getValue(active.id)
+        _activeHerdrTerminal.value = active.herdrTerminal
         _connectionState.value = active.connectionState
         _statusMessage.value = active.statusMessage
         _activeProfile.value = active.profile
@@ -425,6 +487,7 @@ class IosDuoShellSessionController(
                 tab.epoch++
                 val existing = tab.handle
                 tab.handle = null
+                tab.herdrTerminal = null
                 tab.localLineBuffer.clear()
                 tab.profile = null
                 tab.connectionState = IosSshConnectionState.DISCONNECTED
@@ -450,6 +513,7 @@ class IosDuoShellSessionController(
                 sharedSynchronized(lock) {
                     if (tab.closed) return
                     tab.epoch++
+                    tab.herdrTerminal = null
                     tab.connectionState = IosSshConnectionState.ERROR
                     tab.statusMessage = "SSH transport unavailable"
                     publishActiveTabStateLocked()
@@ -471,6 +535,7 @@ class IosDuoShellSessionController(
                 if (tab.closed) return
                 previousHandle = tab.handle
                 tab.handle = null
+                tab.herdrTerminal = null
                 tab.epoch++
                 epoch = tab.epoch
                 cols = currentCols
@@ -560,6 +625,7 @@ class IosDuoShellSessionController(
                 if (failedOrClosed) {
                     tab.epoch++
                     tab.handle = null
+                    tab.herdrTerminal = null
                     tab.profile = null
                     if (state == IosSshConnectionState.DISCONNECTED) {
                         tab.title = "Local Sandbox"

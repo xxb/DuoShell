@@ -18,29 +18,9 @@ import dev.duoshell.app.platform.MonotonicClock
 import dev.duoshell.app.settings.AppSettings
 import dev.duoshell.app.settings.IdleProtectionStage
 import dev.duoshell.app.settings.TheaterMatchup
-import dev.duoshell.app.ssh.HostTelemetrySnapshot
 import dev.duoshell.app.ssh.ShellSession
 
 val LocalTheaterTelemetryState = compositionLocalOf<HostTelemetryState?> { null }
-
-internal fun HostTelemetrySnapshot?.toOrbitalFeed(): OrbitalTelemetryFeed {
-    if (this == null) return OrbitalTelemetryFeed(hasLiveTelemetry = false)
-    val cpu = safeUnitRatio(cpuPercent, 100f)
-    val mem = safeUnitRatio(memory?.usedPercent, 100f)
-    val net = safeUnitRatio(totalNetBytesPerSec?.toFloat(), 5_000_000f)
-    val peakGpu = gpus.mapNotNull { it.utilizationPercent?.takeIf(Float::isFinite) }.maxOrNull()
-    val gpu = safeUnitRatio(peakGpu, 100f)
-    return OrbitalTelemetryFeed(
-        cpuRatio = cpu,
-        memRatio = mem,
-        netRatio = net,
-        gpuRatio = gpu,
-        hasLiveTelemetry = true
-    )
-}
-
-private fun safeUnitRatio(value: Float?, scale: Float): Float =
-    if (value == null || !value.isFinite() || scale <= 0f) 0f else (value / scale).coerceIn(0f, 1f)
 
 /**
  * Thin Android host wrapper bridging [LocalLifecycleOwner], [ShellSession], and

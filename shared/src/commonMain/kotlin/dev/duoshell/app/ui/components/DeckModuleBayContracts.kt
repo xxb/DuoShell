@@ -15,6 +15,7 @@ import dev.duoshell.app.platform.DuoShellPlatformCapabilities
 import dev.duoshell.app.settings.DeckBayModule
 import dev.duoshell.app.settings.IdleProtectionStage
 import dev.duoshell.app.settings.TheaterMatchup
+import dev.duoshell.app.ssh.OutOfBandExecSession
 
 val LocalBayAllowsNone = compositionLocalOf { true }
 
@@ -61,6 +62,23 @@ data class SharedDeckBayTheaterBindings(
 )
 
 @Stable
+data class SharedDeckBayTelemetryBindings(
+    val telemetryState: HostTelemetryState,
+    val activeSession: OutOfBandExecSession?,
+    val onRefresh: () -> Unit,
+    val supportsLocalTelemetry: Boolean = false
+)
+
+@Stable
+data class SharedDeckBayLiveBoardBindings(
+    val boardState: HerdrBoardState,
+    val activeSession: OutOfBandExecSession?,
+    val onSelectTarget: (targetAddress: String, targetHint: String) -> Unit,
+    val onRefresh: () -> Unit,
+    val onExpandModal: () -> Unit
+)
+
+@Stable
 data class SharedDeckModuleBayBindings(
     val onMarkInteraction: () -> Unit,
     val hapticEnabled: Boolean,
@@ -72,6 +90,8 @@ data class SharedDeckModuleBayBindings(
     val quickShelfCallbacks: QuickShelfCallbacks = QuickShelfCallbacks(),
     val whiteboard: WhiteboardSurfaceBindings? = null,
     val theater: SharedDeckBayTheaterBindings? = null,
+    val telemetry: SharedDeckBayTelemetryBindings? = null,
+    val liveBoard: SharedDeckBayLiveBoardBindings? = null,
     val defaultFallbackModule: DeckBayModule = DeckBayModule.TRACKPAD
 )
 

@@ -150,4 +150,72 @@ final class SwiftNioSshTransportTests: XCTestCase {
         XCTAssertTrue(unsupported.contains("password"))
         XCTAssertTrue(unsupported.contains("publickey"))
     }
+
+    func testBoundedByteAccumulatorTruncatesAtLimit() {
+        var acc = BoundedByteAccumulator(limitBytes: 5)
+        acc.append(Array("abc".utf8))
+        XCTAssertFalse(acc.truncated)
+        acc.append(Array("defg".utf8))
+        XCTAssertTrue(acc.truncated)
+        XCTAssertEqual(acc.count, 5)
+        XCTAssertEqual(acc.utf8String(), "abcde")
+    }
+
+    func testOutOfBandExecStateMachineHandlesSuccessFailureSignalAndTimeout() {
+        var ok = SshOutOfBandExecStateMachine(maxStdoutBytes: 2048)
+        ok.onExecSuccess()
+        ok.onStdout(Array("hello".utf8))
+        ok.onExitStatus(0)
+        let okResult = ok.makeResult(timedOut: false, timeoutMs: 1_000)
+        XCTAssertEqual(okResult.output, "hello")
+        XCTAssertNil(okResult.errorMessage)
+        XCTAssertFalse(okResult.timedOut)
+
+        var err = SshOutOfBandExecStateMachine(maxStdoutBytes: 2048)
+        err.onStderr(Array("denied".utf8))
+        err.onExitStatus(1)
+        let errResult = err.makeResult(timedOut: false, timeoutMs: 1_000)
+        XCTAssertNil(errResult.output)
+        XCTAssertEqual(errResult.errorMessage, "denied")
+
+        var sig = SshOutOfBandExecStateMachine(maxStdoutBytes: 2048)
+        sig.onExitSignal("TERM")
+        let sigResult = sig.makeResult(timedOut: false, timeoutMs: 1_000)
+        XCTAssertTrue(sigResult.errorMessage?.contains("TERM") == true)
+
+        let timeoutResult = ok.makeResult(timedOut: true, timeoutMs: 500)
+        XCTAssertTrue(timeoutResult.timedOut)
+        XCTAssertNil(timeoutResult.output)
+    }
+
+    func testOutOfBandObserveStateMachineAndRegistryCancelAll() {
+        var machine = SshOutOfBandObserveStateMachine()
+        XCTAssertEqual(machine.onChannelSuccess(), .sendExecRequest)
+        XCTAssertEqual(machine.onChannelSuccess(), .enterStreaming)
+        XCTAssertEqual(machine.requestCancel(), .sendDetachAndClose)
+        let cancelledClose = machine.makeCloseResult(error: nil)
+        XCTAssertEqual(cancelledClose.exitCode, 0)
+        XCTAssertNil(cancelledClose.errorMessage)
+
+        var rejected = SshOutOfBandObserveStateMachine()
+        if case .closeWithError = rejected.onChannelFailure() {
+            // expected
+        } else {
+            XCTFail("Expected closeWithError on PTY rejection")
+        }
+
+        final class SpyHandle: IosOutOfBandStreamHandle {
+            var cancelCount = 0
+            func cancel() { cancelCount += 1 }
+        }
+        let registry = OobSubchannelRegistry()
+        let h1 = SpyHandle()
+        let h2 = SpyHandle()
+        _ = registry.register(h1)
+        let id2 = registry.register(h2)
+        registry.remove(id2)
+        registry.cancelAll()
+        XCTAssertEqual(h1.cancelCount, 1)
+        XCTAssertEqual(h2.cancelCount, 0)
+    }
 }

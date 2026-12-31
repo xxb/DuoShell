@@ -450,6 +450,7 @@ private final class SwiftNioSshConnectionHandle: IosSshConnectionHandle {
     private let onStateChanged: (IosSshConnectionState, String?) -> Void
 
     private let lock = NSLock()
+    private let oobRegistry = OobSubchannelRegistry()
     private var latestCols: Int
     private var latestRows: Int
     private var parentChannel: Channel?
@@ -580,8 +581,61 @@ private final class SwiftNioSshConnectionHandle: IosSshConnectionHandle {
             parentChannel = nil
             return (c, p)
         }
+        oobRegistry.cancelAll()
         child?.close(promise: nil)
         parent?.close(promise: nil)
+    }
+
+    func execOutOfBand(
+        command: String,
+        timeoutMs: Int64,
+        maxOutputBytes: Int32,
+        onComplete: @escaping (IosOutOfBandExecResult) -> Void
+    ) -> any IosOutOfBandStreamHandle {
+        let parent: Channel? = withLock {
+            guard !disconnected, childChannel != nil else { return nil }
+            return parentChannel
+        }
+        guard let parent else {
+            onComplete(IosOutOfBandExecResult(output: nil, errorMessage: "SSH session not connected", timedOut: false))
+            return NoOpOobStreamHandle()
+        }
+        return startSwiftNioOutOfBandExec(
+            parent: parent,
+            registry: oobRegistry,
+            command: command,
+            timeoutMs: timeoutMs,
+            maxOutputBytes: Int(maxOutputBytes),
+            onComplete: onComplete
+        )
+    }
+
+    func streamOutOfBandPty(
+        command: String,
+        cols: Int32,
+        rows: Int32,
+        connectTimeoutMs: Int32,
+        onChunk: @escaping (KotlinByteArray) -> Void,
+        onClosed: @escaping (IosOutOfBandStreamClose) -> Void
+    ) -> any IosOutOfBandStreamHandle {
+        let parent: Channel? = withLock {
+            guard !disconnected, childChannel != nil else { return nil }
+            return parentChannel
+        }
+        guard let parent else {
+            onClosed(IosOutOfBandStreamClose(exitCode: -1, errorMessage: "SSH session not connected"))
+            return NoOpOobStreamHandle()
+        }
+        return startSwiftNioOutOfBandObservePty(
+            parent: parent,
+            registry: oobRegistry,
+            command: command,
+            cols: Int(cols),
+            rows: Int(rows),
+            connectTimeoutMs: Int(connectTimeoutMs),
+            onChunk: onChunk,
+            onClosed: onClosed
+        )
     }
 
     private func openShellChannel(on parent: Channel) {
@@ -681,6 +735,7 @@ private final class SwiftNioSshConnectionHandle: IosSshConnectionHandle {
             parentChannel = nil
             return (true, c, p)
         }
+        oobRegistry.cancelAll()
         child?.close(promise: nil)
         parent?.close(promise: nil)
         if shouldNotify {

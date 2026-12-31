@@ -6,9 +6,11 @@ package dev.duoshell.app.ios
 
 import dev.duoshell.app.platform.SharedLock
 import dev.duoshell.app.platform.sharedSynchronized
+import dev.duoshell.app.ssh.ConnectionState
 import dev.duoshell.app.ssh.HostProfile
 import dev.duoshell.terminal.TerminalEmulator
 import dev.duoshell.terminal.WcWidth
+import kotlinx.coroutines.flow.MutableStateFlow
 
 internal const val DEFAULT_IOS_TAB_COLS = 80
 internal const val DEFAULT_IOS_TAB_ROWS = 24
@@ -43,17 +45,28 @@ internal class IosTerminalTabState(
     initialTitle: String,
     initialCols: Int,
     initialRows: Int,
-    onWriteBack: (ByteArray) -> Unit
+    onWriteBack: (ByteArray) -> Unit,
+    onHerdrTerminalChanged: (String?) -> Unit = {}
 ) {
     val terminalIoLock = SharedLock()
     val resizeLock = SharedLock()
     val localLineBuffer = StringBuilder()
 
+    val mappedConnectionState = MutableStateFlow(ConnectionState.SANDBOX)
+    val hostProfileFlow = MutableStateFlow<HostProfile?>(null)
+    val titleFlow = MutableStateFlow(initialTitle)
+
     val emulator: TerminalEmulator = TerminalEmulator(
         initialCols = initialCols,
         initialRows = initialRows,
         onWriteBack = onWriteBack
-    )
+    ).apply {
+        onUserVarChanged = { key, value ->
+            if (key == "herdr_terminal") {
+                onHerdrTerminalChanged(value?.trim()?.takeIf { it.isNotEmpty() })
+            }
+        }
+    }
 
     // Guarded by controller.lock:
     var title: String = initialTitle
@@ -61,6 +74,7 @@ internal class IosTerminalTabState(
     var profile: HostProfile? = null
     var connectionState: IosSshConnectionState = IosSshConnectionState.DISCONNECTED
     var handle: IosSshConnectionHandle? = null
+    var herdrTerminal: String? = null
     var epoch: Long = 0L
     var hasUnreadOutput: Boolean = false
     var closed: Boolean = false
