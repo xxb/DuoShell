@@ -190,7 +190,7 @@ private fun IosPortraitBottomDeckBody(ctx: IosDeckSharedPaneContext) {
                             }
                         },
                         ctx = ctx,
-                        defaultFallbackModule = DeckBayModule.TRACKPAD,
+                        defaultFallbackModule = DeckBayModule.WHITEBOARD,
                         modifier = Modifier.fillMaxSize()
                     )
                 }

@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import dev.duoshell.app.feedback.DeckKeyFeedbackPort
 import dev.duoshell.app.platform.DuoShellPlatformCapabilities
 import dev.duoshell.app.settings.DeckBayModule
+import dev.duoshell.app.settings.IdleProtectionStage
+import dev.duoshell.app.settings.TheaterMatchup
 
 val LocalBayAllowsNone = compositionLocalOf { true }
 
@@ -50,6 +52,15 @@ fun resolveSupportedBayModule(
 }
 
 @Stable
+data class SharedDeckBayTheaterBindings(
+    val activeSession: TheaterSessionSource? = null,
+    val protectionStage: IdleProtectionStage = IdleProtectionStage.ACTIVE,
+    val matchup: TheaterMatchup = TheaterMatchup.GUAN_YU_VS_QIN_QIONG,
+    val onSelectMatchup: (TheaterMatchup) -> Unit = {},
+    val isLifecycleStarted: Boolean = true
+)
+
+@Stable
 data class SharedDeckModuleBayBindings(
     val onMarkInteraction: () -> Unit,
     val hapticEnabled: Boolean,
@@ -59,6 +70,8 @@ data class SharedDeckModuleBayBindings(
     val onTrackpadHorizontalStep: (moveRight: Boolean) -> Unit,
     val quickShelfEntries: List<QuickShelfEntry> = emptyList(),
     val quickShelfCallbacks: QuickShelfCallbacks = QuickShelfCallbacks(),
+    val whiteboard: WhiteboardSurfaceBindings? = null,
+    val theater: SharedDeckBayTheaterBindings? = null,
     val defaultFallbackModule: DeckBayModule = DeckBayModule.TRACKPAD
 )
 

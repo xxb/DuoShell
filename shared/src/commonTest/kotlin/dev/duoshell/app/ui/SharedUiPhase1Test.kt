@@ -248,8 +248,10 @@ class SharedUiPhase1Test {
         assertEquals(
             setOf(
                 dev.duoshell.app.settings.DeckBayModule.NONE,
+                dev.duoshell.app.settings.DeckBayModule.WHITEBOARD,
                 dev.duoshell.app.settings.DeckBayModule.TRACKPAD,
-                dev.duoshell.app.settings.DeckBayModule.QUICK_SHELF
+                dev.duoshell.app.settings.DeckBayModule.QUICK_SHELF,
+                dev.duoshell.app.settings.DeckBayModule.THEATER
             ),
             iosCaps.supportedBayModules
         )

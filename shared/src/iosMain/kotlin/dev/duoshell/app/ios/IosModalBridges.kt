@@ -127,16 +127,30 @@ class IosModalHostController {
     val hardwareInteractionSeq: StateFlow<Long> = _hardwareInteractionSeq.asStateFlow()
 
     private var quickMenuOpen = false
+    private var _expandedWhiteboardOpen = false
     private var screensaverActive = false
 
     val isScreensaverActive: Boolean
         get() = sharedSynchronized(lock) { screensaverActive }
 
+    internal var expandedWhiteboardOpen: Boolean
+        get() = sharedSynchronized(lock) { _expandedWhiteboardOpen }
+        set(value) {
+            sharedSynchronized(lock) {
+                if (_expandedWhiteboardOpen != value) {
+                    _expandedWhiteboardOpen = value
+                    _isModalPresented.value =
+                        _showHostManager.value || _showSettings.value || quickMenuOpen || _expandedWhiteboardOpen
+                }
+            }
+        }
+
     fun openHostManager() {
         sharedSynchronized(lock) {
             _showSettings.value = false
             _showHostManager.value = true
-            _isModalPresented.value = _showHostManager.value || _showSettings.value || quickMenuOpen
+            _isModalPresented.value =
+                _showHostManager.value || _showSettings.value || quickMenuOpen || _expandedWhiteboardOpen
         }
     }
 
@@ -144,14 +158,16 @@ class IosModalHostController {
         sharedSynchronized(lock) {
             _showSettings.value = false
             _showHostManager.value = !_showHostManager.value
-            _isModalPresented.value = _showHostManager.value || _showSettings.value || quickMenuOpen
+            _isModalPresented.value =
+                _showHostManager.value || _showSettings.value || quickMenuOpen || _expandedWhiteboardOpen
         }
     }
 
     fun dismissHostManager() {
         sharedSynchronized(lock) {
             _showHostManager.value = false
-            _isModalPresented.value = _showHostManager.value || _showSettings.value || quickMenuOpen
+            _isModalPresented.value =
+                _showHostManager.value || _showSettings.value || quickMenuOpen || _expandedWhiteboardOpen
         }
     }
 
@@ -159,14 +175,16 @@ class IosModalHostController {
         sharedSynchronized(lock) {
             _showHostManager.value = false
             _showSettings.value = true
-            _isModalPresented.value = _showHostManager.value || _showSettings.value || quickMenuOpen
+            _isModalPresented.value =
+                _showHostManager.value || _showSettings.value || quickMenuOpen || _expandedWhiteboardOpen
         }
     }
 
     fun dismissSettings() {
         sharedSynchronized(lock) {
             _showSettings.value = false
-            _isModalPresented.value = _showHostManager.value || _showSettings.value || quickMenuOpen
+            _isModalPresented.value =
+                _showHostManager.value || _showSettings.value || quickMenuOpen || _expandedWhiteboardOpen
         }
     }
 
@@ -175,6 +193,7 @@ class IosModalHostController {
             _showHostManager.value = false
             _showSettings.value = false
             quickMenuOpen = false
+            _expandedWhiteboardOpen = false
             screensaverActive = false
             _isModalPresented.value = false
         }
@@ -199,7 +218,8 @@ class IosModalHostController {
         sharedSynchronized(lock) {
             if (quickMenuOpen != open) {
                 quickMenuOpen = open
-                _isModalPresented.value = _showHostManager.value || _showSettings.value || quickMenuOpen
+                _isModalPresented.value =
+                    _showHostManager.value || _showSettings.value || quickMenuOpen || _expandedWhiteboardOpen
             }
         }
     }

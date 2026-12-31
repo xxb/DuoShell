@@ -34,16 +34,31 @@ class SharedPhase4AModuleBayAndOledTest {
     fun bayCapabilityFilteringAndRenderModesMatchContract() {
         val iosCaps = DuoShellPlatformCapabilities.IosDefault
         assertEquals(
-            listOf(DeckBayModule.TRACKPAD, DeckBayModule.QUICK_SHELF, DeckBayModule.NONE),
+            listOf(
+                DeckBayModule.WHITEBOARD,
+                DeckBayModule.TRACKPAD,
+                DeckBayModule.QUICK_SHELF,
+                DeckBayModule.THEATER,
+                DeckBayModule.NONE
+            ),
             supportedDeckBayModules(iosCaps, allowNone = true)
         )
         assertEquals(
-            listOf(DeckBayModule.TRACKPAD, DeckBayModule.QUICK_SHELF),
+            listOf(
+                DeckBayModule.WHITEBOARD,
+                DeckBayModule.TRACKPAD,
+                DeckBayModule.QUICK_SHELF,
+                DeckBayModule.THEATER
+            ),
             supportedDeckBayModules(iosCaps, allowNone = false)
         )
         assertEquals(
-            DeckBayModule.TRACKPAD,
+            DeckBayModule.WHITEBOARD,
             resolveSupportedBayModule(DeckBayModule.WHITEBOARD, iosCaps, allowNone = true)
+        )
+        assertEquals(
+            DeckBayModule.THEATER,
+            resolveSupportedBayModule(DeckBayModule.THEATER, iosCaps, allowNone = true)
         )
         assertEquals(
             DeckBayModule.QUICK_SHELF,
@@ -52,6 +67,15 @@ class SharedPhase4AModuleBayAndOledTest {
                 capabilities = iosCaps,
                 allowNone = true,
                 fallback = DeckBayModule.QUICK_SHELF
+            )
+        )
+        assertEquals(
+            DeckBayModule.WHITEBOARD,
+            resolveSupportedBayModule(
+                requested = DeckBayModule.LIVE_BOARD,
+                capabilities = iosCaps,
+                allowNone = true,
+                fallback = DeckBayModule.WHITEBOARD
             )
         )
         assertEquals(DeckBayModule.NONE, resolveSupportedBayModule(DeckBayModule.NONE, iosCaps, allowNone = true))

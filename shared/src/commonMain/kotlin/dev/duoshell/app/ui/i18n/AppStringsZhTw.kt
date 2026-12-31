@@ -914,7 +914,8 @@ object AppStringsZhTw : AppStrings {
             SketchStatusCode.FILE_TOO_LARGE to "檔案過大（上限 100 MiB）",
             SketchStatusCode.FILE_PICKER_UNAVAILABLE to "無法開啟系統檔案選擇器",
             SketchStatusCode.THEATER_SCENE_EMPTY to "請先繪製筆跡再入戲",
-            SketchStatusCode.THEATER_SCENE_APPLIED to "🎭 塗鴉已匯入物理劇場"
+            SketchStatusCode.THEATER_SCENE_APPLIED to "🎭 塗鴉已匯入物理劇場",
+            SketchStatusCode.CLIPBOARD_PNG_COPIED to "✓ 已複製 PNG 到剪貼簿"
         )
     }
 
