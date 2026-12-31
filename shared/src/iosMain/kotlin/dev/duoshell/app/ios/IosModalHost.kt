@@ -272,7 +272,8 @@ private fun rememberIosHostManagerHooks(
                     if (connectNow) controller.connect(profile)
                     null
                 }
-            }
+            },
+            supportsEndpointFailover = false
         )
     }
 }

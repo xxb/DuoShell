@@ -189,6 +189,7 @@ private fun IosActiveDeckHost(
 internal fun rememberIosViewportBindings(
     services: IosRootServices,
     fontSizeSp: Float,
+    processRowFontScale: Float,
     copiedBadgeSeq: Long,
     einkRefreshSeq: Long,
     bannerDismissedKey: String?,
@@ -239,11 +240,21 @@ internal fun rememberIosViewportBindings(
     val currentActiveTabId = rememberUpdatedState(activeTabId)
     val currentActiveProfile = rememberUpdatedState(activeProfile)
 
-    return remember(services, activeEmulator, fontSizeSp, copiedBadgeSeq, einkRefreshSeq, bannerSpec, inlinePreEdit) {
+    return remember(
+        services,
+        activeEmulator,
+        fontSizeSp,
+        processRowFontScale,
+        copiedBadgeSeq,
+        einkRefreshSeq,
+        bannerSpec,
+        inlinePreEdit
+    ) {
         IosTerminalViewportBindings(
             sessionController = services.sessionController,
             activeEmulator = activeEmulator,
             fontSizeSp = fontSizeSp,
+            processRowFontScale = processRowFontScale,
             copiedBadgeSeq = copiedBadgeSeq,
             einkRefreshSeq = einkRefreshSeq,
             connectionBannerSpec = bannerSpec,

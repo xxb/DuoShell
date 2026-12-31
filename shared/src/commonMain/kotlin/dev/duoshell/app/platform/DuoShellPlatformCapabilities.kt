@@ -29,7 +29,8 @@ data class DuoShellPlatformCapabilities(
     val supportsScreenOrientationLock: Boolean,
     val supportsRemoteMicForwarding: Boolean,
     val supportsCustomKeySoundSynthesis: Boolean,
-    val supportsModuleBay: Boolean
+    val supportsModuleBay: Boolean,
+    val supportsGamepadStickRadar: Boolean = true
 ) {
     companion object {
         val AndroidDefault: DuoShellPlatformCapabilities = DuoShellPlatformCapabilities(
@@ -47,7 +48,8 @@ data class DuoShellPlatformCapabilities(
             supportsScreenOrientationLock = true,
             supportsRemoteMicForwarding = true,
             supportsCustomKeySoundSynthesis = true,
-            supportsModuleBay = true
+            supportsModuleBay = true,
+            supportsGamepadStickRadar = true
         )
 
         /**
@@ -69,7 +71,8 @@ data class DuoShellPlatformCapabilities(
             supportsScreenOrientationLock = false,
             supportsRemoteMicForwarding = false,
             supportsCustomKeySoundSynthesis = false,
-            supportsModuleBay = false
+            supportsModuleBay = false,
+            supportsGamepadStickRadar = false
         )
     }
 }

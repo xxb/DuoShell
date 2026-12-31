@@ -83,5 +83,6 @@ data class HostManagerPlatformHooks(
     val onCopyToClipboard: (String) -> Unit = {},
     val validateBeforeSave: ((HostProfile, HostSecret) -> String?)? = null,
     val onOpenRemoteSync: (() -> Unit)? = null,
-    val onSaveHostDetailed: ((HostProfile, HostSecret, Boolean) -> String?)? = null
+    val onSaveHostDetailed: ((HostProfile, HostSecret, Boolean) -> String?)? = null,
+    val supportsEndpointFailover: Boolean = true
 )

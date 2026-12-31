@@ -229,12 +229,14 @@ class SharedUiPhase1Test {
         assertTrue(androidCaps.supportsRemoteMicForwarding)
         assertTrue(androidCaps.supportsCustomKeySoundSynthesis)
         assertTrue(androidCaps.supportsModuleBay)
+        assertTrue(androidCaps.supportsGamepadStickRadar)
 
         val iosCaps = DuoShellPlatformCapabilities.IosDefault
         assertFalse(iosCaps.supportsScreenOrientationLock)
         assertFalse(iosCaps.supportsRemoteMicForwarding)
         assertFalse(iosCaps.supportsCustomKeySoundSynthesis)
         assertFalse(iosCaps.supportsModuleBay)
+        assertFalse(iosCaps.supportsGamepadStickRadar)
         assertTrue(iosCaps.supportsHardwareKeyboardAutoHide)
     }
 }

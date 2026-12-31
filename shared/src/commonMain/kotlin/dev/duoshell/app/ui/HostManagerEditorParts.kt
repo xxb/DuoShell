@@ -75,7 +75,8 @@ internal data class HostDraftEditorState(
     val privateKeyState: HostPrivateKeyUiState,
     val directPemState: DirectPemPrivateKeyUiState,
     val saveErrorBanner: String,
-    val isSavingHost: Boolean
+    val isSavingHost: Boolean,
+    val supportsEndpointFailover: Boolean = true
 )
 
 @Immutable
@@ -248,13 +249,15 @@ private fun HostAdvancedOptionsSection(
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold
         )
-        FallbackHostsEditorSection(
-            fallbackHosts = state.fallbackHosts,
-            primaryHost = state.host,
-            primaryPort = effectivePrimaryPort,
-            accentColor = accentColor,
-            onFallbackHostsChange = callbacks.onFallbackHostsChange
-        )
+        if (state.supportsEndpointFailover) {
+            FallbackHostsEditorSection(
+                fallbackHosts = state.fallbackHosts,
+                primaryHost = state.host,
+                primaryPort = effectivePrimaryPort,
+                accentColor = accentColor,
+                onFallbackHostsChange = callbacks.onFallbackHostsChange
+            )
+        }
         OutlinedTextField(
             value = state.startupCmd,
             onValueChange = callbacks.onStartupCmdChange,

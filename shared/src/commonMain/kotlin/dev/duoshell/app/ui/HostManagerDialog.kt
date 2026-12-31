@@ -77,7 +77,15 @@ private data class HostManagerListUiState(
     val profiles: List<HostProfile>,
     val currentPage: HostManagerPage,
     val activeSessionInfo: HostManagerActiveSessionInfo,
-    val trustedHosts: List<TrustedHostKeyEntry>
+    val trustedHosts: List<TrustedHostKeyEntry>,
+    val supportsEndpointFailover: Boolean = true
+)
+
+@Immutable
+private data class SavedHostCardActions(
+    val onConnect: () -> Unit,
+    val onEdit: () -> Unit,
+    val onDelete: () -> Unit
 )
 
 @Immutable
@@ -126,7 +134,13 @@ fun SharedHostManagerDialog(
         onDismiss = onDismiss
     )
 
-    val listState = HostManagerListUiState(profiles, currentPage, activeSessionInfo, trustedHosts)
+    val listState = HostManagerListUiState(
+        profiles = profiles,
+        currentPage = currentPage,
+        activeSessionInfo = activeSessionInfo,
+        trustedHosts = trustedHosts,
+        supportsEndpointFailover = platformHooks.supportsEndpointFailover
+    )
     val listActions = HostManagerListActions(
         onBackToList = {
             form.saveErrorBanner = ""
@@ -154,7 +168,7 @@ fun SharedHostManagerDialog(
     HostManagerDialogContent(
         listState = listState,
         listActions = listActions,
-        editorState = form.toEditorUiState(platformHooks.privateKeyMode),
+        editorState = form.toEditorUiState(platformHooks.privateKeyMode, platformHooks.supportsEndpointFailover),
         editorCallbacks = editorCallbacks,
         onDismiss = onDismiss
     )
@@ -314,9 +328,12 @@ private fun SavedHostsColumn(
                 SavedHostCard(
                     profile = profile,
                     activeSessionInfo = listState.activeSessionInfo,
-                    onConnect = { listActions.onConnectExisting(profile) },
-                    onEdit = { listActions.onEditHost(profile) },
-                    onDelete = { listActions.onDeleteHost(profile.id) }
+                    showFallbackBadge = listState.supportsEndpointFailover,
+                    actions = SavedHostCardActions(
+                        onConnect = { listActions.onConnectExisting(profile) },
+                        onEdit = { listActions.onEditHost(profile) },
+                        onDelete = { listActions.onDeleteHost(profile.id) }
+                    )
                 )
             }
             TrustedHostKeysSection(
@@ -385,9 +402,8 @@ private fun HostVaultToolsFooter(
 private fun SavedHostCard(
     profile: HostProfile,
     activeSessionInfo: HostManagerActiveSessionInfo,
-    onConnect: () -> Unit,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit
+    showFallbackBadge: Boolean,
+    actions: SavedHostCardActions
 ) {
     val strings = LocalAppStrings.current
     val visualTheme = LocalDeckVisualTheme.current
@@ -420,7 +436,7 @@ private fun SavedHostCard(
                 bottomRightRim = NeonGlassColors.NeonPink.copy(alpha = 0.16f + 0.14f * intensity),
                 topSheenAlpha = 0.10f
             )
-            .clickable(onClickLabel = strings.common.connect, onClick = onConnect)
+            .clickable(onClickLabel = strings.common.connect, onClick = actions.onConnect)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -460,7 +476,7 @@ private fun SavedHostCard(
                         )
                     }
                 }
-                if (profile.fallbackHosts.isNotEmpty()) {
+                if (showFallbackBadge && profile.fallbackHosts.isNotEmpty()) {
                     FallbackCountBadge(profile.fallbackHosts.size, tokens.primaryAccent, strings)
                 }
             }
@@ -484,14 +500,14 @@ private fun SavedHostCard(
                 }
             }
             TextButton(
-                onClick = onEdit,
+                onClick = actions.onEdit,
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                 modifier = Modifier.defaultMinSize(minWidth = 42.dp, minHeight = 32.dp)
             ) {
                 Text(strings.common.edit, color = tokens.textSecondary, fontSize = 11.sp)
             }
             TextButton(
-                onClick = onDelete,
+                onClick = actions.onDelete,
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                 modifier = Modifier.defaultMinSize(minWidth = 28.dp, minHeight = 32.dp)
             ) {

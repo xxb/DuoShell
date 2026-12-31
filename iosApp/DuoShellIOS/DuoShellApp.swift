@@ -64,6 +64,7 @@ final class DuoShellIosHostRuntime: ObservableObject {
     weak static var activeSceneRuntime: DuoShellIosHostRuntime?
 
     @Published var isModalPresented: Bool = false
+    @Published var gamepadShortcutsEnabled: Bool = true
     @Published var isLightTheme: Bool = false
     @Published var voidBgArgb: Int64 = 0xFF080711
 
@@ -86,6 +87,7 @@ final class DuoShellIosHostRuntime: ObservableObject {
     ) {
         self.services = services
         let initialSettings = IosSettingsBridgeKt.currentAppSettings(repo: services.settingsRepo)
+        self.gamepadShortcutsEnabled = initialSettings.gamepadTerminalShortcutsEnabled
         self.isLightTheme = IosSettingsBridgeKt.isIosVisualThemeLight(theme: initialSettings.visualTheme)
         self.voidBgArgb = IosSettingsBridgeKt.iosThemeVoidBgArgb(theme: initialSettings.visualTheme)
         let feedback = IosHostFeedbackAdapter(
@@ -131,6 +133,7 @@ final class DuoShellIosHostRuntime: ObservableObject {
                 hapticsEnabled: updated.hapticEnabled,
                 keyClickAudioEnabled: updated.soundEnabled
             )
+            self?.gamepadShortcutsEnabled = updated.gamepadTerminalShortcutsEnabled
             self?.isLightTheme = IosSettingsBridgeKt.isIosVisualThemeLight(theme: updated.visualTheme)
             self?.voidBgArgb = IosSettingsBridgeKt.iosThemeVoidBgArgb(theme: updated.visualTheme)
         }
@@ -248,7 +251,7 @@ private struct DuoShellWindowRootView: View {
     @StateObject private var runtime = DuoShellIosHostRuntime()
 
     private var isGamepadActive: Bool {
-        scenePhase == .active && !runtime.isModalPresented
+        scenePhase == .active && !runtime.isModalPresented && runtime.gamepadShortcutsEnabled
     }
 
     var body: some View {

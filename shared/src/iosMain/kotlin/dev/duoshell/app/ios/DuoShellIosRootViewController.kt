@@ -335,7 +335,8 @@ private fun IosRootDeckViewport(state: IosRootViewportState) {
                 sessionDockState
             )
             val viewportBindings = rememberIosViewportBindings(
-                services, settings.terminalFontSizeSp, state.copiedBadgeSeq, state.einkRefreshSeq,
+                services, settings.terminalFontSizeSp, settings.agentProcessFontScale,
+                state.copiedBadgeSeq, state.einkRefreshSeq,
                 state.bannerDismissedKey, state.hwKeyboardAutoHide, inlinePreEdit, state.visibilityHost,
                 state.onSelectionCopied, state.onTriggerEinkRefresh, state.onDismissBanner,
                 { it?.let(state.anchors::updateTerminalCursorAnchor) },

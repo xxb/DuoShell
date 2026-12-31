@@ -240,6 +240,7 @@ private fun DualScreenRowHeightSlider(settings: AppSettings, onUpdate: ((AppSett
 @Composable
 private fun GamepadShortcutsSwitchRow(settings: AppSettings, onUpdate: ((AppSettings) -> AppSettings) -> Unit) {
     val strings = LocalAppStrings.current
+    val supportsStickRadar = LocalPlatformCapabilities.current.supportsGamepadStickRadar
     SettingsSwitchRow(
         title = strings.settings.gamepadShortcutsTitle,
         subtitle = strings.settings.gamepadShortcutsDesc,
@@ -248,7 +249,7 @@ private fun GamepadShortcutsSwitchRow(settings: AppSettings, onUpdate: ((AppSett
             onUpdate { it.copy(gamepadTerminalShortcutsEnabled = enabled) }
         }
     )
-    if (settings.gamepadTerminalShortcutsEnabled) {
+    if (settings.gamepadTerminalShortcutsEnabled && supportsStickRadar) {
         SettingsSwitchRow(
             title = strings.settings.gamepadStickRadarTitle,
             subtitle = strings.settings.gamepadStickRadarDesc,

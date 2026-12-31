@@ -35,6 +35,7 @@ import dev.duoshell.app.ui.components.TerminalSelectionCopiedPillOverlay
 import dev.duoshell.app.ui.dock.SessionTabItem
 import dev.duoshell.app.ui.i18n.LocalAppStrings
 import dev.duoshell.app.ui.theme.LocalCyberMonoTypeface
+import dev.duoshell.terminal.DEFAULT_PROCESS_ROW_FONT_SCALE
 import dev.duoshell.terminal.DuoShellTerminalView
 import dev.duoshell.terminal.InlineImePreEdit
 import dev.duoshell.terminal.LocalTerminalPalette
@@ -48,6 +49,7 @@ internal data class IosTerminalViewportBindings(
     val sessionController: IosDuoShellSessionController,
     val activeEmulator: TerminalEmulator,
     val fontSizeSp: Float,
+    val processRowFontScale: Float = DEFAULT_PROCESS_ROW_FONT_SCALE,
     val copiedBadgeSeq: Long,
     val einkRefreshSeq: Long,
     val connectionBannerSpec: TerminalConnectionBannerSpec?,
@@ -112,6 +114,7 @@ internal fun IosTerminalViewportPane(
         DuoShellTerminalView(
             emulator = bindings.activeEmulator,
             fontSizeSp = bindings.fontSizeSp,
+            processRowFontScale = bindings.processRowFontScale,
             typeface = monoTypeface,
             inlinePreEdit = bindings.inlinePreEdit,
             onFontSizeChange = bindings.onFontSizeChange,

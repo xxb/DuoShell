@@ -113,7 +113,10 @@ internal class HostEditorFormState {
         }
     )
 
-    fun toEditorUiState(privateKeyMode: HostPrivateKeyMode): HostDraftEditorState = HostDraftEditorState(
+    fun toEditorUiState(
+        privateKeyMode: HostPrivateKeyMode,
+        supportsEndpointFailover: Boolean = true
+    ): HostDraftEditorState = HostDraftEditorState(
         editingProfile = editingProfile,
         alias = alias,
         host = host,
@@ -141,7 +144,8 @@ internal class HostEditorFormState {
             statusBanner = statusBanner
         ),
         saveErrorBanner = saveErrorBanner,
-        isSavingHost = isSavingHost
+        isSavingHost = isSavingHost,
+        supportsEndpointFailover = supportsEndpointFailover
     )
 }
 
