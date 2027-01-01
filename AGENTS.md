@@ -30,7 +30,8 @@ bash scripts/check.sh
   - `feat:` bumps minor version on the next release.
   - `fix:` / `perf:` / `refactor:` / `build(deps):` bumps patch version on the next release.
   - `ci:` / `docs:` / `chore:` / `test:` / `style:` is ignored when scanning commits since the last tag.
-- `.github/workflows/release.yml` runs on-demand via `workflow_dispatch` (default `release_as: auto` derives SemVer from Conventional Commits since the last `v*.*.*` tag) or when pushing a `vX.Y.Z` tag — it does not build an APK on every push to `main`.
+- `.github/workflows/release.yml` runs on-demand via `workflow_dispatch` (default `release_as: auto` derives SemVer from Conventional Commits since the last `v*.*.*` tag; `build_ios: true` builds the unsigned arm64 iOS IPA) or when pushing a `vX.Y.Z` tag — it publishes `DuoShell-vX.Y.Z-release.apk`, optional `DuoShell-vX.Y.Z-ios-unsigned.ipa`, and unified `SHA256SUMS.txt` without building on every push to `main`.
+- When a release includes an iOS IPA, `update-altstore-source` (and the standalone `.github/workflows/altstore-source.yml` workflow on `release` events or `workflow_dispatch`) runs `.github/scripts/publish_altstore_pages.sh` and `scripts/generate_altstore_source.py` to publish `altstore-source.json`, `icon.png`, `.nojekyll`, and `index.html` to the orphan `gh-pages` branch.
 - Pure documentation-only changes should use `docs: ...` and avoid touching code/build files so PR CI is automatically skipped.
 
 ## Cloud CI (GitHub-Hosted)
@@ -39,3 +40,4 @@ bash scripts/check.sh
   - Automatically runs `assembleRelease` (R8 pre-check) and `scripts/verify_release_apk.sh` when ProGuard rules, Gradle build scripts, or `gradle/libs.versions.toml` change.
   - Automatically runs `Instrumentation Smoke (Emulator)` (`ubuntu-latest`) when `androidTest` suites, `AndroidManifest.xml`, SSH vault/keep-alive classes, or multi-touch/splitter components change (or via `workflow_dispatch` with `run_emulator: true`).
   - Automatically runs `KMP iOS Verify` (`macos-latest`) when `:terminal-view`, `:shared`, `iosApp/`, Gradle wrapper/build configs, or `ci.yml` change (or via `workflow_dispatch` with `run_ios: true`), verifying Kotlin/Native iOS simulator tests, `DuoShellShared.framework` linking, arm64 compilation, and `xcodebuild test` for `DuoShellIOSTests`.
+  - Conditionally runs the `needs_ios_ipa` pre-check (`:shared:linkReleaseFrameworkIosArm64` + `scripts/package_ios_unsigned_ipa.sh` + `scripts/verify_release_ipa.sh`) inside `KMP iOS Verify` when `iosApp/project.yml`, `Info.plist`, `Assets.xcassets/`, IPA scripts, or `.github/workflows/release.yml` change (or via `workflow_dispatch` with `run_ios: true`).

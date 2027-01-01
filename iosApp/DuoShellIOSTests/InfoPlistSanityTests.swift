@@ -37,4 +37,33 @@ final class InfoPlistSanityTests: XCTestCase {
             "Shared default_deck.json must be bundled into DuoShell.app resources."
         )
     }
+
+    func testInfoPlistResolvesVersionStrings() {
+        let shortVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        XCTAssertNotNil(shortVersion)
+        let trimmedShort = shortVersion?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        XCTAssertFalse(trimmedShort.isEmpty, "CFBundleShortVersionString must be non-empty.")
+        XCTAssertFalse(
+            trimmedShort.contains("$("),
+            "CFBundleShortVersionString must be resolved, got '\(trimmedShort)'."
+        )
+
+        let buildVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        XCTAssertNotNil(buildVersion)
+        let trimmedBuild = buildVersion?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let parsedBuild = Int(trimmedBuild)
+        XCTAssertNotNil(parsedBuild, "CFBundleVersion must be an integer string, got '\(trimmedBuild)'.")
+        XCTAssertGreaterThan(parsedBuild ?? 0, 0, "CFBundleVersion must be a positive integer.")
+    }
+
+    func testAppIconCompiledIntoMainBundle() {
+        let directIconName = Bundle.main.object(forInfoDictionaryKey: "CFBundleIconName") as? String
+        let bundleIcons = Bundle.main.object(forInfoDictionaryKey: "CFBundleIcons") as? [String: Any]
+        let primaryIcon = bundleIcons?["CFBundlePrimaryIcon"] as? [String: Any]
+        let primaryIconName = primaryIcon?["CFBundleIconName"] as? String
+        XCTAssertTrue(
+            directIconName == "AppIcon" || primaryIconName == "AppIcon",
+            "Main bundle Info.plist must declare AppIcon via CFBundleIconName or CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName."
+        )
+    }
 }

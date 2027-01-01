@@ -27,3 +27,47 @@ xcodebuild test \
   -destination 'platform=iOS Simulator,name=iPhone 16' \
   CODE_SIGNING_ALLOWED=NO
 ```
+
+## Unsigned Release IPA & Sideloading
+
+GitHub Releases publish an **unsigned** physical-device (`arm64`) archive named `DuoShell-vX.Y.Z-ios-unsigned.ipa` (built by `.github/workflows/release.yml` with dynamic SemVer and build-number injection via `DUOSHELL_MARKETING_VERSION` and `DUOSHELL_BUILD_VERSION`).
+
+### Installing on iPhone / iPad
+Because the `.ipa` is unsigned, Safari cannot install it directly. Use one of:
+- **SideStore** (recommended for PC-free updates & 7-day refreshes after initial setup)
+- **AltStore** or **Sideloadly** (sign over Wi-Fi/USB with a free or paid Apple ID)
+- **TrollStore** (on compatible iOS/iPadOS versions, permanent install without re-signing)
+- **Self-signing** with your own Apple Developer certificate (`codesign` / `ios-deploy` / Xcode)
+
+> Free Apple IDs require re-signing every 7 days. DuoShell iOS uses no paid-only entitlements (no Push, iCloud, or App Groups), so SSH, Keychain, Ed25519, hardware keyboards, gamepads, and iPad multitasking all work with free sideloading.
+
+### Local Packaging & Verification (macOS)
+
+```bash
+# Build Release DuoShellShared.framework, compile unsigned arm64 Release app,
+# archive Payload/DuoShell.app, and run verify_release_ipa.sh
+bash scripts/package_ios_unsigned_ipa.sh \
+  --version-name 0.1.0 \
+  --version-code 100000 \
+  --output dist/DuoShell-v0.1.0-ios-unsigned.ipa
+
+# Standalone verification (works on both Linux and macOS)
+bash scripts/verify_release_ipa.sh dist/DuoShell-v0.1.0-ios-unsigned.ipa \
+  --expected-version 0.1.0 \
+  --expected-build 100000
+```
+
+### One-Tap SideStore / AltStore Source
+
+An orphan `gh-pages` branch hosts the auto-generated AltStore/SideStore source JSON, app icon, and dark landing page (updated by `.github/workflows/release.yml` and `.github/workflows/altstore-source.yml`):
+
+- **Landing page**: `https://xxb.github.io/DuoShell/`
+- **Source JSON URL**: `https://xxb.github.io/DuoShell/altstore-source.json`
+- **Raw `gh-pages` fallback**: `https://raw.githubusercontent.com/xxb/DuoShell/gh-pages/altstore-source.json`
+
+> **One-Time GitHub Pages Setup**: After merging and running the source publisher once (creating `gh-pages`), enable Pages in GitHub under **Settings → Pages → Build and deployment → Deploy from a branch → `gh-pages` / `(root)`**.
+
+```bash
+# Local dry-run against GitHub Releases API (does not push or touch git state)
+bash .github/scripts/publish_altstore_pages.sh --repo xxb/DuoShell --dry-run
+```

@@ -11,19 +11,33 @@ on:
         required: false
         default: "auto"
         type: string
+      build_ios:
+        description: "Build and attach unsigned iOS IPA (arm64) for sideloading"
+        required: false
+        default: true
+        type: boolean
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-pipeline
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Automated SemVer Tag & APK Release
+  prepare:
+    name: Calculate Release Metadata
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
+    outputs:
+      should_publish: ${{ steps.flags.outputs.should_publish }}
+      include_ios: ${{ steps.flags.outputs.include_ios }}
+      version_name: ${{ steps.semver.outputs.version_name }}
+      tag_name: ${{ steps.semver.outputs.tag_name }}
+      version_code: ${{ steps.semver.outputs.version_code }}
+      prev_tag: ${{ steps.semver.outputs.prev_tag }}
+      is_latest: ${{ steps.semver.outputs.is_latest }}
+      tag_already_exists: ${{ steps.semver.outputs.tag_already_exists }}
     steps:
       - name: Checkout repository with full history and tags
         uses: actions/checkout@v4
@@ -55,21 +69,52 @@ jobs:
             echo "already_published=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Compute release job flags
+        id: flags
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_BUILD_IOS: ${{ inputs.build_ios }}
+          SHOULD_RELEASE: ${{ steps.semver.outputs.should_release }}
+          ALREADY_PUBLISHED: ${{ steps.check_existing.outputs.already_published }}
+        run: |
+          SHOULD_PUBLISH="false"
+          if [[ "$SHOULD_RELEASE" == "true" && "$ALREADY_PUBLISHED" == "false" ]]; then
+            SHOULD_PUBLISH="true"
+          fi
+          INCLUDE_IOS="false"
+          if [[ "$SHOULD_PUBLISH" == "true" ]]; then
+            if [[ "$EVENT_NAME" != "workflow_dispatch" || "$INPUT_BUILD_IOS" == "true" ]]; then
+              INCLUDE_IOS="true"
+            fi
+          fi
+          echo "should_publish=${SHOULD_PUBLISH}" >> "$GITHUB_OUTPUT"
+          echo "include_ios=${INCLUDE_IOS}" >> "$GITHUB_OUTPUT"
+
+  build-android:
+    name: Build Signed Android APK
+    needs: prepare
+    if: needs.prepare.outputs.should_publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
       - name: Set up JDK 21
-        if: steps.semver.outputs.should_release == 'true' && steps.check_existing.outputs.already_published == 'false'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Setup Gradle
-        if: steps.semver.outputs.should_release == 'true' && steps.check_existing.outputs.already_published == 'false'
         uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: false
 
       - name: Accept Android SDK licenses
-        if: steps.semver.outputs.should_release == 'true' && steps.check_existing.outputs.already_published == 'false'
         run: |
           if [[ ! -f "$ANDROID_HOME/licenses/android-sdk-license" ]]; then
             SDKM=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager | sort -V | tail -n 1)
@@ -77,7 +122,6 @@ jobs:
           fi
 
       - name: Prepare persistent release keystore
-        if: steps.semver.outputs.should_release == 'true' && steps.check_existing.outputs.already_published == 'false'
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -94,10 +138,9 @@ jobs:
           echo "SIGNING_STORE_FILE=${KEYSTORE_FILE}" >> "$GITHUB_ENV"
 
       - name: Run unit tests and build persistently signed Release APK
-        if: steps.semver.outputs.should_release == 'true' && steps.check_existing.outputs.already_published == 'false'
         env:
-          VERSION_NAME: ${{ steps.semver.outputs.version_name }}
-          VERSION_CODE: ${{ steps.semver.outputs.version_code }}
+          VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
+          VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
           SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -114,42 +157,202 @@ jobs:
           ./gradlew testReleaseUnitTest assembleRelease "${GRADLE_ARGS[@]}"
 
       - name: Verify Release APK ABI, alignment, and size budget
-        if: steps.semver.outputs.should_release == 'true' && steps.check_existing.outputs.already_published == 'false'
         run: bash scripts/verify_release_apk.sh app/build/outputs/apk/release/app-release.apk
 
-      - name: Stage APK asset and SHA-256 checksum
-        if: steps.semver.outputs.should_release == 'true' && steps.check_existing.outputs.already_published == 'false'
+      - name: Stage Android APK artifact
         env:
-          TAG_NAME: ${{ steps.semver.outputs.tag_name }}
-          VERSION_CODE: ${{ steps.semver.outputs.version_code }}
+          TAG_NAME: ${{ needs.prepare.outputs.tag_name }}
         run: |
-          rm -rf dist && mkdir -p dist
-          REL_APK="DuoShell-${TAG_NAME}-release.apk"
+          rm -rf dist-android && mkdir -p dist-android
+          cp app/build/outputs/apk/release/app-release.apk "dist-android/DuoShell-${TAG_NAME}-release.apk"
 
-          cp app/build/outputs/apk/release/app-release.apk "dist/${REL_APK}"
+      - name: Upload Android Release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          retention-days: 1
+          if-no-files-found: error
+          path: dist-android/DuoShell-${{ needs.prepare.outputs.tag_name }}-release.apk
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: |
+          KEYSTORE_FILE="${RUNNER_TEMP}/duoshell-release.p12"
+          if [[ -e "$KEYSTORE_FILE" ]]; then
+            shred -u "$KEYSTORE_FILE" 2>/dev/null || rm "$KEYSTORE_FILE"
+          fi
+
+  build-ios:
+    name: Build Unsigned iOS IPA
+    needs: prepare
+    if: needs.prepare.outputs.include_ios == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Ensure Android SDK & licenses on macOS
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [[ -z "$SDK_ROOT" || ! -d "$SDK_ROOT" ]]; then
+            SDK_ROOT="${RUNNER_TEMP}/android-sdk"
+            mkdir -p "${SDK_ROOT}/cmdline-tools"
+            TOOLS_ZIP="${RUNNER_TEMP}/cmdline-tools-mac.zip"
+            curl -fsSL "https://dl.google.com/android/repository/commandlinetools-mac-11076708_latest.zip" -o "$TOOLS_ZIP"
+            unzip -q "$TOOLS_ZIP" -d "${SDK_ROOT}/cmdline-tools"
+            mv "${SDK_ROOT}/cmdline-tools/cmdline-tools" "${SDK_ROOT}/cmdline-tools/latest"
+            rm -f "$TOOLS_ZIP"
+          fi
+          {
+            echo "ANDROID_HOME=${SDK_ROOT}"
+            echo "ANDROID_SDK_ROOT=${SDK_ROOT}"
+          } >> "$GITHUB_ENV"
+          if [[ ! -f "${SDK_ROOT}/licenses/android-sdk-license" ]]; then
+            SDKM=""
+            if [[ -d "${SDK_ROOT}/cmdline-tools" ]]; then
+              SDKM="$(find "${SDK_ROOT}/cmdline-tools" -name sdkmanager 2>/dev/null | sort -V | tail -n 1 || true)"
+            fi
+            if [[ -n "$SDKM" && -x "$SDKM" ]]; then
+              yes | "$SDKM" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+            fi
+          fi
+
+      - name: Build Release DuoShellShared.framework for iosArm64
+        env:
+          VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
+          VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
+        run: |
+          ./gradlew :shared:linkReleaseFrameworkIosArm64 \
+            --no-daemon \
+            --max-workers=1 \
+            -Dorg.gradle.jvmargs="-Xmx8192m -XX:+UseG1GC -Dfile.encoding=UTF-8" \
+            -Pkotlin.native.jvmArgs="-Xmx8192m -XX:+UseG1GC" \
+            -PappVersionName="$VERSION_NAME" \
+            -PappVersionCode="$VERSION_CODE"
+
+      - name: Package and verify unsigned iOS IPA
+        env:
+          TAG_NAME: ${{ needs.prepare.outputs.tag_name }}
+          VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
+          VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          rm -rf dist-ios && mkdir -p dist-ios
+          bash scripts/package_ios_unsigned_ipa.sh \
+            --skip-gradle \
+            --version-name "$VERSION_NAME" \
+            --version-code "$VERSION_CODE" \
+            --output "dist-ios/DuoShell-${TAG_NAME}-ios-unsigned.ipa"
+
+      - name: Upload iOS Unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-ios
+          retention-days: 1
+          if-no-files-found: error
+          path: dist-ios/DuoShell-${{ needs.prepare.outputs.tag_name }}-ios-unsigned.ipa
+
+  publish:
+    name: Tag & Publish GitHub Release
+    needs: [prepare, build-android, build-ios]
+    if: >-
+      always() &&
+      needs.prepare.outputs.should_publish == 'true' &&
+      needs.build-android.result == 'success' &&
+      (needs.build-ios.result == 'success' || needs.build-ios.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository with full history and tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download Android Release APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: release-android
+          path: dist
+
+      - name: Download iOS Unsigned IPA artifact
+        if: needs.build-ios.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: release-ios
+          path: dist
+
+      - name: Generate SHA-256 checksums and release header
+        env:
+          TAG_NAME: ${{ needs.prepare.outputs.tag_name }}
+          VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
+          IOS_RESULT: ${{ needs.build-ios.result }}
+        run: |
+          REL_APK="DuoShell-${TAG_NAME}-release.apk"
+          REL_IPA="DuoShell-${TAG_NAME}-ios-unsigned.ipa"
+
+          if [[ ! -f "dist/${REL_APK}" ]]; then
+            echo "ERROR: Missing downloaded Android artifact dist/${REL_APK}" >&2
+            exit 1
+          fi
+
+          FILES=("$REL_APK")
+          if [[ "$IOS_RESULT" == "success" ]]; then
+            if [[ ! -f "dist/${REL_IPA}" ]]; then
+              echo "ERROR: Missing downloaded iOS artifact dist/${REL_IPA}" >&2
+              exit 1
+            fi
+            FILES+=("$REL_IPA")
+          fi
 
           (
             cd dist
-            sha256sum "$REL_APK" > SHA256SUMS.txt
+            sha256sum "${FILES[@]}" > SHA256SUMS.txt
           )
 
-          REL_SHA=$(awk -v f="$REL_APK" '$2 == f { print $1 }' dist/SHA256SUMS.txt)
+          REL_APK_SHA=$(awk -v f="$REL_APK" '$2 == f { print $1 }' dist/SHA256SUMS.txt)
 
-          cat > dist/release-header.md <<EOF
-          ### Android APK Download (\`${TAG_NAME}\` · \`versionCode ${VERSION_CODE}\`)
-
-          | Variant | Package ID | File | SHA-256 |
-          | :--- | :--- | :--- | :--- |
-          | **Release** (Signed, R8 optimized) | \`dev.duoshell.app\` | \`${REL_APK}\` | \`${REL_SHA}\` |
-          EOF
+          {
+            echo "### Downloads (\`${TAG_NAME}\` · build \`${VERSION_CODE}\`)"
+            echo
+            echo "| Platform | Artifact | Package / Bundle ID | File | SHA-256 |"
+            echo "| :--- | :--- | :--- | :--- | :--- |"
+            echo "| **Android** | Release APK (Signed, R8 optimized) | \`dev.duoshell.app\` | \`${REL_APK}\` | \`${REL_APK_SHA}\` |"
+            if [[ "$IOS_RESULT" == "success" ]]; then
+              REPO_OWNER="${GITHUB_REPOSITORY%%/*}"
+              REPO_NAME="${GITHUB_REPOSITORY#*/}"
+              PAGES_BASE="https://${REPO_OWNER,,}.github.io/${REPO_NAME}"
+              REL_IPA_SHA=$(awk -v f="$REL_IPA" '$2 == f { print $1 }' dist/SHA256SUMS.txt)
+              echo "| **iOS / iPadOS** | Unsigned IPA (\`arm64\`, sideloading) | \`dev.duoshell.ios\` | \`${REL_IPA}\` | \`${REL_IPA_SHA}\` |"
+              echo
+              echo "> **iOS / iPadOS Sideloading**: \`${REL_IPA}\` is an **unsigned** physical-device (\`arm64\`) build and cannot be installed directly from Safari. Install it using **SideStore**, **AltStore**, **Sideloadly**, **TrollStore**, or re-sign it with your own Apple Developer certificate. Free Apple IDs require re-signing every 7 days."
+              echo ">"
+              echo "> **One-Tap Source (SideStore / AltStore)**: ${PAGES_BASE}/ · JSON: \`${PAGES_BASE}/altstore-source.json\`"
+            fi
+          } > dist/release-header.md
 
       - name: Create and push annotated Git tag
-        if: >-
-          steps.semver.outputs.should_release == 'true' &&
-          steps.check_existing.outputs.already_published == 'false' &&
-          steps.semver.outputs.tag_already_exists == 'false'
+        if: needs.prepare.outputs.tag_already_exists == 'false'
         env:
-          TAG_NAME: ${{ steps.semver.outputs.tag_name }}
+          TAG_NAME: ${{ needs.prepare.outputs.tag_name }}
           TARGET_SHA: ${{ github.sha }}
         run: |
           git config user.name "github-actions[bot]"
@@ -157,13 +360,13 @@ jobs:
           git tag -a "$TAG_NAME" "$TARGET_SHA" -m "Release $TAG_NAME"
           git push origin "refs/tags/${TAG_NAME}"
 
-      - name: Publish GitHub Release with APK asset
-        if: steps.semver.outputs.should_release == 'true' && steps.check_existing.outputs.already_published == 'false'
+      - name: Publish GitHub Release with assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG_NAME: ${{ steps.semver.outputs.tag_name }}
-          PREV_TAG: ${{ steps.semver.outputs.prev_tag }}
-          IS_LATEST: ${{ steps.semver.outputs.is_latest }}
+          TAG_NAME: ${{ needs.prepare.outputs.tag_name }}
+          PREV_TAG: ${{ needs.prepare.outputs.prev_tag }}
+          IS_LATEST: ${{ needs.prepare.outputs.is_latest }}
+          IOS_RESULT: ${{ needs.build-ios.result }}
         run: |
           HEADER_NOTES=$(cat dist/release-header.md)
           ARGS=(
@@ -178,14 +381,29 @@ jobs:
             ARGS+=(--notes-start-tag "$PREV_TAG")
           fi
 
-          gh release create "${ARGS[@]}" \
-            "dist/DuoShell-${TAG_NAME}-release.apk#DuoShell ${TAG_NAME} (Release APK)" \
-            "dist/SHA256SUMS.txt#SHA-256 Checksums"
-
-      - name: Clean up temporary keystore
-        if: always()
-        run: |
-          KEYSTORE_FILE="${RUNNER_TEMP}/duoshell-release.p12"
-          if [[ -e "$KEYSTORE_FILE" ]]; then
-            shred -u "$KEYSTORE_FILE" 2>/dev/null || rm "$KEYSTORE_FILE"
+          ASSETS=("dist/DuoShell-${TAG_NAME}-release.apk#DuoShell ${TAG_NAME} (Android Release APK)")
+          if [[ "$IOS_RESULT" == "success" ]]; then
+            ASSETS+=("dist/DuoShell-${TAG_NAME}-ios-unsigned.ipa#DuoShell ${TAG_NAME} (iOS Unsigned IPA)")
           fi
+          ASSETS+=("dist/SHA256SUMS.txt#SHA-256 Checksums")
+
+          gh release create "${ARGS[@]}" "${ASSETS[@]}"
+
+  update-altstore-source:
+    name: Update AltStore / SideStore Source
+    needs: [prepare, build-ios, publish]
+    if: needs.publish.result == 'success' && needs.build-ios.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Generate and publish AltStore/SideStore source to gh-pages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash .github/scripts/publish_altstore_pages.sh

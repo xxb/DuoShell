@@ -38,6 +38,7 @@ jobs:
     outputs:
       needs_emulator: ${{ steps.scope.outputs.needs_emulator }}
       needs_ios: ${{ steps.scope.outputs.needs_ios }}
+      needs_ios_ipa: ${{ steps.scope.outputs.needs_ios_ipa }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -54,6 +55,7 @@ jobs:
             echo "needs_r8=true" >> "$GITHUB_OUTPUT"
             echo "needs_emulator=${{ inputs.run_emulator && 'true' || 'false' }}" >> "$GITHUB_OUTPUT"
             echo "needs_ios=${{ inputs.run_ios && 'true' || 'false' }}" >> "$GITHUB_OUTPUT"
+            echo "needs_ios_ipa=${{ inputs.run_ios && 'true' || 'false' }}" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -68,6 +70,7 @@ jobs:
             echo "needs_r8=true" >> "$GITHUB_OUTPUT"
             echo "needs_emulator=true" >> "$GITHUB_OUTPUT"
             echo "needs_ios=true" >> "$GITHUB_OUTPUT"
+            echo "needs_ios_ipa=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           echo "Changed files:"
@@ -85,11 +88,18 @@ jobs:
             echo "needs_emulator=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if printf '%s\n' "$CHANGED" | grep -Eq '^(terminal-view/|shared/|iosApp/|gradle/libs\.versions\.toml$|gradle\.properties$|gradle/wrapper/|settings\.gradle\.kts$|build\.gradle\.kts$|\.github/workflows/ci\.yml$)'; then
-            echo "needs_ios=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "needs_ios=false" >> "$GITHUB_OUTPUT"
+          NEEDS_IOS_IPA="false"
+          if printf '%s\n' "$CHANGED" | grep -Eq '^(iosApp/project\.yml|iosApp/DuoShellIOS/Info\.plist|iosApp/DuoShellIOS/Assets\.xcassets/.*|scripts/package_ios_unsigned_ipa\.sh|scripts/verify_release_ipa\.sh|\.github/workflows/release\.yml)$'; then
+            NEEDS_IOS_IPA="true"
           fi
+
+          NEEDS_IOS="false"
+          if [[ "$NEEDS_IOS_IPA" == "true" ]] || printf '%s\n' "$CHANGED" | grep -Eq '^(terminal-view/|shared/|iosApp/|gradle/libs\.versions\.toml$|gradle\.properties$|gradle/wrapper/|settings\.gradle\.kts$|build\.gradle\.kts$|\.github/workflows/ci\.yml$)'; then
+            NEEDS_IOS="true"
+          fi
+
+          echo "needs_ios=${NEEDS_IOS}" >> "$GITHUB_OUTPUT"
+          echo "needs_ios_ipa=${NEEDS_IOS_IPA}" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -241,7 +251,7 @@ jobs:
     needs: build-and-test
     if: needs.build-and-test.outputs.needs_ios == 'true'
     runs-on: macos-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -323,6 +333,31 @@ jobs:
             -destination "platform=iOS Simulator,id=${SIM_ID}" \
             -derivedDataPath iosApp/DerivedData \
             CODE_SIGNING_ALLOWED=NO
+
+      - name: Build Release DuoShellShared.framework for iosArm64 (IPA pre-check)
+        if: needs.build-and-test.outputs.needs_ios_ipa == 'true'
+        run: |
+          xcrun simctl shutdown all 2>/dev/null || true
+          ./gradlew --stop || true
+          ./gradlew :shared:linkReleaseFrameworkIosArm64 \
+            --no-daemon \
+            --max-workers=1 \
+            -Dorg.gradle.jvmargs="-Xmx8192m -XX:+UseG1GC -Dfile.encoding=UTF-8" \
+            -Pkotlin.native.jvmArgs="-Xmx8192m -XX:+UseG1GC" \
+            -PappVersionName=0.0.0-ci \
+            -PappVersionCode=1
+
+      - name: Package and verify unsigned iOS IPA
+        if: needs.build-and-test.outputs.needs_ios_ipa == 'true'
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          bash scripts/package_ios_unsigned_ipa.sh \
+            --skip-gradle \
+            --version-name 0.0.0 \
+            --version-code 1 \
+            --output "${RUNNER_TEMP}/DuoShell-0.0.0-ci-ios-unsigned.ipa"
 
       - name: Ensure clean worktree (macOS)
         run: |

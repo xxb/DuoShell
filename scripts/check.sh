@@ -32,6 +32,11 @@ bash "$REPO_ROOT/scripts/check_duoime_boundary.sh"
 echo "==> Running Unified UI single-source boundary checks..."
 bash "$REPO_ROOT/scripts/check_ui_boundary.sh"
 
+if command -v python3 >/dev/null 2>&1 && [[ -f "$REPO_ROOT/scripts/test_generate_altstore_source.py" ]]; then
+    echo "==> Running AltStore/SideStore source generator unit tests..."
+    python3 -m unittest scripts/test_generate_altstore_source.py
+fi
+
 SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 if [[ -z "$SDK_DIR" && -f "$REPO_ROOT/local.properties" ]]; then
     SDK_DIR=$(sed -nE 's/^[[:space:]]*sdk\.dir[[:space:]]*=[[:space:]]*(.+)$/\1/p' "$REPO_ROOT/local.properties" | head -n 1 | tr -d '\r')
