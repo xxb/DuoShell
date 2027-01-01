@@ -44,8 +44,12 @@ For iOS build & Simulator tests (macOS + Xcode 16 + XcodeGen), see [`iosApp/READ
 
 ## Versioning & Releases
 
-- **SemVer & Android `versionCode`**: Release tags follow `vMAJOR.MINOR.PATCH`. Both Gradle (`app/build.gradle.kts`) and `.github/scripts/semver.sh` compute `versionCode = major * 100_000_000 + minor * 100_000 + patch * 100 + offset`, where `offset` is `0` on release tags and `1..99` on untagged commits since the latest tag.
-- **On-Demand Releases**: `.github/workflows/release.yml` runs via `workflow_dispatch` (`release_as`: `auto | patch | minor | major | X.Y.Z`) or by pushing a `vX.Y.Z` tag.
+- **SemVer & Build Number (`versionCode`)**: Release tags follow `vMAJOR.MINOR.PATCH`. Both Gradle (`app/build.gradle.kts`) and `.github/scripts/semver.sh` compute `versionCode = major * 100_000_000 + minor * 100_000 + patch * 100 + offset`, where `offset` is `0` on release tags and `1..99` on untagged commits since the latest tag. The same `versionName` and `versionCode` are injected into both Android and iOS release artifacts (`CFBundleShortVersionString` / `CFBundleVersion`).
+- **On-Demand Dual-Platform Releases**: `.github/workflows/release.yml` runs via `workflow_dispatch` (`release_as`: `auto | patch | minor | major | X.Y.Z`, `build_ios`: `true` by default) or by pushing a `vX.Y.Z` tag. Each release publishes:
+  - `DuoShell-vX.Y.Z-release.apk` — persistently signed, R8-optimized Android APK (`dev.duoshell.app`).
+  - `DuoShell-vX.Y.Z-ios-unsigned.ipa` — unsigned physical-device (`arm64`) iOS/iPadOS IPA (`dev.duoshell.ios`), unless `build_ios=false`.
+  - `SHA256SUMS.txt` — unified SHA-256 checksums for all published binaries.
+- **iOS / iPadOS Sideloading**: The published `.ipa` is intentionally **unsigned** so anyone can audit the build and sign it with their own account. It cannot be installed directly from Safari; install it via **SideStore**, **AltStore**, **Sideloadly**, **TrollStore**, or re-sign it with your own Apple Developer certificate (free Apple IDs require re-signing every 7 days). See [`iosApp/README.md`](iosApp/README.md) for details.
 - **Conventional Commit Auto-Bump (`release_as: auto`)**: `BREAKING CHANGE` / `!` bumps `major`, `feat:` bumps `minor`, `fix:` / `perf:` / `refactor:` / `revert:` / `build(deps):` bumps `patch`, and `docs:` / `ci:` / `chore:` / `test:` / `style:` do not trigger a bump.
 
 ## License

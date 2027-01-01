@@ -33,6 +33,7 @@ __pycache__/
 .pytest_cache/
 
 # Xcode / iOS generated project & build outputs (project.yml is single source of truth)
+*.ipa
 iosApp/DuoShellIOS.xcodeproj/
 iosApp/DerivedData/
 iosApp/build/
