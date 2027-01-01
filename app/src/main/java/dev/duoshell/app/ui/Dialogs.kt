@@ -93,11 +93,7 @@ fun HostManagerDialog(
             }
 
             override suspend fun generateKeyPair(): GeneratedSshKeyPair = withContext(Dispatchers.Default) {
-                val pair = SshKeyGenerator.generateKeyPair()
-                GeneratedSshKeyPair(
-                    publicKeyAuthorizedLine = pair.publicKeyAuthorizedLine,
-                    privateKeyPem = pair.privateKeyPem
-                )
+                SshKeyGenerator.generateKeyPair()
             }
         }
     }

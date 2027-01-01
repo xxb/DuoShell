@@ -18,11 +18,6 @@ import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.bouncycastle.util.io.pem.PemObject
 import org.bouncycastle.util.io.pem.PemWriter
 
-data class GeneratedSshKeyPair(
-    val privateKeyPem: String,
-    val publicKeyAuthorizedLine: String
-)
-
 object SshKeyGenerator : SshKeyPairGenerator {
 
     /**
