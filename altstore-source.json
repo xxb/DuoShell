@@ -1,0 +1,62 @@
+{
+  "name": "DuoShell",
+  "identifier": "dev.duoshell.source",
+  "subtitle": "Cyberdeck split-thumb SSH client for iPad & iPhone",
+  "description": "Official AltStore & SideStore source for DuoShell — open-source cross-platform Cyberdeck SSH client built with Kotlin Multiplatform, Compose Multiplatform, SwiftNIO SSH, and DuoIME.",
+  "sourceURL": "https://xxb.github.io/DuoShell/altstore-source.json",
+  "iconURL": "https://xxb.github.io/DuoShell/icon.png",
+  "headerURL": "https://xxb.github.io/DuoShell/icon.png",
+  "website": "https://github.com/xxb/DuoShell",
+  "tintColor": "#39C5CF",
+  "nsfw": false,
+  "featuredApps": [
+    "dev.duoshell.ios"
+  ],
+  "apps": [
+    {
+      "name": "DuoShell",
+      "bundleIdentifier": "dev.duoshell.ios",
+      "developerName": "DuoShell Contributors",
+      "subtitle": "Cyberdeck split-thumb SSH client for iPad & iPhone",
+      "localizedDescription": "Cross-platform Kotlin Multiplatform + Compose Multiplatform Cyberdeck split-thumb SSH client powered by SwiftNIO SSH, Apple Keychain, TOFU host-key verification, CryptoKit Ed25519, hardware keyboard forwarding, and modular DuoIME Chinese input.",
+      "iconURL": "https://xxb.github.io/DuoShell/icon.png",
+      "tintColor": "#39C5CF",
+      "category": "developer",
+      "version": "0.2.0",
+      "versionDate": "2027-01-01T12:11:53Z",
+      "versionDescription": "## What's Changed\n* fix(ios): declare CADisableMinimumFrameDurationOnPhone in Info.plist by @xxb in https://github.com/xxb/DuoShell/pull/5\n* fix(ios): support ETM SSH MAC negotiation, auth errors, and host editor fixes by @xxb in https://github.com/xxb/DuoShell/pull/7\n* feat(ui): unify theme, bundled font, i18n, and bottom dock across Android and iOS by @xxb in https://github.com/xxb/DuoShell/pull/8\n* feat(ui): share modular ortholinear deck grid, dispatcher, splitters, side rail, and gamepad HUDs by @xxb in https://github.com/xxb/DuoShell/pull/9\n* feat(ui): share modular candidate bars, finger cloud bubble, and T9 panels by @xxb in https://github.com/xxb/DuoShell/pull/10\n* feat(ui): unify shared deck layouts/docks and wire full iOS split & one-handed decks by @xxb in https://github.com/xxb/DuoShell/pull/11\n* feat(ui): unify settings, host manager, and SSH modals in shared Compose and remove SwiftUI sheets by @xxb in https://github.com/xxb/DuoShell/pull/12\n* feat(ui): unify module bay, trackpad, quick shelf, and OLED screensaver across Android and iOS by @xxb in https://github.com/xxb/DuoShell/pull/13\n* feat(ui): unify cyber theaters and whiteboard across Android and iOS by @xxb in https://github.com/xxb/DuoShell/pull/14\n* feat(ui): unify host telemetry, live board, and iOS out-of-band SSH exec by @xxb in https://github.com/xxb/DuoShell/pull/15\n* feat(ui): unify book reader overlay on iOS/Android and enforce UI boundary check by @xxb in https://github.com/xxb/DuoShell/pull/16\n* feat(release): publish unsigned iOS IPA and AltStore/SideStore source by @xxb in https://github.com/xxb/DuoShell/pull/17\n* fix(ssh): remove duplicate GeneratedSshKeyPair class blocking R8 release build by @xxb in https://github.com/xxb/DuoShell/pull/18\n\n**Full Changelog**: https://github.com/xxb/DuoShell/compare/v0.1.0...v0.2.0",
+      "downloadURL": "https://github.com/xxb/DuoShell/releases/download/v0.2.0/DuoShell-v0.2.0-ios-unsigned.ipa",
+      "size": 28949012,
+      "versions": [
+        {
+          "version": "0.2.0",
+          "buildVersion": "200000",
+          "date": "2027-01-01T12:11:53Z",
+          "localizedDescription": "## What's Changed\n* fix(ios): declare CADisableMinimumFrameDurationOnPhone in Info.plist by @xxb in https://github.com/xxb/DuoShell/pull/5\n* fix(ios): support ETM SSH MAC negotiation, auth errors, and host editor fixes by @xxb in https://github.com/xxb/DuoShell/pull/7\n* feat(ui): unify theme, bundled font, i18n, and bottom dock across Android and iOS by @xxb in https://github.com/xxb/DuoShell/pull/8\n* feat(ui): share modular ortholinear deck grid, dispatcher, splitters, side rail, and gamepad HUDs by @xxb in https://github.com/xxb/DuoShell/pull/9\n* feat(ui): share modular candidate bars, finger cloud bubble, and T9 panels by @xxb in https://github.com/xxb/DuoShell/pull/10\n* feat(ui): unify shared deck layouts/docks and wire full iOS split & one-handed decks by @xxb in https://github.com/xxb/DuoShell/pull/11\n* feat(ui): unify settings, host manager, and SSH modals in shared Compose and remove SwiftUI sheets by @xxb in https://github.com/xxb/DuoShell/pull/12\n* feat(ui): unify module bay, trackpad, quick shelf, and OLED screensaver across Android and iOS by @xxb in https://github.com/xxb/DuoShell/pull/13\n* feat(ui): unify cyber theaters and whiteboard across Android and iOS by @xxb in https://github.com/xxb/DuoShell/pull/14\n* feat(ui): unify host telemetry, live board, and iOS out-of-band SSH exec by @xxb in https://github.com/xxb/DuoShell/pull/15\n* feat(ui): unify book reader overlay on iOS/Android and enforce UI boundary check by @xxb in https://github.com/xxb/DuoShell/pull/16\n* feat(release): publish unsigned iOS IPA and AltStore/SideStore source by @xxb in https://github.com/xxb/DuoShell/pull/17\n* fix(ssh): remove duplicate GeneratedSshKeyPair class blocking R8 release build by @xxb in https://github.com/xxb/DuoShell/pull/18\n\n**Full Changelog**: https://github.com/xxb/DuoShell/compare/v0.1.0...v0.2.0",
+          "downloadURL": "https://github.com/xxb/DuoShell/releases/download/v0.2.0/DuoShell-v0.2.0-ios-unsigned.ipa",
+          "size": 28949012,
+          "minOSVersion": "16.0",
+          "sha256": "85a115e31f4da2e56d11c4fbb91b21396293972a25887178d0169f1bb11ae7f8"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSLocalNetworkUsageDescription": "DuoShell connects to SSH servers on your local network."
+        }
+      }
+    }
+  ],
+  "news": [
+    {
+      "title": "DuoShell v0.2.0",
+      "identifier": "duoshell-release-v0.2.0",
+      "caption": "DuoShell v0.2.0 for iOS / iPadOS is now available.",
+      "date": "2027-01-01T12:11:53Z",
+      "tintColor": "#39C5CF",
+      "url": "https://github.com/xxb/DuoShell/releases/tag/v0.2.0",
+      "appID": "dev.duoshell.ios",
+      "notify": true
+    }
+  ]
+}

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DuoShell — SideStore &amp; AltStore Source</title>
+  <style>
+    :root {
+      --bg: #0D1117;
+      --panel: #161B22;
+      --border: #30363D;
+      --text: #E6EDF3;
+      --muted: #8B949E;
+      --cyan: #39C5CF;
+      --green: #00F59B;
+      --amber: #FFB000;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 2rem 1rem 3rem;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.55;
+      display: flex;
+      justify-content: center;
+    }
+    main {
+      width: 100%;
+      max-width: 680px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem 1.75rem;
+    }
+    .hero {
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    .hero img {
+      width: 84px;
+      height: 84px;
+      border-radius: 19px;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.75rem;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      margin: 0.25rem 0 0;
+      color: var(--muted);
+      font-size: 0.98rem;
+    }
+    .badge {
+      display: inline-block;
+      margin: 0.25rem 0 0.5rem;
+      padding: 0.28rem 0.7rem;
+      border-radius: 999px;
+      border: 1px solid var(--cyan);
+      color: var(--cyan);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.85rem;
+    }
+    .badge span { color: var(--green); font-weight: 600; }
+    .badge.pending { border-color: var(--amber); color: var(--amber); }
+    .meta { margin: 0.25rem 0 1.25rem; color: var(--muted); font-size: 0.9rem; }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin: 1rem 0 1.5rem;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.7rem 1.15rem;
+      border-radius: 10px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.95rem;
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--cyan);
+      color: #061316;
+    }
+    .btn-secondary {
+      background: transparent;
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+    .source-box {
+      display: flex;
+      gap: 0.5rem;
+      align-items: stretch;
+      margin: 0.5rem 0 1.5rem;
+    }
+    .source-box input {
+      flex: 1;
+      min-width: 0;
+      padding: 0.6rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--green);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.85rem;
+    }
+    .copy-btn {
+      padding: 0.6rem 0.95rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #21262D;
+      color: var(--text);
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .note {
+      border-top: 1px solid var(--border);
+      padding-top: 1rem;
+      margin-top: 1rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    a { color: var(--cyan); }
+    label {
+      display: block;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="hero">
+      <img src="icon.png" alt="DuoShell app icon">
+      <div>
+        <h1>DuoShell</h1>
+        <p class="subtitle">Cyberdeck split-thumb SSH client for iPad &amp; iPhone</p>
+      </div>
+    </div>
+
+    <div class="badge">Latest iOS IPA: <span>v0.2.0 (build 200000)</span></div><p class="meta">Direct unsigned IPA download: <a href="https://github.com/xxb/DuoShell/releases/download/v0.2.0/DuoShell-v0.2.0-ios-unsigned.ipa">DuoShell-v0.2.0-ios-unsigned.ipa</a> (27.6 MiB)</p>
+
+    <div class="actions">
+      <a class="btn btn-primary" href="sidestore://source?url=https%3A%2F%2Fxxb.github.io%2FDuoShell%2Faltstore-source.json">Add to SideStore</a>
+      <a class="btn btn-secondary" href="altstore://source?url=https%3A%2F%2Fxxb.github.io%2FDuoShell%2Faltstore-source.json">Add to AltStore</a>
+    </div>
+
+    <label for="source-url">Source JSON URL</label>
+    <div class="source-box">
+      <input id="source-url" type="text" readonly value="https://xxb.github.io/DuoShell/altstore-source.json">
+      <button class="copy-btn" type="button" id="copy-btn">Copy</button>
+    </div>
+
+    <div class="note">
+      <p>The published iOS/iPadOS <code>.ipa</code> is an <strong>unsigned</strong> physical-device (<code>arm64</code>) build signed locally by SideStore, AltStore, Sideloadly, TrollStore, or your own Apple Developer certificate. Free Apple IDs require re-signing every 7 days.</p>
+      <p>Android APK downloads, SHA-256 checksums, and full release notes are available on <a href="https://github.com/xxb/DuoShell/releases">GitHub Releases (xxb/DuoShell)</a>.</p>
+    </div>
+  </main>
+  <script>
+    (function () {
+      var btn = document.getElementById("copy-btn");
+      var input = document.getElementById("source-url");
+      if (!btn || !input) return;
+      btn.addEventListener("click", function () {
+        var val = input.value;
+        var done = function () {
+          btn.textContent = "Copied";
+          window.setTimeout(function () { btn.textContent = "Copy"; }, 1800);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(val).then(done).catch(function () {
+            input.select();
+            document.execCommand("copy");
+            done();
+          });
+        } else {
+          input.select();
+          document.execCommand("copy");
+          done();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
