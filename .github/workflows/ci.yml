@@ -251,7 +251,7 @@ jobs:
     needs: build-and-test
     if: needs.build-and-test.outputs.needs_ios == 'true'
     runs-on: macos-latest
-    timeout-minutes: 50
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -337,10 +337,15 @@ jobs:
       - name: Build Release DuoShellShared.framework for iosArm64 (IPA pre-check)
         if: needs.build-and-test.outputs.needs_ios_ipa == 'true'
         run: |
+          xcrun simctl shutdown all 2>/dev/null || true
+          ./gradlew --stop || true
           ./gradlew :shared:linkReleaseFrameworkIosArm64 \
+            --no-daemon \
+            --max-workers=1 \
+            -Dorg.gradle.jvmargs="-Xmx8192m -XX:+UseG1GC -Dfile.encoding=UTF-8" \
+            -Pkotlin.native.jvmArgs="-Xmx8192m -XX:+UseG1GC" \
             -PappVersionName=0.0.0-ci \
-            -PappVersionCode=1 \
-            --no-daemon
+            -PappVersionCode=1
 
       - name: Package and verify unsigned iOS IPA
         if: needs.build-and-test.outputs.needs_ios_ipa == 'true'

@@ -101,9 +101,12 @@ cd "$REPO_ROOT"
 if (( SKIP_GRADLE == 0 )); then
     echo "==> Building Release DuoShellShared.framework for iosArm64..."
     ./gradlew :shared:linkReleaseFrameworkIosArm64 \
+        --no-daemon \
+        --max-workers=1 \
+        -Dorg.gradle.jvmargs="-Xmx8192m -XX:+UseG1GC -Dfile.encoding=UTF-8" \
+        -Pkotlin.native.jvmArgs="-Xmx8192m -XX:+UseG1GC" \
         -PappVersionName="$VERSION_NAME" \
-        -PappVersionCode="$VERSION_CODE" \
-        --no-daemon
+        -PappVersionCode="$VERSION_CODE"
 fi
 
 FRAMEWORK_BIN="shared/build/bin/iosArm64/releaseFramework/DuoShellShared.framework/DuoShellShared"

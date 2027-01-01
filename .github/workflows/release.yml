@@ -238,9 +238,12 @@ jobs:
           VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
         run: |
           ./gradlew :shared:linkReleaseFrameworkIosArm64 \
+            --no-daemon \
+            --max-workers=1 \
+            -Dorg.gradle.jvmargs="-Xmx8192m -XX:+UseG1GC -Dfile.encoding=UTF-8" \
+            -Pkotlin.native.jvmArgs="-Xmx8192m -XX:+UseG1GC" \
             -PappVersionName="$VERSION_NAME" \
-            -PappVersionCode="$VERSION_CODE" \
-            --no-daemon
+            -PappVersionCode="$VERSION_CODE"
 
       - name: Package and verify unsigned iOS IPA
         env:
