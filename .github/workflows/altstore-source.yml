@@ -1,0 +1,42 @@
+name: Update AltStore / SideStore Source
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Generate and validate source without pushing to gh-pages"
+        required: false
+        default: false
+        type: boolean
+  release:
+    types: [published, edited, deleted]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: altstore-source-pages
+  cancel-in-progress: false
+
+jobs:
+  update-source:
+    name: Refresh AltStore / SideStore Source
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Generate and publish AltStore/SideStore source
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          ARGS=()
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && "$INPUT_DRY_RUN" == "true" ]]; then
+            ARGS+=(--dry-run)
+          fi
+          bash .github/scripts/publish_altstore_pages.sh "${ARGS[@]}"

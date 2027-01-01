@@ -31,6 +31,7 @@ bash scripts/check.sh
   - `fix:` / `perf:` / `refactor:` / `build(deps):` bumps patch version on the next release.
   - `ci:` / `docs:` / `chore:` / `test:` / `style:` is ignored when scanning commits since the last tag.
 - `.github/workflows/release.yml` runs on-demand via `workflow_dispatch` (default `release_as: auto` derives SemVer from Conventional Commits since the last `v*.*.*` tag; `build_ios: true` builds the unsigned arm64 iOS IPA) or when pushing a `vX.Y.Z` tag — it publishes `DuoShell-vX.Y.Z-release.apk`, optional `DuoShell-vX.Y.Z-ios-unsigned.ipa`, and unified `SHA256SUMS.txt` without building on every push to `main`.
+- When a release includes an iOS IPA, `update-altstore-source` (and the standalone `.github/workflows/altstore-source.yml` workflow on `release` events or `workflow_dispatch`) runs `.github/scripts/publish_altstore_pages.sh` and `scripts/generate_altstore_source.py` to publish `altstore-source.json`, `icon.png`, `.nojekyll`, and `index.html` to the orphan `gh-pages` branch.
 - Pure documentation-only changes should use `docs: ...` and avoid touching code/build files so PR CI is automatically skipped.
 
 ## Cloud CI (GitHub-Hosted)

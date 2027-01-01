@@ -56,3 +56,18 @@ bash scripts/verify_release_ipa.sh dist/DuoShell-v0.1.0-ios-unsigned.ipa \
   --expected-version 0.1.0 \
   --expected-build 100000
 ```
+
+### One-Tap SideStore / AltStore Source
+
+An orphan `gh-pages` branch hosts the auto-generated AltStore/SideStore source JSON, app icon, and dark landing page (updated by `.github/workflows/release.yml` and `.github/workflows/altstore-source.yml`):
+
+- **Landing page**: `https://xxb.github.io/DuoShell/`
+- **Source JSON URL**: `https://xxb.github.io/DuoShell/altstore-source.json`
+- **Raw `gh-pages` fallback**: `https://raw.githubusercontent.com/xxb/DuoShell/gh-pages/altstore-source.json`
+
+> **One-Time GitHub Pages Setup**: After merging and running the source publisher once (creating `gh-pages`), enable Pages in GitHub under **Settings → Pages → Build and deployment → Deploy from a branch → `gh-pages` / `(root)`**.
+
+```bash
+# Local dry-run against GitHub Releases API (does not push or touch git state)
+bash .github/scripts/publish_altstore_pages.sh --repo xxb/DuoShell --dry-run
+```

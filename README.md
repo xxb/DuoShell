@@ -50,6 +50,10 @@ For iOS build & Simulator tests (macOS + Xcode 16 + XcodeGen), see [`iosApp/READ
   - `DuoShell-vX.Y.Z-ios-unsigned.ipa` — unsigned physical-device (`arm64`) iOS/iPadOS IPA (`dev.duoshell.ios`), unless `build_ios=false`.
   - `SHA256SUMS.txt` — unified SHA-256 checksums for all published binaries.
 - **iOS / iPadOS Sideloading**: The published `.ipa` is intentionally **unsigned** so anyone can audit the build and sign it with their own account. It cannot be installed directly from Safari; install it via **SideStore**, **AltStore**, **Sideloadly**, **TrollStore**, or re-sign it with your own Apple Developer certificate (free Apple IDs require re-signing every 7 days). See [`iosApp/README.md`](iosApp/README.md) for details.
+- **SideStore / AltStore Source (`gh-pages`)**: Releases automatically maintain an AltStore/SideStore-compatible source and one-tap landing page on the orphan `gh-pages` branch via `.github/scripts/publish_altstore_pages.sh` and `.github/workflows/altstore-source.yml`:
+  - Landing page (one-tap **Add to SideStore** / **Add to AltStore**): `https://xxb.github.io/DuoShell/`
+  - Source JSON URL: `https://xxb.github.io/DuoShell/altstore-source.json`
+  - Raw fallback URL: `https://raw.githubusercontent.com/xxb/DuoShell/gh-pages/altstore-source.json`
 - **Conventional Commit Auto-Bump (`release_as: auto`)**: `BREAKING CHANGE` / `!` bumps `major`, `feat:` bumps `minor`, `fix:` / `perf:` / `refactor:` / `revert:` / `build(deps):` bumps `patch`, and `docs:` / `ci:` / `chore:` / `test:` / `style:` do not trigger a bump.
 
 ## License

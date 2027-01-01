@@ -334,10 +334,15 @@ jobs:
             echo "| :--- | :--- | :--- | :--- | :--- |"
             echo "| **Android** | Release APK (Signed, R8 optimized) | \`dev.duoshell.app\` | \`${REL_APK}\` | \`${REL_APK_SHA}\` |"
             if [[ "$IOS_RESULT" == "success" ]]; then
+              REPO_OWNER="${GITHUB_REPOSITORY%%/*}"
+              REPO_NAME="${GITHUB_REPOSITORY#*/}"
+              PAGES_BASE="https://${REPO_OWNER,,}.github.io/${REPO_NAME}"
               REL_IPA_SHA=$(awk -v f="$REL_IPA" '$2 == f { print $1 }' dist/SHA256SUMS.txt)
               echo "| **iOS / iPadOS** | Unsigned IPA (\`arm64\`, sideloading) | \`dev.duoshell.ios\` | \`${REL_IPA}\` | \`${REL_IPA_SHA}\` |"
               echo
               echo "> **iOS / iPadOS Sideloading**: \`${REL_IPA}\` is an **unsigned** physical-device (\`arm64\`) build and cannot be installed directly from Safari. Install it using **SideStore**, **AltStore**, **Sideloadly**, **TrollStore**, or re-sign it with your own Apple Developer certificate. Free Apple IDs require re-signing every 7 days."
+              echo ">"
+              echo "> **One-Tap Source (SideStore / AltStore)**: ${PAGES_BASE}/ · JSON: \`${PAGES_BASE}/altstore-source.json\`"
             fi
           } > dist/release-header.md
 
@@ -380,3 +385,22 @@ jobs:
           ASSETS+=("dist/SHA256SUMS.txt#SHA-256 Checksums")
 
           gh release create "${ARGS[@]}" "${ASSETS[@]}"
+
+  update-altstore-source:
+    name: Update AltStore / SideStore Source
+    needs: [prepare, build-ios, publish]
+    if: needs.publish.result == 'success' && needs.build-ios.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Generate and publish AltStore/SideStore source to gh-pages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash .github/scripts/publish_altstore_pages.sh
