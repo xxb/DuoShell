@@ -257,6 +257,33 @@ class TerminalCanvasBackendAndRenderTest {
     }
 
     @Test
+    fun `decodeUtf32CodePoints decodes ASCII CJK surrogate pairs slices and lone surrogates`() {
+        assertEquals(emptyList(), decodeUtf32CodePoints("").toList())
+        assertEquals(
+            listOf('中'.code, '文'.code, '测'.code, '试'.code, 'a'.code, 'b'.code, 'c'.code),
+            decodeUtf32CodePoints("中文测试abc").toList()
+        )
+        assertEquals(
+            listOf('中'.code, 0x1F680, '，'.code),
+            decodeUtf32CodePoints("中\uD83D\uDE80，").toList()
+        )
+        // Slice spanning only the surrogate pair inside a longer string.
+        assertEquals(
+            listOf(0x1F680),
+            decodeUtf32CodePoints("A\uD83D\uDE80B", start = 1, end = 3).toList()
+        )
+        // Lone high/low surrogates and split slices map safely to U+FFFD.
+        assertEquals(
+            listOf(0xFFFD, 'a'.code, 0xFFFD),
+            decodeUtf32CodePoints("\uD83Da\uDE80").toList()
+        )
+        assertEquals(
+            listOf(0xFFFD),
+            decodeUtf32CodePoints("A\uD83D\uDE80B", start = 1, end = 2).toList()
+        )
+    }
+
+    @Test
     fun `formatZoomResetLabel formats tenths without JVM Locale`() {
         assertEquals("1.0× · Fit", formatZoomResetLabel(1.0f, "Fit"))
         assertEquals("2.4× · Reset", formatZoomResetLabel(2.36f, "Reset"))

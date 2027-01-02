@@ -168,6 +168,38 @@ internal fun encodeCodePointToUtf16(codePoint: Int, out: CharArray): Int {
 }
 
 /**
+ * Decodes UTF-16 code units in `text[start until end]` into UTF-32 Unicode code points without
+ * JVM `String.codePoints()`. Valid surrogate pairs combine into supplementary code points;
+ * unpaired surrogates are replaced with `U+FFFD` to match UTF-8 rendering semantics.
+ */
+internal fun decodeUtf32CodePoints(text: String, start: Int = 0, end: Int = text.length): IntArray {
+    val safeStart = start.coerceIn(0, text.length)
+    val safeEnd = end.coerceIn(safeStart, text.length)
+    if (safeStart >= safeEnd) return IntArray(0)
+    var cpCount = 0
+    var i = safeStart
+    while (i < safeEnd) {
+        val ch = text[i]
+        i += if (ch.isHighSurrogate() && i + 1 < safeEnd && text[i + 1].isLowSurrogate()) 2 else 1
+        cpCount++
+    }
+    val out = IntArray(cpCount)
+    var outIdx = 0
+    i = safeStart
+    while (i < safeEnd) {
+        val first = text[i]
+        if (first.isHighSurrogate() && i + 1 < safeEnd && text[i + 1].isLowSurrogate()) {
+            out[outIdx++] = 0x10000 + ((first.code - 0xD800) shl 10) + (text[i + 1].code - 0xDC00)
+            i += 2
+        } else {
+            out[outIdx++] = if (first.isSurrogate()) 0xFFFD else first.code
+            i += 1
+        }
+    }
+    return out
+}
+
+/**
  * Formats the read-only terminal zoom reset pill label without JVM `String.format(Locale.US, ...)`.
  */
 internal fun formatZoomResetLabel(zoom: Float, resetLabel: String): String {
