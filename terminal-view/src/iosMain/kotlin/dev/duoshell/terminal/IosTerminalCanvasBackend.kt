@@ -127,6 +127,7 @@ internal class IosTerminalCanvasBackend(
     baseTypeface: PlatformTypeface = defaultMonospaceTypeface()
 ) : ScopedTerminalCanvasBackend {
     override val charBuf: CharArray = CharArray(2)
+    private val singleGlyphBuf: ShortArray = ShortArray(1)
 
     private val fillPaint = Paint().apply {
         isAntiAlias = true
@@ -359,10 +360,44 @@ internal class IosTerminalCanvasBackend(
         count <= 0 -> ' '.code
         count >= 2 && charBuf[0].isHighSurrogate() && charBuf[1].isLowSurrogate() ->
             0x10000 + ((charBuf[0].code - 0xD800) shl 10) + (charBuf[1].code - 0xDC00)
+        charBuf[0].isSurrogate() -> 0xFFFD
         else -> charBuf[0].code
     }
 
-    private inline fun forEachFontRun(text: String, useBold: Boolean, onRun: (runText: String, font: Font) -> Unit) {
+    /**
+     * Measures a single UTF-32 code point via Skia `getUTF32Glyph` + `getWidths` instead of
+     * `Font.measureTextWidth`, which suffers from a Skiko Native UTF-8/UTF-16 mismatch
+     * (`toInterop(String)` passes UTF-8 bytes while `_nMeasureTextWidth` reads `len * 2` bytes
+     * as `SkTextEncoding::kUTF16`).
+     */
+    private fun measureSingleCodePointWidth(font: Font, codePoint: Int): Float {
+        singleGlyphBuf[0] = font.getUTF32Glyph(codePoint)
+        return font.getWidths(singleGlyphBuf).firstOrNull() ?: 0f
+    }
+
+    /**
+     * Measures a single-font slice `text[start until end]` via Skia `getUTF32Glyphs` + `getWidths`,
+     * avoiding Skiko Native's broken `Font.measureTextWidth`.
+     */
+    private fun measureFontRunWidth(font: Font, text: String, start: Int, end: Int): Float {
+        val codePoints = decodeUtf32CodePoints(text, start, end)
+        if (codePoints.isEmpty()) return 0f
+        val glyphs = font.getUTF32Glyphs(codePoints)
+        var total = 0f
+        if (glyphs.isNotEmpty()) {
+            val widths = font.getWidths(glyphs)
+            for (width in widths) {
+                total += width
+            }
+        }
+        return total
+    }
+
+    private inline fun forEachFontRunSpan(
+        text: String,
+        useBold: Boolean,
+        onRun: (runStart: Int, runEnd: Int, font: Font) -> Unit
+    ) {
         if (text.isEmpty()) return
         var i = 0
         var runStart = 0
@@ -372,19 +407,21 @@ internal class IosTerminalCanvasBackend(
             val step = if (first.isHighSurrogate() && i + 1 < text.length && text[i + 1].isLowSurrogate()) 2 else 1
             val cp = if (step == 2) {
                 0x10000 + ((first.code - 0xD800) shl 10) + (text[i + 1].code - 0xDC00)
+            } else if (first.isSurrogate()) {
+                0xFFFD
             } else {
                 first.code
             }
             val cpFont = resolveFontForCodePoint(cp, useBold)
             if (runFont != null && runFont !== cpFont) {
-                onRun(text.substring(runStart, i), runFont)
+                onRun(runStart, i, runFont)
                 runStart = i
             }
             runFont = cpFont
             i += step
         }
         if (runFont != null && runStart < text.length) {
-            onRun(text.substring(runStart), runFont)
+            onRun(runStart, text.length, runFont)
         }
     }
 
@@ -416,7 +453,7 @@ internal class IosTerminalCanvasBackend(
         clearGlyphOverrides()
         currentTextSizePx = textSizePx
         applyStyleToFont(regularFont)
-        return regularFont.measureTextWidth("M", textPaint)
+        return measureSingleCodePointWidth(regularFont, 'M'.code)
     }
 
     override fun measureText(text: String, textSizePx: Float, fakeBold: Boolean): Float {
@@ -424,18 +461,33 @@ internal class IosTerminalCanvasBackend(
         clearGlyphOverrides()
         currentTextSizePx = textSizePx
         var totalWidth = 0f
-        forEachFontRun(text, useBold = false) { runText, font ->
+        forEachFontRunSpan(text, useBold = false) { runStart, runEnd, font ->
             applyStyleToFont(font, sizePx = textSizePx, fakeBold = fakeBold, skewX = 0f, scaleX = 1f)
-            totalWidth += font.measureTextWidth(runText, textPaint)
+            totalWidth += measureFontRunWidth(font, text, runStart, runEnd)
         }
         return totalWidth
     }
 
     override fun measureChars(count: Int): Float {
         if (closed.value != 0 || count <= 0) return 0f
-        val font = resolveFontForCodePoint(decodeCharBufCodePoint(count), currentUseBold)
-        applyStyleToFont(font)
-        return font.measureTextWidth(charBuf.concatToString(0, count), textPaint)
+        val clampedCount = count.coerceAtMost(charBuf.size)
+        val isSingleCodePoint = clampedCount == 1 ||
+            (clampedCount == 2 && charBuf[0].isHighSurrogate() && charBuf[1].isLowSurrogate())
+        return if (isSingleCodePoint) {
+            val codePoint = decodeCharBufCodePoint(clampedCount)
+            val font = resolveFontForCodePoint(codePoint, currentUseBold)
+            applyStyleToFont(font)
+            measureSingleCodePointWidth(font, codePoint)
+        } else {
+            var totalWidth = 0f
+            for (i in 0 until clampedCount) {
+                val cp = if (charBuf[i].isSurrogate()) 0xFFFD else charBuf[i].code
+                val font = resolveFontForCodePoint(cp, currentUseBold)
+                applyStyleToFont(font)
+                totalWidth += measureSingleCodePointWidth(font, cp)
+            }
+            totalWidth
+        }
     }
 
     override fun configureGlyphStyle(
@@ -462,10 +514,11 @@ internal class IosTerminalCanvasBackend(
 
     override fun drawChars(count: Int, x: Float, baselineY: Float, scaleX: Float) {
         if (closed.value != 0 || count <= 0) return
+        val clampedCount = count.coerceAtMost(charBuf.size)
         val canvas = requireCanvas()
-        val font = resolveFontForCodePoint(decodeCharBufCodePoint(count), currentUseBold)
+        val font = resolveFontForCodePoint(decodeCharBufCodePoint(clampedCount), currentUseBold)
         applyStyleToFont(font, scaleX = scaleX)
-        canvas.drawString(charBuf.concatToString(0, count), x, baselineY, font, textPaint)
+        canvas.drawString(charBuf.concatToString(0, clampedCount), x, baselineY, font, textPaint)
         if (scaleX != 1f) {
             font.scaleX = 1f
         }
@@ -485,10 +538,11 @@ internal class IosTerminalCanvasBackend(
         textPaint.color = colorArgb
         val canvas = requireCanvas()
         var cursorX = x
-        forEachFontRun(text, useBold = false) { runText, font ->
+        forEachFontRunSpan(text, useBold = false) { runStart, runEnd, font ->
             applyStyleToFont(font, sizePx = textSizePx, fakeBold = fakeBold, skewX = 0f, scaleX = 1f)
+            val runText = if (runStart == 0 && runEnd == text.length) text else text.substring(runStart, runEnd)
             canvas.drawString(runText, cursorX, baselineY, font, textPaint)
-            cursorX += font.measureTextWidth(runText, textPaint)
+            cursorX += measureFontRunWidth(font, text, runStart, runEnd)
         }
     }
 }

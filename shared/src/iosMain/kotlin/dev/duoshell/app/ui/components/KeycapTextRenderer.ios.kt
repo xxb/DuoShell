@@ -34,6 +34,53 @@ private class FallbackKeycapFontEntry(
 private fun sliceOrFull(text: String, runStart: Int, runEnd: Int): String =
     if (runStart == 0 && runEnd == text.length) text else text.substring(runStart, runEnd)
 
+private fun decodeUtf32RunCodePoints(text: String, start: Int, end: Int): IntArray {
+    val safeStart = start.coerceIn(0, text.length)
+    val safeEnd = end.coerceIn(safeStart, text.length)
+    if (safeStart >= safeEnd) return IntArray(0)
+    var cpCount = 0
+    var i = safeStart
+    while (i < safeEnd) {
+        val ch = text[i]
+        i += if (ch.isHighSurrogate() && i + 1 < safeEnd && text[i + 1].isLowSurrogate()) 2 else 1
+        cpCount++
+    }
+    val codePoints = IntArray(cpCount)
+    var outIdx = 0
+    i = safeStart
+    while (i < safeEnd) {
+        val first = text[i]
+        if (first.isHighSurrogate() && i + 1 < safeEnd && text[i + 1].isLowSurrogate()) {
+            codePoints[outIdx++] = 0x10000 + ((first.code - 0xD800) shl 10) + (text[i + 1].code - 0xDC00)
+            i += 2
+        } else {
+            codePoints[outIdx++] = if (first.isSurrogate()) 0xFFFD else first.code
+            i += 1
+        }
+    }
+    return codePoints
+}
+
+/**
+ * Measures `text[start until end]` using Skia's UTF-32 `getUTF32Glyphs` + `getWidths` instead of
+ * `Font.measureTextWidth`, which suffers from a Skiko Native UTF-8/UTF-16 interop mismatch
+ * (`toInterop(String)` passes UTF-8 bytes while `_nMeasureTextWidth` reads `len * 2` bytes as
+ * `SkTextEncoding::kUTF16`).
+ */
+private fun measureSkiaRunWidth(font: Font, text: String, start: Int, end: Int): Float {
+    val codePoints = decodeUtf32RunCodePoints(text, start, end)
+    if (codePoints.isEmpty()) return 0f
+    val glyphs = font.getUTF32Glyphs(codePoints)
+    var total = 0f
+    if (glyphs.isNotEmpty()) {
+        val widths = font.getWidths(glyphs)
+        for (width in widths) {
+            total += width
+        }
+    }
+    return total
+}
+
 private class IosKeycapRunScratch {
     private val starts = IntArray(MAX_SCRATCH_RUNS)
     private val ends = IntArray(MAX_SCRATCH_RUNS)
@@ -135,7 +182,7 @@ private class IosKeycapTextRenderer(typeface: PlatformTypeface?) : KeycapTextRen
         var totalWidth = 0f
         forEachFontRunSpan(text, bold) { runStart, runEnd, font ->
             applyFontStyle(font, textSizePx, bold)
-            totalWidth += font.measureTextWidth(sliceOrFull(text, runStart, runEnd), textPaint)
+            totalWidth += measureSkiaRunWidth(font, text, runStart, runEnd)
         }
         return totalWidth
     }
@@ -165,7 +212,7 @@ private class IosKeycapTextRenderer(typeface: PlatformTypeface?) : KeycapTextRen
             runScratch.reset()
             forEachFontRunSpan(text, bold) { runStart, runEnd, font ->
                 applyFontStyle(font, textSizePx, bold)
-                val width = font.measureTextWidth(sliceOrFull(text, runStart, runEnd), textPaint)
+                val width = measureSkiaRunWidth(font, text, runStart, runEnd)
                 runScratch.record(runStart, runEnd, width, font)
             }
             val startX = when (align) {
@@ -183,7 +230,7 @@ private class IosKeycapTextRenderer(typeface: PlatformTypeface?) : KeycapTextRen
                     val slice = sliceOrFull(text, runStart, runEnd)
                     applyFontStyle(font, textSizePx, bold)
                     native.drawString(slice, cursorX, baselineY, font, textPaint)
-                    cursorX += font.measureTextWidth(slice, textPaint)
+                    cursorX += measureSkiaRunWidth(font, text, runStart, runEnd)
                 }
             }
         } finally {
@@ -271,6 +318,8 @@ private class IosKeycapTextRenderer(typeface: PlatformTypeface?) : KeycapTextRen
             val step = if (first.isHighSurrogate() && i + 1 < text.length && text[i + 1].isLowSurrogate()) 2 else 1
             val cp = if (step == 2) {
                 0x10000 + ((first.code - 0xD800) shl 10) + (text[i + 1].code - 0xDC00)
+            } else if (first.isSurrogate()) {
+                0xFFFD
             } else {
                 first.code
             }
